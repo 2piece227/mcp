@@ -49,6 +49,16 @@ class Mind {
   update(dt) {
     const g = this.g;
     this.flash = Math.max(0, this.flash - dt);
+    // 처음 '낮음'으로 떨어질 때: 회복할 방법을 넌지시 (별, 개, 일과)
+    const st = this.stage();
+    if (st !== this.lastStage) {
+      if ((st === 'low' && !this.hintedLow) || (st === 'verylow' && !this.hintedVeryLow)) {
+        if (st === 'low') this.hintedLow = true; else this.hintedVeryLow = true;
+        const hints = ['오늘 밤엔 불 꺼진 곳에서 별이라도 볼까.', '누군가 곁에 있으면 조금은 나을 텐데.', '매일 같은 시간에 할 일이 하나쯤 있으면 좋겠다.'];
+        g.say(hints[(this.hintI = ((this.hintI || 0) + 1)) % hints.length]); this.lastAuto = g.realTime;
+      }
+      this.lastStage = st;
+    }
     if (g.realTime - this.lastAuto < CONFIG.autoSayGap) return;
     for (const [key, cond, base, low] of SITUATION_LINES) {
       if (!cond(g)) continue;

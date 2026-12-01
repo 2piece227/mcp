@@ -16,14 +16,14 @@ const CONFIG = {
   // 생존 수치 (20장)
   startStats: { hp: 100, hunger: 80, thirst: 80 },
   hungerAwake: 2.5, hungerSleep: 1,     // 게임시간당
-  thirstAwake: 4, thirstSleep: 1.5,
-  starveHp: 2, dehydrateHp: 4,          // 0일 때 체력 감소/게임시간
+  thirstAwake: 3, thirstSleep: 1.2,
+  starveHp: 1.5, dehydrateHp: 2.5,  // 플레이 테스트로 완화 (아무것도 안 하면 4일 안팎)          // 0일 때 체력 감소/게임시간
   sleepFromHour: 21, sleepHeal: 15,
   runStamina: 10,                       // 초당
 
   // 정신력 (숨김, 20장)
   mindStart: 80, mindPerHour: 0.3, mindDark: 2,
-  mindAloneNight: 5, mindSkipSleep: 10, mindSleep: 3,
+  mindAloneNight: 4, mindSkipSleep: 10, mindSleep: 3,
   autoSayGap: 60,                       // 저절로 나오는 혼잣말 최소 간격(초)
   baseRadius: 8,                        // 거점 영역(m)
   ratNight: 0.1, ratNightRats: 0.3,     // 밤마다 쥐가 먹는 비율

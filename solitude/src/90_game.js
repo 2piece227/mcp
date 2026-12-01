@@ -370,6 +370,9 @@ class SolitudeGame {
     if (this.stats.hp <= 0) this.gameOver('몸이 버티지 못했다', 'body');
     else if (this.mind.v <= 0) this.gameOver('깊은 잠에 빠져 다시 깨어나지 못했다', 'mind');
     if (inp.hit('KeyQ')) this.mind.onQ();
+    // 막힌 터널과 다리 앞에서 (도시 밖으로 나갈 수 없는 이유)
+    if (!this.saidTunnel && this.map.tunnels.some(t => Math.hypot(t.x - this.player.x, t.y - this.player.y) < 12)) { this.saidTunnel = true; this.say('여기로는 나갈 수 없다.'); }
+    if (!this.saidBridge && this.map.bridges.some(b => b.blocked && Math.abs(b.x - this.player.x) < 8 && Math.abs((b.y0 + b.y1) / 2 - this.player.y) < 20)) { this.saidBridge = true; this.say('불탄 차들로 완전히 막혀 있다.'); }
     // 첫날 안내: 해 질 녘에 거점으로
     const hr = this.hour();
     if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say('해가 진다. 거점으로 돌아가자.'); }

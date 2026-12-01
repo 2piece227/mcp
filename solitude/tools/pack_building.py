@@ -6,6 +6,7 @@ import sys, json, os
 from PIL import Image
 src, name = sys.argv[1], sys.argv[2]
 desat = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0  # 1.0 = 그대로, 0.7 = 채도 30% 낮춤
+scale = int(sys.argv[4]) if len(sys.argv) > 4 else 1      # 게임에서 그릴 정수 배율
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 im = Image.open(src).convert('RGBA')
 a = im.split()[3].point(lambda v: 255 if v > 40 else 0)
@@ -16,5 +17,5 @@ if desat < 1.0:
 w, h = im.size
 out = name if name.startswith(('fac_', 'prop_', 'icon_', 'card_')) else f'bld_{name}'
 im.save(os.path.join(ROOT, 'assets', f'{out}.png'))
-json.dump({'type': 'building', 'w': w, 'h': h, 'widthM': round(w / 32)}, open(os.path.join(ROOT, 'assets', f'{out}.json'), 'w'))
+json.dump({'type': 'building', 'w': w * scale, 'h': h * scale, 'widthM': round(w * scale / 32)}, open(os.path.join(ROOT, 'assets', f'{out}.json'), 'w'))
 print(name, (w, h), 'widthM', round(w / 32))
