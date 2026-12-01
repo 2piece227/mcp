@@ -1,0 +1,173 @@
+// 화면: 타이틀, 자정 카드, 결과, 일시정지 메뉴 (기획서 5·15·16장)
+
+// ---- 저장 (localStorage. 막혀 있어도 게임은 돌아간다) ----
+const SAVE_KEY = 'solitude.run.v1', META_KEY = 'solitude.meta.v1';
+function storeGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) { /* 무시 */ } }
+
+function saveRun(game) {
+  const m = game.map;
+  const bld = [], prp = [];
+  m.buildings.forEach((b, i) => { if (b.searched || b.loot || b.state === 'opened') bld.push([i, b.searched ? 1 : 0, b.loot || null, b.state]); });
+  m.props.forEach((p, i) => { if (p.searched || p.loot) prp.push([i, p.searched ? 1 : 0, p.loot || null]); });
+  return storeSet(SAVE_KEY, {
+    v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
+    mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
+    pos: [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
+    today: game.today, history: game.history, bld, prp,
+  });
+}
+function loadRun(game, s) {
+  game.newRun(s.seed, true);
+  const m = game.map;
+  Object.assign(game, { day: s.day, gameMinutes: s.minutes, today: s.today, history: s.history || [], drops: s.drops || [] });
+  Object.assign(game.stats, s.stats); Object.assign(game.status, s.status); Object.assign(game.lantern, s.lantern);
+  game.mind.v = s.mind; game.bag.slots = s.bag; game.quick = s.quick;
+  game.player.x = s.pos[0]; game.player.y = s.pos[1]; game.player.distance = s.dist || 0;
+  game.cam.x = game.player.x; game.cam.y = game.player.y;
+  game.visitedDongs = new Set(s.visited || []);
+  for (const [i, sr, loot, st] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; }
+  for (const [i, sr, loot] of s.prp) { const p = m.props[i]; if (!p) continue; p.searched = !!sr; p.loot = loot; }
+  game.say('또 하루가 시작됐다.');
+}
+function bestRecord() { const m = storeGet(META_KEY); return m && m.best ? m.best : 0; }
+function recordBest(days) { const m = storeGet(META_KEY) || {}; const prev = m.best || 0; if (days > prev) { m.best = days; storeSet(META_KEY, m); } return prev; }
+
+// ---- 타이틀 ----
+class TitleScreen {
+  constructor(game) {
+    this.g = game; this.stars = []; this.seedText = ''; this.askSeed = false;
+    for (let i = 0; i < 340; i++) this.stars.push({ x: Math.random(), y: Math.random() * 0.75, s: Math.random() < 0.12 ? 2 : 1, tw: Math.random() * 6.28, b: 0.3 + Math.random() * 0.7 });
+    this.skyline = []; let x = 0; const R = makeRng(7);
+    while (x < 1920) { const w = R.int(40, 140), h = R.int(60, 260); this.skyline.push({ x, w, h, win: R.chance(0.3) }); x += w + R.int(0, 12); }
+  }
+  update(inp) {
+    if (this.askSeed) {
+      for (const k of inp.pressed) { const d = /^Digit(\d)$/.exec(k); if (d && this.seedText.length < 9) this.seedText += d[1]; }
+      if (inp.hit('Backspace')) this.seedText = this.seedText.slice(0, -1);
+      if (inp.hit('Enter')) this.start();
+      if (inp.hit('Escape')) this.askSeed = false;
+    } else if (inp.hit('Enter')) { if (storeGet(SAVE_KEY)) this.cont(); else this.askSeed = true; }
+  }
+  start() { this.g.newRun(this.seedText ? +this.seedText : randomSeed()); this.g.mode = 'play'; }
+  cont() { const s = storeGet(SAVE_KEY); if (s) { loadRun(this.g, s); this.g.mode = 'play'; } }
+  draw(g, wctx, t) {
+    // 월드 캔버스: 밤하늘
+    const W = 1920, H = 1080;
+    wctx.fillStyle = '#05070d'; wctx.fillRect(0, 0, wctx.canvas.width, wctx.canvas.height);
+    g.clearRect(0, 0, W, H);
+    const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#04060c'); grd.addColorStop(0.7, '#0d1322'); grd.addColorStop(1, '#151a24');
+    g.fillStyle = grd; g.fillRect(0, 0, W, H);
+    for (const s of this.stars) { g.fillStyle = `rgba(225,228,240,${s.b * (0.55 + 0.45 * Math.sin(t * 1.2 + s.tw))})`; g.fillRect(s.x * W, s.y * H, s.s, s.s); }
+    // 은하수 띠
+    g.save(); g.translate(W * 0.5, H * 0.3); g.rotate(-0.35); const mw = g.createLinearGradient(0, -90, 0, 90);
+    mw.addColorStop(0, 'rgba(180,190,220,0)'); mw.addColorStop(0.5, 'rgba(180,190,220,0.07)'); mw.addColorStop(1, 'rgba(180,190,220,0)');
+    g.fillStyle = mw; g.fillRect(-1200, -90, 2400, 180); g.restore();
+    // 불 꺼진 도시 실루엣
+    g.fillStyle = '#080a10';
+    for (const b of this.skyline) { g.fillRect(b.x, H - b.h, b.w, b.h); }
+    // 로고
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = 'rgba(230,223,204,0.55)'; g.font = `400 22px ${UI_FONT_BODY}`; g.fillText('S O L I T U D E', W / 2, 330);
+    g.fillStyle = UI.text; g.font = `700 112px ${UI_FONT_TITLE}`; g.fillText('솔리튜드', W / 2, 450);
+    g.fillStyle = UI.dim; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText('하나시 · 인구 0명', W / 2, 505);
+    // 메뉴
+    const hasSave = !!storeGet(SAVE_KEY);
+    g.textBaseline = 'top';
+    let y = 600;
+    const item = (label, fn) => { button(this.g, g, W / 2 - 150, y, 300, 52, label, fn); y += 66; };
+    if (this.askSeed) {
+      panel(g, W / 2 - 260, 590, 520, 200);
+      g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_BODY}`; g.fillText('시드 (비워두면 무작위)', W / 2, 612);
+      g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(W / 2 - 160, 652, 320, 46);
+      g.fillStyle = UI.accent; g.font = `400 28px monospace`; g.fillText(this.seedText + (Math.sin(t * 6) > 0 ? '_' : ' '), W / 2, 660);
+      y = 716; button(this.g, g, W / 2 - 150, y, 300, 52, '시작 (Enter)', () => this.start());
+    } else {
+      if (hasSave) item('이어하기', () => this.cont());
+      item('새로 시작', () => { this.askSeed = true; });
+    }
+    const best = bestRecord();
+    g.fillStyle = UI.dim; g.font = `400 20px ${UI_FONT_BODY}`;
+    if (best) g.fillText(`가장 오래 버틴 날: ${best}일`, W / 2, H - 70);
+    g.textAlign = 'left';
+  }
+}
+
+// ---- 자정 카드 ----
+function drawCardScreen(game, g, t) {
+  const c = game.cards; if (!c) return;
+  const W = 1920, H = 1080;
+  g.fillStyle = 'rgba(6,8,14,0.82)'; g.fillRect(0, 0, W, H);
+  g.textAlign = 'center';
+  g.fillStyle = UI.dim; g.font = `400 24px ${UI_FONT_TITLE}`; g.fillText(`${game.day}일째 밤`, W / 2, 150);
+  g.fillStyle = UI.text; g.font = `400 40px ${UI_FONT_TITLE}`; g.fillText('내일 닥칠 일을 하나 고르세요', W / 2, 190);
+  if (c.hidden) { g.fillStyle = UI.dim; g.font = `400 20px ${UI_FONT_BODY}`; g.fillText('거점 밖이라 징조를 제대로 읽을 수 없다', W / 2, 252); }
+  const cw = 340, ch = 480, gap = 60, x0 = W / 2 - (cw * 3 + gap * 2) / 2, y0 = 300;
+  c.ids.forEach((id, i) => {
+    const d = DISASTERS[id], x = x0 + i * (cw + gap);
+    const flip = clamp((t - c.t0 - i * 0.35) / 0.45, 0, 1); // 한 장씩 뒤집히며 나타남
+    if (flip <= 0) return;
+    const sel = c.sel === i, hov = hovered(game, x, y0, cw, ch);
+    const lift = (sel || hov) ? -14 : 0, sx = Math.abs(Math.cos(flip * Math.PI)) || 0.02, face = flip >= 0.5 && !c.hidden;
+    g.save(); g.translate(x + cw / 2, y0 + lift + ch / 2); g.scale(flip < 0.5 ? sx : (flip - 0.5) * 2, 1);
+    g.fillStyle = face ? '#2a2822' : '#1e2230'; roundRect(g, -cw / 2, -ch / 2, cw, ch, 14); g.fill();
+    g.strokeStyle = sel ? UI.accent : 'rgba(216,200,160,0.35)'; g.lineWidth = sel ? 3 : 1.5; g.stroke();
+    if (face) {
+      // 징조 그림 자리 (에셋 전까지: 재해 색의 단순 문양)
+      g.fillStyle = d.icon; g.globalAlpha = 0.28; roundRect(g, -cw / 2 + 24, -ch / 2 + 24, cw - 48, 200, 10); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = d.icon; g.beginPath(); g.arc(0, -ch / 2 + 124, 46, 0, 6.283); g.fill();
+      g.fillStyle = UI.text; g.font = `400 34px ${UI_FONT_TITLE}`; g.textAlign = 'center'; g.fillText(d.name, 0, -ch / 2 + 268);
+      g.fillStyle = UI.accent; g.font = `400 20px ${UI_FONT_TITLE}`; g.fillText(`"${d.omen}"`, 0, -ch / 2 + 312);
+      g.fillStyle = UI.dim; g.font = `400 17px ${UI_FONT_BODY}`; g.textAlign = 'left';
+      wrapText(g, d.line, -cw / 2 + 28, -ch / 2 + 350, cw - 56, 25);
+    } else {
+      g.strokeStyle = 'rgba(160,170,200,0.25)'; g.lineWidth = 2;
+      for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(0, 0, 30 + k * 22, 0, 6.283); g.stroke(); }
+      g.fillStyle = 'rgba(200,205,225,0.5)'; g.font = `400 54px ${UI_FONT_TITLE}`; g.textAlign = 'center'; g.fillText('?', 0, -24);
+    }
+    g.restore();
+    addRegion(game, x, y0, cw, ch, () => { if (c.sel === i) game.chooseCard(i); else c.sel = i; });
+  });
+  g.textAlign = 'center';
+  if (c.sel != null) button(game, g, W / 2 - 120, y0 + ch + 40, 240, 52, '이것으로 정한다', () => game.chooseCard(c.sel));
+  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('카드를 두 번 누르거나 1~3, Enter · 시간이 멈춰 있다', W / 2, H - 60);
+  g.textAlign = 'left';
+}
+
+// ---- 결과 ----
+function drawResultScreen(game, g) {
+  const o = game.over, t = game.realTime - o.t0, W = 1920;
+  const a = clamp(t / 2.5, 0, 1);
+  const white = o.kind === 'mind';
+  g.fillStyle = white ? `rgba(232,230,222,${0.9 * a})` : `rgba(12,12,12,${0.88 * a})`; g.fillRect(0, 0, 1920, 1080);
+  if (t < 1.5) return;
+  const ink = white ? '#2a2824' : UI.text, dim = white ? '#6a665c' : UI.dim;
+  g.globalAlpha = clamp((t - 1.5) / 1.5, 0, 1); g.textAlign = 'center';
+  g.fillStyle = ink; g.font = `400 58px ${UI_FONT_TITLE}`; g.fillText(`하나시 ${o.place}에서 ${o.days}일을 버텼다`, W / 2, 300);
+  g.fillStyle = dim; g.font = `400 26px ${UI_FONT_BODY}`; g.fillText(o.text, W / 2, 390);
+  g.font = `400 20px ${UI_FONT_BODY}`;
+  const lines = [
+    `걸은 거리 ${(game.player.distance / 1000).toFixed(1)}km · 들어가 본 동 ${game.visitedDongs.size}개`,
+    `고른 재해  ${game.history.length ? game.history.map(h => `${h.day}일 ${DISASTERS[h.id].name}`).join(' · ') : '없음'}`,
+    o.prevBest && o.days > o.prevBest ? `가장 오래 버틴 기록을 넘었다 (이전 ${o.prevBest}일)` : `가장 오래 버틴 날: ${Math.max(o.prevBest, o.days)}일`,
+    `시드 ${game.map.seed}`,
+  ];
+  lines.forEach((l, i) => { g.fillStyle = i === 2 ? (white ? '#8a6a2a' : UI.accent) : dim; g.fillText(l, W / 2, 470 + i * 40); });
+  g.textBaseline = 'top';
+  button(game, g, W / 2 - 320, 700, 300, 54, '다시 시작 (새 맵)', () => game.newRun(randomSeed()), true, white);
+  button(game, g, W / 2 + 20, 700, 300, 54, '타이틀로', () => { game.mode = 'title'; }, true, white);
+  g.textAlign = 'left'; g.globalAlpha = 1;
+}
+
+// ---- 일시정지 ----
+function drawPauseScreen(game, g) {
+  g.fillStyle = 'rgba(10,10,10,0.62)'; g.fillRect(0, 0, 1920, 1080);
+  g.fillStyle = UI.text; g.textAlign = 'center'; g.font = `400 46px ${UI_FONT_TITLE}`;
+  g.fillText(`하나시 ${game.placeName() || ''} · ${game.day}일차`, 960, 360);
+  g.textBaseline = 'top';
+  button(game, g, 960 - 160, 450, 320, 52, '계속하기', () => { game.paused = false; });
+  button(game, g, 960 - 160, 516, 320, 52, '저장하고 타이틀로', () => { saveRun(game); game.paused = false; game.mode = 'title'; });
+  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('저장은 매일 아침 06:00에도 자동으로 된다', 960, 600);
+  g.textAlign = 'left';
+}

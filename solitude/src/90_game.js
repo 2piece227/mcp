@@ -13,10 +13,13 @@ class SolitudeGame {
     this.debug = !!opts.debug;
     this.realTime = 0; this.fps = 60;
     this.light = new LightLayer(CONFIG.viewW, CONFIG.viewH);
+    this.weather = new Weather(CONFIG.viewW, CONFIG.viewH);
     this.newRun(opts.seed != null ? opts.seed : randomSeed());
+    this.title = new TitleScreen(this);
+    this.mode = opts.seed != null ? 'play' : 'title'; // 시드를 직접 주면(개발용) 바로 시작
   }
 
-  newRun(seed) {
+  newRun(seed, loading) {
     const t0 = performance.now();
     this.map = generateMap(seed >>> 0);
     this.genMs = performance.now() - t0;
@@ -38,7 +41,47 @@ class SolitudeGame {
     this.hud = new Hud(this);
     this.currentPlace = null;
     this.visitedDongs = new Set();
-    this.say('또 하루가 시작됐다.');
+    this.mind = new Mind(this);
+    this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
+    this.mode = 'play';
+    if (!loading) this.say('또 하루가 시작됐다.');
+  }
+
+  absHours() { return (this.day - 1) * 24 + this.gameMinutes / 60 - CONFIG.dayStartHour; }
+  inBaseArea(x, y) { const b = this.map.base; return Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.d)) <= CONFIG.baseRadius; }
+  isDarkOutside() { return !!this.lightInfo && this.lightInfo.dark > 0.6 && !this.lantern.on && !this.sleeping && !this.inBaseArea(this.player.x, this.player.y); }
+
+  // 자정: 시간이 멈추고 내일의 징조 3장
+  openCards() {
+    this.cardsDay = this.day;
+    const ids = drawCards(this);
+    const inside = !!this.sleeping || this.inBaseArea(this.player.x, this.player.y);
+    if (!inside) makeRng((this.map.seed + this.day) >>> 0).shuffle(ids);
+    this.cards = { ids, hidden: !inside, sel: null, t0: this.realTime };
+    this.ui.open = null; this.search = null;
+  }
+  chooseCard(i) {
+    const c = this.cards; if (!c) return;
+    this.pending = c.ids[i]; this.cards = null;
+    if (c.hidden) this.say(`…${DISASTERS[this.pending].omen}.`); else this.say(DISASTERS[this.pending].say);
+    if (this.sleepAfterCard) { this.sleepAfterCard = false; this.sleeping.t = 1.2; this.sleeping.waitCard = false; }
+  }
+
+  // 아침 06:00: 밤이 남긴 것, 정신력, 오늘의 재해, 자동 저장
+  morning(skipped) {
+    const lost = applyNight(this, this.today, disasterLevel(this));
+    this.mind.add(-CONFIG.mindAloneNight);
+    if (skipped) { this.mind.add(-CONFIG.mindSkipSleep); this.status.tired = true; }
+    else this.mind.add(CONFIG.mindSleep);
+    this.day++; this.collected = {};
+    this.today = this.pending; this.pending = null;
+    if (this.today) this.history.push({ day: this.day, id: this.today });
+    applyDayStart(this);
+    const st = this.mind.stage();
+    if (lost > 0) this.say('밤새 쥐들이 식량을 갉아먹었다.');
+    else if (skipped) this.say('밤을 새웠다. 다리가 무겁다.');
+    else this.say(st === 'low' || st === 'verylow' ? '일어나야 할 이유를 하나만 찾자.' : '또 하루가 시작됐다.');
+    saveRun(this);
   }
 
   hour() { return (this.gameMinutes / 60) % 24; }
@@ -97,7 +140,7 @@ class SolitudeGame {
   }
 
   sleep() {
-    this.ui.open = null; this.sleeping = { t: 0 };
+    this.ui.open = null; this.sleeping = { t: 0, waitCard: false };
     const p = this.player; p.moving = false;
     const got = Object.entries(this.collected).filter(([id]) => ['water', 'canned', 'ramen', 'rice', 'snack'].includes(id)).map(([id, n]) => `${ITEMS[id].name} ${n}`);
     this.say(got.length ? `오늘은 ${got.slice(0, 2).join(', ')}. 나쁘지 않다.` : '내일도 무사히 일어나자.');
@@ -106,9 +149,10 @@ class SolitudeGame {
     const hours = ((24 + CONFIG.dayStartHour) * 60 - this.gameMinutes) / 60; // 다음 날 06:00까지
     this.decay(hours, true);
     if (this.stats.hunger >= 30 && this.stats.thirst >= 30) this.stats.hp = Math.min(100, this.stats.hp + CONFIG.sleepHeal);
-    this.gameMinutes = CONFIG.dayStartHour * 60; this.day++;
-    this.player.stamina = 100; this.status.tired = false; this.collected = {};
-    this.say('또 하루가 시작됐다.');
+    this.gameMinutes = CONFIG.dayStartHour * 60;
+    this.player.stamina = 100; this.status.tired = false;
+    this.morning(false);
+    if (this.stats.hp <= 0) this.gameOver('몸이 버티지 못했다', 'body');
   }
 
   // 생존 수치 감소 (게임시간 h만큼)
@@ -122,10 +166,12 @@ class SolitudeGame {
     st.hp = Math.max(0, st.hp);
   }
 
-  gameOver(text) {
+  gameOver(text, kind) {
     if (this.over) return;
-    this.over = { t0: this.realTime, text, days: this.day, place: this.placeName() || '하나시' };
-    this.ui.open = null; this.search = null;
+    const prevBest = recordBest(this.day);
+    storeDel(SAVE_KEY); // 부활은 없다
+    this.over = { t0: this.realTime, text, kind, days: this.day, place: this.placeName() || '하나시', prevBest };
+    this.ui.open = null; this.search = null; this.cards = null; this.sleeping = null; this.fade = 0;
   }
 
   update(dtRaw) {
@@ -138,18 +184,30 @@ class SolitudeGame {
       if (c.button !== 0) continue;
       for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { r.fn(); break; } }
     }
+    if (this.mode === 'title') { this.title.update(inp); inp.endFrame(); return; }
     if (inp.hit('F3')) this.debug = !this.debug;
     if (this.debug && inp.hit('F1')) this.timeScale = this.timeScale === 1 ? 10 : 1;
     if (this.debug && inp.hit('KeyN')) { this.newRun(randomSeed()); inp.endFrame(); return; }
     if (this.over) { if (inp.hit('Enter')) this.newRun(randomSeed()); inp.endFrame(); return; }
+    if (this.cards) { // 자정: 시간이 멈춘다
+      for (let i = 0; i < 3; i++) if (inp.hit('Digit' + (i + 1))) { if (this.cards.sel === i) this.chooseCard(i); else this.cards.sel = i; }
+      if (this.cards && inp.hit('Enter') && this.cards.sel != null) this.chooseCard(this.cards.sel);
+      inp.endFrame(); return;
+    }
     if (inp.hit('Escape')) { if (this.ui.open) this.ui.open = null; else this.paused = !this.paused; }
     if (this.paused) { inp.endFrame(); return; }
 
     // 잠: 화면이 어두워졌다가 06:00에 깬다
     if (this.sleeping) {
-      this.sleeping.t += dt;
-      this.fade = Math.min(1, this.sleeping.t / 1.2);
-      if (this.sleeping.t > 2.2 && !this.sleeping.done) { this.sleeping.done = true; this.finishSleep(); }
+      const sl = this.sleeping;
+      sl.t += dt;
+      this.fade = Math.min(1, sl.t / 1.2);
+      // 21:00~24:00에 잠들면 자정에 잠깐 깨어 징조를 고른 뒤 다시 잠든다
+      if (sl.t >= 1.2 && !sl.done && !sl.waitCard && this.cardsDay !== this.day && this.gameMinutes < 24 * 60) {
+        this.decay((24 * 60 - this.gameMinutes) / 60, true); this.gameMinutes = 24 * 60;
+        sl.waitCard = true; this.sleepAfterCard = true; this.openCards(); inp.endFrame(); return;
+      }
+      if (sl.t > 2.2 && !sl.done) { sl.done = true; this.finishSleep(); if (this.over) { inp.endFrame(); return; } }
       if (this.sleeping.t > 2.2) this.fade = Math.max(0, 1 - (this.sleeping.t - 2.2) / 1.2);
       if (this.sleeping.t > 3.4) { this.sleeping = null; this.fade = 0; }
       inp.endFrame(); return;
@@ -165,13 +223,17 @@ class SolitudeGame {
 
     // 시간 (창이 열려 있어도 흐른다)
     const gh = dt * this.timeScale / CONFIG.secPerGameHour;
+    const before = this.gameMinutes;
     this.gameMinutes += gh * 60;
+    if (before < 24 * 60 && this.gameMinutes >= 24 * 60 && this.cardsDay !== this.day) { this.gameMinutes = 24 * 60; this.openCards(); }
     if (this.gameMinutes >= (24 + CONFIG.dayStartHour) * 60) { // 잠들지 못하고 06:00을 넘김
-      this.gameMinutes -= 24 * 60; this.day++; this.status.tired = true; this.collected = {};
-      this.say('밤을 새웠다. 다리가 무겁다.');
+      this.gameMinutes -= 24 * 60; this.morning(true);
     }
     this.decay(gh, false);
-    if (this.stats.hp <= 0) this.gameOver('몸이 버티지 못했다');
+    this.mind.tick(gh); this.mind.update(dt);
+    if (this.stats.hp <= 0) this.gameOver('몸이 버티지 못했다', 'body');
+    else if (this.mind.v <= 0) this.gameOver('깊은 잠에 빠져 다시 깨어나지 못했다', 'mind');
+    if (inp.hit('KeyQ')) this.mind.onQ();
 
     // 랜턴 (F): 건전지 1개로 16게임시간
     if (inp.hit('KeyF')) {
@@ -267,6 +329,7 @@ class SolitudeGame {
 
   render() {
     const g = this.wctx;
+    if (this.mode === 'title') { this.ui.regions = []; this.uctx.save(); this.uctx.scale(this.uiCanvas.width / 1920, this.uiCanvas.height / 1080); this.title.draw(this.uctx, g, this.realTime); this.uctx.restore(); return; }
     g.fillStyle = '#283224'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
     const extras = this.drops.map(d => ({ y: d.y - 0.2, h: 0.2, draw: (ctx, sx, sy, P) => {
       ctx.fillStyle = '#6a5a44'; ctx.fillRect(sx(d.x) - P * 0.35, sy(d.y) - P * 0.45, P * 0.7, P * 0.45);
@@ -274,19 +337,24 @@ class SolitudeGame {
     } }));
     const view = this.renderer.draw(g, this.cam, this.player, extras);
     const lights = [];
-    if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius, flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
-    const m = this.map, OPEN = OPEN_SKY;
+    if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
+    const L = lightAt(this.hour());
+    const dtR = Math.min(0.05, this.realTime - (this.lastRenderT || this.realTime)); this.lastRenderT = this.realTime;
+    this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
+    const m = this.map, OPEN = this.today === 'rain' || this.today === 'fog' ? new Set() : OPEN_SKY; // 흐린 날은 별이 안 보인다
     const openSky = (sx, sy) => {
       const wx = view.left + sx / view.P, wy = view.top + sy / view.P + 4; // 지붕 아래가 아닌, 하늘이 트인 땅
       if (wx < 0 || wy < 0 || wx >= m.W || wy >= m.H) return false;
       return OPEN.has(m.ground[(wy | 0) * m.W + (wx | 0)]) && !isBlocked(m, wx, wy);
     };
     this.lightInfo = this.light.draw(g, this.hour(), lights, view, this.realTime, openSky);
+    this.mind.drawWorld(g, view, this.realTime, dtR);
     this.view = view;
     this.hud.draw(this.uctx);
   }
 }
 
+// 개발용: 브라우저 콘솔에서 game.debugMind = true 로 정신력 값 보기
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
 const FACILITY_NAME = { pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집' };
 const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교' };

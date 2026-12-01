@@ -26,9 +26,9 @@ function drawSlot(game, g, x, y, s, item, sel, onClick, label) {
   return hov;
 }
 
-function button(game, g, x, y, w, h, text, fn, enabled = true) {
+function button(game, g, x, y, w, h, text, fn, enabled = true, dark = false) {
   const hov = enabled && hovered(game, x, y, w, h);
-  g.fillStyle = !enabled ? 'rgba(255,255,255,0.03)' : hov ? 'rgba(216,181,106,0.3)' : 'rgba(216,181,106,0.14)';
+  g.fillStyle = dark ? (hov ? '#3a372f' : '#2a2824') : !enabled ? 'rgba(255,255,255,0.03)' : hov ? 'rgba(216,181,106,0.3)' : 'rgba(216,181,106,0.14)';
   roundRect(g, x, y, w, h, 6); g.fill(); g.strokeStyle = enabled ? UI.accent : UI.line; g.lineWidth = 1; g.stroke();
   g.fillStyle = enabled ? UI.text : UI.dim; g.font = `400 18px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, x + w / 2, y + h / 2 + 1); g.textAlign = 'left'; g.textBaseline = 'top';
@@ -119,7 +119,7 @@ function drawWorldPrompts(game, g, view) {
   }
   // 혼잣말 말풍선 (머리 위, 약 3초)
   if (game.speech && game.realTime - game.speech.t0 < 3.2) {
-    const p = game.player, [x, y] = toUI(p.x, p.y - 2.5);
+    const p = game.player, [x, y] = toUI(p.x, p.y - (game.target && !game.ui.open ? 3.3 : 2.5)); // 상호작용 안내 위로
     const a = Math.min(1, (3.2 - (game.realTime - game.speech.t0)) / 0.4);
     g.globalAlpha = a; g.font = `400 19px ${UI_FONT_BODY}`;
     const w = Math.min(560, g.measureText(game.speech.text).width + 32);
@@ -127,28 +127,5 @@ function drawWorldPrompts(game, g, view) {
     g.beginPath(); g.moveTo(x - 6, y - 7); g.lineTo(x + 6, y - 7); g.lineTo(x, y + 2); g.fill();
     g.fillStyle = '#2a2824'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(game.speech.text, x, y - 25); g.textAlign = 'left'; g.textBaseline = 'top';
     g.globalAlpha = 1;
-  }
-}
-
-function drawOverlayScreens(game, g) {
-  if (game.fade > 0) { g.fillStyle = `rgba(0,0,0,${clamp(game.fade, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
-  if (game.paused) {
-    g.fillStyle = 'rgba(10,10,10,0.6)'; g.fillRect(0, 0, 1920, 1080);
-    g.fillStyle = UI.text; g.textAlign = 'center'; g.font = `400 46px ${UI_FONT_TITLE}`;
-    g.fillText(`하나시 ${game.placeName() || ''} · ${game.day}일차`, 960, 400);
-    g.font = `400 22px ${UI_FONT_BODY}`; g.fillStyle = UI.dim; g.fillText('Esc 계속하기', 960, 480);
-    g.textAlign = 'left';
-  }
-  if (game.over) {
-    const t = game.realTime - game.over.t0, a = clamp(t / 2.5, 0, 1);
-    g.fillStyle = `rgba(12,12,12,${0.85 * a})`; g.fillRect(0, 0, 1920, 1080);
-    if (t > 1.5) {
-      g.globalAlpha = clamp((t - 1.5) / 1.5, 0, 1); g.textAlign = 'center';
-      g.fillStyle = UI.text; g.font = `400 54px ${UI_FONT_TITLE}`; g.fillText(`하나시 ${game.over.place}에서 ${game.over.days}일을 버텼다`, 960, 380);
-      g.fillStyle = UI.dim; g.font = `400 26px ${UI_FONT_BODY}`; g.fillText(game.over.text, 960, 470);
-      g.font = `400 20px ${UI_FONT_BODY}`; g.fillText(`걸은 거리 ${Math.round(game.player.distance)}m · 들어가 본 동 ${game.visitedDongs.size}개`, 960, 540);
-      g.fillText('Enter  다시 시작 (새 맵)', 960, 640);
-      g.textAlign = 'left'; g.globalAlpha = 1;
-    }
   }
 }

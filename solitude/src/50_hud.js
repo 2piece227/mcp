@@ -70,12 +70,13 @@ class Hud {
     // 왼쪽 위: 날짜·시간, 수치 막대 자리
     panel(g, 24, 24, 300, 132);
     g.fillStyle = UI.text; g.font = `600 26px ${UI_FONT_BODY}`; g.textBaseline = 'top';
-    g.fillText(`${game.day}일차 · ${game.clockText()}`, 44, 38);
+    g.fillText(`${game.mind.dayText(game.day)} · ${game.clockText()}`, 44, 38);
+    if (game.today) { const d = DISASTERS[game.today]; g.fillStyle = d.icon; g.beginPath(); g.arc(300, 52, 9, 0, 6.283); g.fill(); g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(d.name, 286, 45); g.textAlign = 'left'; g.font = `400 15px ${UI_FONT_BODY}`; }
     const bars = [['체력', game.stats.hp, '#b9775f'], ['배고픔', game.stats.hunger, '#c9a46a'], ['갈증', game.stats.thirst, UI.water], ['스태미나', game.player.stamina, '#9aa57a']];
     g.font = `400 15px ${UI_FONT_BODY}`;
     bars.forEach(([name, v, c], i) => {
       const y = 82 + i * 17;
-      const low = name !== '스태미나' && v < 30 && Math.sin(game.realTime * 4) > 0; // 30 아래면 천천히 깜빡임
+      const low = name !== '스태미나' && v < 30 && Math.sin(game.realTime * 4) > 0 && !(name === '배고픔' && game.mind.stage() === 'verylow'); // 30 아래면 깜빡임 (정신력이 매우 낮으면 배고픔 경고가 깜빡이지 않는다)
       g.fillStyle = UI.dim; g.fillText(name, 44, y - 1);
       g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(124, y + 3, 176, 8);
       g.fillStyle = low ? UI.danger : c; g.fillRect(124, y + 3, 176 * clamp(v / 100, 0, 1), 8);
@@ -91,6 +92,7 @@ class Hud {
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
     game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base, 3);
+    if (game.today === 'fog') { g.fillStyle = 'rgba(160,162,158,0.75)'; g.fillRect(mx, my, mmW, mmH); }
     g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_TITLE}`; g.textAlign = 'center';
     g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
     g.textAlign = 'left';
@@ -130,10 +132,13 @@ class Hud {
     }
     if (game.ui.open === 'bag') drawBagWindow(game, g);
     if (game.ui.open === 'container') drawContainerWindow(game, g);
-    drawOverlayScreens(game, g);
+    if (game.fade > 0) { g.fillStyle = `rgba(0,0,0,${clamp(game.fade, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
+    if (game.cards) drawCardScreen(game, g, game.realTime);
+    if (game.paused) drawPauseScreen(game, g);
+    if (game.over) drawResultScreen(game, g);
     // 개발용 디버그 표시 (F3)
     if (game.debug) {
-      panel(g, 24, 1080 - 210, 520, 186);
+      panel(g, 24, 1080 - 234, 560, 210);
       g.fillStyle = '#c9e0b0'; g.font = `400 16px monospace`;
       const p = game.player, m = game.map;
       const lines = [
@@ -143,9 +148,10 @@ class Hud {
         `dongs ${m.regions.map(r => r.name).join(', ')}`,
         `buildings ${m.buildings.length}  enterable ${m.buildings.filter(b => b.enterable).length}  props ${m.props.length}`,
         `facilities ${Object.entries(m.buildings.reduce((a, b) => { if (b.facility) a[b.facility] = (a[b.facility] || 0) + 1; return a; }, {})).map(([k, v]) => k + ':' + v).join(' ')}`,
+        `mind ${game.mind.v.toFixed(1)} (${game.mind.stage()})  today ${game.today || '-'}  pending ${game.pending || '-'}`,
         `F1 시간 x10  F3 디버그  [ ] 줌  N 새 시드`,
       ];
-      lines.forEach((l, i) => g.fillText(l, 40, 1080 - 196 + i * 24));
+      lines.forEach((l, i) => g.fillText(l, 40, 1080 - 220 + i * 24));
     }
     g.restore();
   }

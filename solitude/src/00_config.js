@@ -21,6 +21,13 @@ const CONFIG = {
   sleepFromHour: 21, sleepHeal: 15,
   runStamina: 10,                       // 초당
 
+  // 정신력 (숨김, 20장)
+  mindStart: 80, mindPerHour: 0.3, mindDark: 2,
+  mindAloneNight: 5, mindSkipSleep: 10, mindSleep: 3,
+  autoSayGap: 60,                       // 저절로 나오는 혼잣말 최소 간격(초)
+  baseRadius: 8,                        // 거점 영역(m)
+  ratNight: 0.1, ratNightRats: 0.3,     // 밤마다 쥐가 먹는 비율
+
   // 가방과 시작 소지품 (C2 미결정: 임시값)
   bagSlots: 12,
   startItems: [['canned', 2], ['water', 2]],
