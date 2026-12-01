@@ -260,6 +260,17 @@ function buildMap(seed) {
       const pool = buildings.filter(b => b.dong === k && !b.facility).sort((a, c) => c.w * c.d - a.w * a.d);
       if (pool[0]) { pool[0].facility = 'industrial'; pool[0].kind = 'plant'; ind++; }
     }
+    // 주유소: 큰길·도로에 닿은 자리 1~2곳 (서로 200m 이상)
+    const gasN = R.int(...FACILITY_RULES.gas), gas = [];
+    const road = g => g === G.ASPHALT || g === G.SIDEWALK;
+    const roadSide = b => road(getG(b.x - 1, b.y + b.d - 1)) || road(getG(b.x + b.w, b.y + b.d - 1)) || road(getG(b.x + b.w / 2 | 0, b.y + b.d + 1));
+    const gasPool = R.shuffle(buildings.filter(b => !b.facility && b.region !== startRegion.id && roadSide(b)));
+    gasPool.sort((a, c) => (c.w >= 8) - (a.w >= 8)); // 그림이 들어갈 만큼 넓은 자리 먼저
+    for (const b of gasPool) {
+      if (gas.length >= gasN) break;
+      if (gas.some(o => Math.hypot(o.x - b.x, o.y - b.y) < 200)) continue;
+      b.facility = 'gas'; b.kind = 'shop'; b.floors = 1; fitFacility(b, 'bld_gas'); gas.push(b);
+    }
     // 들어갈 수 있는 건물과 가게 상태
     for (const b of buildings) {
       if (b.facility) b.enterable = true;
@@ -310,6 +321,7 @@ function buildMap(seed) {
         else if (r < 0.13 && !occupied(x, y, 1, 1)) add({ kind: 'pole', x: x + 0.35, y: y + 0.35, w: 0.3, h: 0.3, hgt: 7, solid: true });
         else if (r < 0.15) add({ kind: 'bench', x, y, w: 1.6, h: 0.6, hgt: 0.6, solid: true });
         else if (r < 0.165) add({ kind: 'sign', x: x + 0.4, y: y + 0.4, w: 0.2, h: 0.2, hgt: 2.6, solid: true });
+        else if (r < 0.168 && !occupied(x, y, 3, 1)) add({ kind: 'busstop', x, y, w: 3, h: 1, hgt: 2.4, solid: true });
       } else if (g === G.PARK || g === G.GRASS) {
         if (r < 0.05 && !occupied(x, y, 1, 1)) add({ kind: 'tree', x: x + 0.25, y: y + 0.25, w: 0.5, h: 0.5, hgt: 5, solid: true });
         else if (r < 0.16) add({ kind: 'weeds', x, y, w: 1.4, h: 0.8, hgt: 0.7, solid: false });

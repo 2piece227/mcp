@@ -45,6 +45,7 @@ const LOOT = {
   shop:        { size: 'small', rolls: [1, 3], table: [['snack', 1], ['water', 1], ['plastic', 1], ['cloth', 1], ['canned', 1]] },
   tower:       { size: 'big',   rolls: [3, 6], table: [['water', 2], ['snack', 2], ['plastic', 2], ['battery', 1], ['canned', 1]] },
   factory:     { size: 'big',   rolls: [3, 6], table: [['scrap', 3], ['plastic', 2], ['wood', 1]] },
+  gas:         { size: 'small', rolls: [2, 4], table: [['snack', 3], ['water', 2], ['lighter', 2], ['battery', 2], ['plastic', 1], ['hotpack', 1]] },
   car:         { size: 'tiny',  rolls: [1, 2], table: [['scrap', 5], ['water', 1], ['lighter', 1], ['snack', 1], ['battery', 1]] },
   clothesbin:  { size: 'tiny',  rolls: [2, 4], table: [['cloth', 1]] },
   recyclebin:  { size: 'tiny',  rolls: [2, 3], table: [['plastic', 2], ['bottle', 2]] },
