@@ -227,7 +227,10 @@ function buildMap(seed) {
       const brand = 'ABC'[convs.length % 3];
       const far = convs.every(o => o.brand !== brand || Math.hypot(o.x - b.x, o.y - b.y) >= 300);
       const notClustered = convs.every(o => Math.hypot(o.x - b.x, o.y - b.y) >= 60);
-      if (far && notClustered) { b.facility = 'conv'; b.brand = brand; b.kind = 'shop'; b.floors = 1; convs.push(b); }
+      if (far && notClustered) {
+        b.facility = 'conv'; b.brand = brand; b.kind = 'shop'; b.floors = 1; convs.push(b);
+        fitToSprite(b, 'bld_conv');
+      }
     }
     { // 약국: 주거·상업 동 우선, 없으면 아무 작은 건물
       const n = R.int(...FACILITY_RULES.pharmacy);
@@ -339,6 +342,15 @@ function buildMap(seed) {
   buildCollision(map);
   map.valid = validate(map);
   return map;
+}
+
+// 건물 그림이 있으면 바닥 면적을 그림에 맞춘다 (정면 바닥선은 그대로, 가운데 정렬)
+function fitToSprite(b, name) {
+  if (typeof ASSET_DATA === 'undefined' || !ASSET_DATA[name]) return;
+  const m = ASSET_DATA[name].meta, wM = m.w / CONFIG.ppm, dM = Math.max(2, Math.round(m.h / CONFIG.ppm * 0.45));
+  const cx = b.x + b.w / 2, front = b.y + b.d;
+  b.w = Math.max(2, Math.round(wM)); b.x = Math.round(cx - b.w / 2);
+  b.d = dM; b.y = front - dM; b.sprite = name;
 }
 
 // 0.5m 충돌 격자

@@ -221,10 +221,20 @@ class WorldRenderer {
 }
 
 function bldgHeight(b) { // 화면상 높이(m): 고층도 3~4층까지만 (높이 압축)
+  if (b.sprite && ASSET_DATA[b.sprite]) return ASSET_DATA[b.sprite].meta.h / CONFIG.ppm - b.d;
   return Math.min(b.floors, 4) * 1.25 + 0.6;
 }
 
 function drawBuilding(ctx, b, sx, sy, P, alpha) {
+  const spr = b.sprite && SPRITES[b.sprite];
+  if (spr && spr.ready) { // 그림: 아래 가운데를 정면 바닥선 가운데에 맞춘다
+    const k = P / CONFIG.ppm, w = spr.meta.w * k, h = spr.meta.h * k;
+    ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(spr.img, Math.round(sx(b.x + b.w / 2) - w / 2), Math.round(sy(b.y + b.d) - h), Math.round(w), Math.round(h));
+    if (b.searched) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(Math.round(sx(b.x + b.w / 2) - w / 2), Math.round(sy(b.y + b.d) - h), Math.round(w), Math.round(h)); }
+    ctx.globalAlpha = 1;
+    return;
+  }
   const hm = bldgHeight(b);
   const x0 = sx(b.x), x1 = sx(b.x + b.w), yb = sy(b.y + b.d), yRoof0 = sy(b.y - hm), yWall0 = sy(b.y + b.d - hm);
   ctx.globalAlpha = alpha;

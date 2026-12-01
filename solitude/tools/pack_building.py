@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""건물 한 장 그림을 게임용으로 자른다: 투명 여백을 잘라내고 발(아래 가운데) 기준을 기록.
+사용: pack_building.py <png> <이름>  → assets/bld_<이름>.png + .json {type:'building', w, h, widthM}
+"""
+import sys, json, os
+from PIL import Image
+src, name = sys.argv[1], sys.argv[2]
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+im = Image.open(src).convert('RGBA')
+a = im.split()[3].point(lambda v: 255 if v > 40 else 0)
+bb = a.getbbox(); im = im.crop(bb)
+w, h = im.size
+im.save(os.path.join(ROOT, 'assets', f'bld_{name}.png'))
+json.dump({'type': 'building', 'w': w, 'h': h, 'widthM': round(w / 32)}, open(os.path.join(ROOT, 'assets', f'bld_{name}.json'), 'w'))
+print(name, (w, h), 'widthM', round(w / 32))
