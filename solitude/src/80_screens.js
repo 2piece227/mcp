@@ -114,9 +114,17 @@ function drawCardScreen(game, g, t) {
     g.fillStyle = face ? '#2a2822' : '#1e2230'; roundRect(g, -cw / 2, -ch / 2, cw, ch, 14); g.fill();
     g.strokeStyle = sel ? UI.accent : 'rgba(216,200,160,0.35)'; g.lineWidth = sel ? 3 : 1.5; g.stroke();
     if (face) {
-      // 징조 그림 자리 (에셋 전까지: 재해 색의 단순 문양)
-      g.fillStyle = d.icon; g.globalAlpha = 0.28; roundRect(g, -cw / 2 + 24, -ch / 2 + 24, cw - 48, 200, 10); g.fill(); g.globalAlpha = 1;
-      g.fillStyle = d.icon; g.beginPath(); g.arc(0, -ch / 2 + 124, 46, 0, 6.283); g.fill();
+      // 징조 그림 (에셋이 없으면 재해 색의 단순 문양)
+      const art = SPRITES['card_' + id];
+      if (art && art.ready) {
+        g.imageSmoothingEnabled = false;
+        g.save(); roundRect(g, -cw / 2 + 24, -ch / 2 + 24, cw - 48, 200, 10); g.clip();
+        g.drawImage(art.img, -cw / 2 + 24, -ch / 2 + 24, cw - 48, 200); g.restore();
+        g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; roundRect(g, -cw / 2 + 24, -ch / 2 + 24, cw - 48, 200, 10); g.stroke();
+      } else {
+        g.fillStyle = d.icon; g.globalAlpha = 0.28; roundRect(g, -cw / 2 + 24, -ch / 2 + 24, cw - 48, 200, 10); g.fill(); g.globalAlpha = 1;
+        g.fillStyle = d.icon; g.beginPath(); g.arc(0, -ch / 2 + 124, 46, 0, 6.283); g.fill();
+      }
       g.fillStyle = UI.text; g.font = `400 34px ${UI_FONT_TITLE}`; g.textAlign = 'center'; g.fillText(d.name, 0, -ch / 2 + 268);
       g.fillStyle = UI.accent; g.font = `400 20px ${UI_FONT_TITLE}`; g.fillText(`"${d.omen}"`, 0, -ch / 2 + 312);
       g.fillStyle = UI.dim; g.font = `400 17px ${UI_FONT_BODY}`; g.textAlign = 'left';
