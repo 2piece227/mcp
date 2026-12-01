@@ -7,8 +7,15 @@ const ITEM_COLOR = { food: '#b08a5a', water: '#6a8fa0', med: '#9a6a6a', light: '
 function addRegion(game, x, y, w, h, fn, hover) { game.ui.regions.push({ x, y, w, h, fn, hover }); }
 function hovered(game, x, y, w, h) { const m = game.input.mouse; return m.ui && m.x >= x && m.x < x + w && m.y >= y && m.y < y + h; }
 
-function drawItemIcon(g, id, x, y, s) { // 에셋 전까지 임시 아이콘: 분류 색 + 첫 글자
-  const it = ITEMS[id];
+function drawItemIcon(g, id, x, y, s) {
+  const at = SPRITES.icons;
+  if (at && at.ready && at.meta.map[id] != null) { // 아이콘 묶음 그림 (32px → 칸에 맞게 정수 배율)
+    const i = at.meta.map[id], n = at.meta.size, cols = at.meta.cols, k = Math.max(1, Math.floor(s * 0.8 / n)), d = n * k;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(at.img, (i % cols) * n, Math.floor(i / cols) * n, n, n, Math.round(x + (s - d) / 2), Math.round(y + (s - d) / 2), d, d);
+    return;
+  }
+  const it = ITEMS[id]; // 에셋 전 임시 아이콘: 분류 색 + 첫 글자
   g.fillStyle = ITEM_COLOR[it.cat] || '#888'; roundRect(g, x + s * 0.15, y + s * 0.15, s * 0.7, s * 0.7, 5); g.fill();
   g.fillStyle = '#1e1d1a'; g.font = `600 ${Math.round(s * 0.34)}px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(it.name[0], x + s / 2, y + s / 2 + 1); g.textAlign = 'left'; g.textBaseline = 'top';

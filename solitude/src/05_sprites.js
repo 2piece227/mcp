@@ -55,6 +55,10 @@ function terrainKey(gt) {
   switch (gt) {
     case 1: case 13: return 'asphalt';
     case 7: case 12: return 'grass';
+    case 2: case 9: return 'sidewalk';
+    case 3: return 'cement';
+    case 0: case 8: case 6: case 10: return 'dirt';
+    case 5: return 'water';
     default: return null;
   }
 }
