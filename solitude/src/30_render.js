@@ -112,6 +112,11 @@ class WorldRenderer {
         if ((mask === 0 || mask === 15) && hash2(x, y, 71) > 0.5) { // 같은 무늬 반복이 덜 보이게 좌우 뒤집기
           g.save(); g.translate(dx + P, dy); g.scale(-1, 1); g.drawImage(s.img, src[0], src[1], M.tile, M.tile, 0, 0, P, P); g.restore();
         } else g.drawImage(s.img, src[0], src[1], M.tile, M.tile, dx, dy, P, P);
+        if (mask === 15 && M.upper === 'forest') { // 숲: 같은 무늬 반복이 덜 보이게 그늘 얼룩
+          const h1 = hash2(x, y, 91), h2 = hash2(x, y, 92);
+          g.fillStyle = `rgba(10,20,12,${0.12 + h1 * 0.2})`; g.beginPath(); g.arc(dx + P * h2, dy + P * h1, P * (0.35 + h2 * 0.4), 0, 6.283); g.fill();
+          if (h1 > 0.6) { g.fillStyle = 'rgba(120,140,80,0.10)'; g.beginPath(); g.arc(dx + P * (1 - h1), dy + P * h2, P * 0.3, 0, 6.283); g.fill(); }
+        }
         break;
       }
     }

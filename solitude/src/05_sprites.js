@@ -59,6 +59,7 @@ function terrainKey(gt) {
     case 3: return 'cement';
     case 0: case 8: case 6: case 10: return 'dirt';
     case 5: return 'water';
+    case 4: return 'forest';
     default: return null;
   }
 }
