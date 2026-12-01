@@ -35,17 +35,17 @@ const ITEMS = {
 // 장소별 [아이템, 가중치]. rolls = 몇 번 뽑는가(가게 상태로 조정)
 const LOOT = {
   conv:        { size: 'small', rolls: [4, 7], table: [['canned', 3], ['ramen', 3], ['snack', 3], ['water', 4], ['battery', 2], ['lighter', 1], ['umbrella', 1], ['hotpack', 1]] },
-  home:        { size: 'small', rolls: [3, 6], table: [['rice', 2], ['canned', 2], ['spoiled', 2], ['potato', 1], ['cloth', 2], ['medicine', 1], ['bottle', 2], ['wood', 1], ['water', 1], ['snack', 1]] },
+  home:        { size: 'small', rolls: [1, 3], table: [['rice', 2], ['canned', 1], ['spoiled', 3], ['potato', 1], ['cloth', 2], ['medicine', 1], ['bottle', 2], ['wood', 2], ['water', 1], ['snack', 1], ['battery', 0.5], ['lighter', 0.4], ['hotpack', 0.4]] },
   pharmacy:    { size: 'small', rolls: [3, 6], table: [['medicine', 4], ['bandage', 4], ['water', 1], ['hotpack', 1]] },
   hardware:    { size: 'small', rolls: [3, 5], table: [['pipe', 1], ['hammer', 1], ['shovel', 1], ['scrap', 3], ['battery', 1]] },
   mart:        { size: 'big',   rolls: [8, 12], table: [['canned', 4], ['ramen', 4], ['rice', 3], ['water', 5], ['battery', 2], ['snack', 2], ['potato', 1], ['hotpack', 1]] },
   school:      { size: 'big',   rolls: [4, 7], table: [['snack', 2], ['water', 2], ['cloth', 2], ['wood', 2], ['plastic', 1], ['bandage', 1]] },
   firestation: { size: 'big',   rolls: [5, 8], table: [['canned', 3], ['bandage', 2], ['battery', 2], ['water', 2], ['medicine', 1]] },
   industrial:  { size: 'big',   rolls: [4, 7], table: [['scrap', 4], ['battery', 2], ['plastic', 1], ['pipe', 1]] },
-  shop:        { size: 'small', rolls: [2, 4], table: [['snack', 1], ['water', 1], ['plastic', 1], ['cloth', 1], ['canned', 1]] },
+  shop:        { size: 'small', rolls: [1, 3], table: [['snack', 1], ['water', 1], ['plastic', 1], ['cloth', 1], ['canned', 1]] },
   tower:       { size: 'big',   rolls: [3, 6], table: [['water', 2], ['snack', 2], ['plastic', 2], ['battery', 1], ['canned', 1]] },
   factory:     { size: 'big',   rolls: [3, 6], table: [['scrap', 3], ['plastic', 2], ['wood', 1]] },
-  car:         { size: 'tiny',  rolls: [1, 2], table: [['scrap', 4], ['water', 1], ['lighter', 1], ['snack', 1]] },
+  car:         { size: 'tiny',  rolls: [1, 2], table: [['scrap', 5], ['water', 1], ['lighter', 1], ['snack', 1], ['battery', 1]] },
   clothesbin:  { size: 'tiny',  rolls: [2, 4], table: [['cloth', 1]] },
   recyclebin:  { size: 'tiny',  rolls: [2, 3], table: [['plastic', 2], ['bottle', 2]] },
 };

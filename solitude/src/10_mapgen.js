@@ -196,7 +196,7 @@ function buildMap(seed) {
         if (variants.length) { sprite = R.pick(variants); w = spriteSize(sprite).w; if (x + w > b.x + b.w) break; }
         else { w = Math.min(R.int(st.bw[0], st.bw[1]), b.x + b.w - x); if (w < st.bw[0]) break; }
         const floors = R.int(st.floors[0], st.floors[1]);
-        const bl = { x, y: row.y, w, d: row.d, kind, floors, dong: r.dong, region: r.id, enterable: R.chance(0.3), state: null, facility: null };
+        const bl = { x, y: row.y, w, d: row.d, kind, floors, dong: r.dong, region: r.id, enterable: R.chance(0.22), state: null, facility: null };
         if (sprite) { const dS = Math.min(row.d, spriteSize(sprite).d); bl.y = row.y + row.d - dS; bl.d = dS; bl.sprite = sprite; }
         if (!overlapsSolid(bl)) buildings.push(bl);
         x += w + R.int(st.gap[0], st.gap[1]);
