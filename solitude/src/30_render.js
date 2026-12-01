@@ -1,0 +1,298 @@
+// 월드 렌더러: 바닥은 청크 단위로 미리 그려 재사용하고, 서 있는 물체는 발밑 Y값 순서로 그린다 (기획서 4장).
+// 에셋이 들어오기 전까지는 임시 도형으로 그린다.
+
+const GROUND_COLORS = {
+  0: ['#5d5846', '#605a47', '#5a5544'],        // LOT 맨땅
+  1: ['#4a4a48', '#4d4c49', '#474745'],        // ASPHALT
+  2: ['#77746b', '#7b776d', '#74716a'],        // SIDEWALK
+  3: ['#6b675e', '#6e695f', '#68645b'],        // ALLEY 골목 시멘트
+  4: ['#2b3527', '#2e3829', '#283224'],        // FOREST
+  5: ['#3d5560', '#3f5862', '#3b525c'],        // WATER
+  6: ['#6a6450', '#6d6752', '#67614d'],        // BANK
+  7: ['#55603f', '#586342', '#525d3d'],        // PARK
+  8: ['#6a5a42', '#6d5d44', '#675740'],        // FIELD
+  9: ['#6f6c64', '#726f66', '#6c6961'],        // PLAZA
+  10: ['#5a5650', '#5d5953', '#57534d'],       // RUBBLE
+  11: ['#4f4840', '#524b42', '#4c453d'],       // RAIL
+  12: ['#59633f', '#5c6641', '#56603d'],       // GRASS
+  13: ['#5c5a55', '#5f5d58', '#595752'],       // BRIDGE
+};
+
+const ROOF = { house: '#6d5a4a', shack: '#5f5a52', apt: '#77746c', tower: '#5e6366', shop: '#6a6458', villa: '#776556', factory: '#5f625e', mart: '#6c6a63', school: '#7a6b58', plant: '#55585a' };
+const WALL = { house: '#9a8f7c', shack: '#8b8274', apt: '#a6a196', tower: '#7d8a8e', shop: '#958a77', villa: '#a08e7a', factory: '#868780', mart: '#97928a', school: '#a79a83', plant: '#7c7f7d' };
+const BRAND = { A: ['#5f8f86', '#d8cfb5'], B: ['#7b6a8a', '#9a9a9a'], C: ['#b07a4e', '#4a3a2c'] };
+const FACILITY_SIGN = { pharmacy: '#7f9c8a', hardware: '#8a7b5c', mart: '#8c8a6a', firestation: '#8f5b50', school: '#6f7f8f', industrial: '#6a6a60' };
+
+class WorldRenderer {
+  constructor(map) {
+    this.map = map;
+    this.CHUNK = 16; // m
+    this.chunks = new Map();
+    this.chunkOrder = [];
+    this.maxChunks = 64;
+    this.buildBuckets();
+    this.frame = 0;
+  }
+
+  buildBuckets() {
+    const B = this.CHUNK, m = this.map;
+    this.bw = Math.ceil(m.W / B); this.bh = Math.ceil(m.H / B);
+    this.buckets = Array.from({ length: this.bw * this.bh }, () => []);
+    const objs = [];
+    for (const b of m.buildings) objs.push({ t: 'b', o: b, x: b.x, y: b.y, w: b.w, h: b.d, stamp: 0 });
+    for (const p of m.props) objs.push({ t: 'p', o: p, x: p.x, y: p.y, w: p.w, h: p.h, stamp: 0 });
+    for (const e of objs) {
+      for (let by = Math.floor(e.y / B); by <= Math.floor((e.y + e.h) / B); by++)
+        for (let bx = Math.floor(e.x / B); bx <= Math.floor((e.x + e.w) / B); bx++)
+          if (bx >= 0 && by >= 0 && bx < this.bw && by < this.bh) this.buckets[by * this.bw + bx].push(e);
+    }
+  }
+
+  chunk(cx, cy) {
+    const key = cy * 1000 + cx;
+    let c = this.chunks.get(key);
+    if (c) return c;
+    const P = CONFIG.ppm, B = this.CHUNK, m = this.map;
+    c = document.createElement('canvas'); c.width = c.height = B * P;
+    const g = c.getContext('2d');
+    const x0 = cx * B, y0 = cy * B;
+    for (let ty = 0; ty < B; ty++) for (let tx = 0; tx < B; tx++) {
+      const x = x0 + tx, y = y0 + ty;
+      const gt = (x < m.W && y < m.H) ? m.ground[y * m.W + x] : 4;
+      const pal = GROUND_COLORS[gt] || GROUND_COLORS[0];
+      const h = hash2(x, y, 11);
+      g.fillStyle = pal[(h * 3) | 0];
+      g.fillRect(tx * P, ty * P, P, P);
+      this.tileDetail(g, gt, x, y, tx * P, ty * P, P, h);
+    }
+    // 연석: 차도와 보도 경계
+    g.fillStyle = '#8b877c';
+    for (let ty = 0; ty < B; ty++) for (let tx = 0; tx < B; tx++) {
+      const x = x0 + tx, y = y0 + ty; if (x >= m.W || y >= m.H) continue;
+      const gt = m.ground[y * m.W + x]; if (gt !== 2) continue;
+      const nb = (dx, dy) => { const xx = x + dx, yy = y + dy; return xx >= 0 && yy >= 0 && xx < m.W && yy < m.H ? m.ground[yy * m.W + xx] : -1; };
+      if (nb(0, 1) === 1) g.fillRect(tx * P, ty * P + P - 3, P, 3);
+      if (nb(0, -1) === 1) g.fillRect(tx * P, ty * P, P, 3);
+      if (nb(1, 0) === 1) g.fillRect(tx * P + P - 3, ty * P, 3, P);
+      if (nb(-1, 0) === 1) g.fillRect(tx * P, ty * P, 3, P);
+    }
+    this.chunks.set(key, c); this.chunkOrder.push(key);
+    if (this.chunkOrder.length > this.maxChunks) this.chunks.delete(this.chunkOrder.shift());
+    return c;
+  }
+
+  tileDetail(g, gt, x, y, px, py, P, h) {
+    const h2 = hash2(x, y, 23), h3 = hash2(x, y, 37);
+    switch (gt) {
+      case 1: case 13: // 갈라진 아스팔트, 흐린 차선
+        if (h2 < 0.08) { // 가는 균열
+          g.fillStyle = '#3e3e3c'; let cx = px + (h3 * 20) | 0, cy = py + (h * 20) | 0;
+          for (let i = 0; i < 7; i++) { g.fillRect(cx, cy, 2, 2); cx += hash2(x + i, y, 51) > 0.5 ? 2 : 0; cy += 2; cx += hash2(x, y + i, 52) > 0.7 ? -2 : 0; }
+        }
+        if (h2 > 0.93) { g.fillStyle = '#5e6a3e'; g.fillRect(px + (h3 * 26) | 0, py + (h * 26) | 0, 3, 2); } // 틈 잡초
+        break;
+      case 2: case 9: // 보도블록 줄눈
+        g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(px, py + P - 1, P, 1); g.fillRect(px + P - 1, py, 1, P); g.fillRect(px, py + P / 2 - 1, P, 1);
+        if (h2 > 0.9) { g.fillStyle = '#5f6b40'; g.fillRect(px + 2, py + P / 2 - 2, 4, 3); }
+        break;
+      case 3:
+        if (h2 > 0.85) { g.fillStyle = '#5f6b40'; g.fillRect(px + (h3 * 26) | 0, py + (h * 26) | 0, 4, 3); }
+        if (h2 < 0.06) { g.fillStyle = '#4a5a3a'; g.fillRect(px + 2, py + 2, 5, 4); } // 이끼
+        break;
+      case 4: // 숲: 나무 수관
+        g.fillStyle = h2 > 0.5 ? '#334130' : '#253021';
+        g.beginPath(); g.arc(px + P * h3, py + P * h, P * (0.5 + h2 * 0.4), 0, 6.283); g.fill();
+        break;
+      case 5: // 물결
+        if (h2 > 0.8) { g.fillStyle = 'rgba(180,200,200,0.12)'; g.fillRect(px + (h3 * 20) | 0, py + (h * 28) | 0, 10, 1); }
+        break;
+      case 7: case 12: // 풀
+        g.fillStyle = 'rgba(30,40,20,0.25)';
+        for (let i = 0; i < 4; i++) g.fillRect(px + (hash2(x + i, y, 5) * P) | 0, py + (hash2(x, y + i, 6) * P) | 0, 1, 3);
+        break;
+      case 8: // 밭고랑
+        g.fillStyle = 'rgba(40,30,20,0.3)'; g.fillRect(px, py + 6, P, 3); g.fillRect(px, py + 20, P, 3);
+        break;
+      case 11: // 녹슨 철길
+        g.fillStyle = '#3e3630'; for (let i = 0; i < P; i += 8) g.fillRect(px + i, py + 6, 4, 20);
+        g.fillStyle = '#6f5a48'; g.fillRect(px, py + 10, P, 2); g.fillRect(px, py + 22, P, 2);
+        break;
+      case 0:
+        if (h2 > 0.8) { g.fillStyle = 'rgba(70,80,45,0.5)'; g.fillRect(px + (h3 * 26) | 0, py + (h * 26) | 0, 5, 3); }
+        break;
+    }
+  }
+
+  // cam: {x, y, zoom}; ctx: 내부 해상도 캔버스
+  draw(ctx, cam, player, extras) {
+    this.frame++;
+    const P = CONFIG.ppm * cam.zoom, VW = ctx.canvas.width, VH = ctx.canvas.height;
+    const left = cam.x - VW / 2 / P, top = cam.y - VH / 2 / P;
+    const sx = (wx) => Math.round((wx - left) * P), sy = (wy) => Math.round((wy - top) * P);
+    ctx.imageSmoothingEnabled = false;
+    // 바닥
+    const B = this.CHUNK;
+    for (let cy = Math.floor(top / B); cy <= Math.floor((top + VH / P) / B); cy++)
+      for (let cx = Math.floor(left / B); cx <= Math.floor((left + VW / P) / B); cx++) {
+        if (cx < 0 || cy < 0 || cx >= this.bw || cy >= this.bh) { ctx.fillStyle = '#283224'; ctx.fillRect(sx(cx * B), sy(cy * B), Math.ceil(B * P), Math.ceil(B * P)); continue; }
+        ctx.drawImage(this.chunk(cx, cy), sx(cx * B), sy(cy * B), Math.ceil(B * P), Math.ceil(B * P));
+      }
+    // 보이는 물체 모으기 (높은 건물은 위로 솟으니 아래쪽을 넉넉히)
+    const list = [];
+    const qx0 = Math.floor(left / B), qx1 = Math.floor((left + VW / P) / B);
+    const qy0 = Math.floor(top / B), qy1 = Math.floor((top + VH / P + 9) / B);
+    for (let by = Math.max(0, qy0); by <= Math.min(this.bh - 1, qy1); by++)
+      for (let bx = Math.max(0, qx0); bx <= Math.min(this.bw - 1, qx1); bx++)
+        for (const e of this.buckets[by * this.bw + bx]) {
+          if (e.stamp === this.frame) continue; e.stamp = this.frame;
+          const hgt = e.t === 'b' ? bldgHeight(e.o) : e.o.hgt;
+          if (e.x > left + VW / P || e.x + e.w < left || e.y + e.h < top || e.y - hgt > top + VH / P) continue;
+          list.push(e);
+        }
+    // 평평한 소품(잡초·낙엽)은 먼저, 나머지는 발밑 Y 정렬
+    const flat = [], standing = [];
+    for (const e of list) ((e.t === 'p' && !e.o.solid && e.o.hgt <= 0.7) ? flat : standing).push(e);
+    for (const e of flat) drawProp(ctx, e.o, sx, sy, P, 1);
+    for (const x of extras || []) standing.push(x);
+    standing.push({ t: 'player', o: player, y: player.y - 0.25, h: 0.5 });
+    standing.sort((a, b) => (a.y + a.h) - (b.y + b.h));
+    // 가림 반투명: 주인공보다 아래쪽(앞)에 있고 주인공 그림과 겹치는 물체
+    const pr = { x: player.x - 0.5, y: player.y - 1.9, w: 1.0, h: 1.9 };
+    for (const e of standing) {
+      if (e.t === 'player') { drawPlayer(ctx, e.o, sx, sy, P); continue; }
+      if (e.draw) { e.draw(ctx, sx, sy, P); continue; }
+      let alpha = 1;
+      const base = e.y + e.h;
+      if (base > player.y) {
+        const hgt = e.t === 'b' ? bldgHeight(e.o) : e.o.hgt;
+        const spr = { x: e.x, y: e.y - hgt, w: e.w, h: e.h + hgt };
+        if (e.t === 'p' && e.o.kind === 'tree') { spr.x -= 1.6; spr.w += 3.2; }
+        if (hgt > 1.2 && rectsOverlap(pr, spr)) alpha = CONFIG.occludeAlpha;
+      }
+      if (e.t === 'b') drawBuilding(ctx, e.o, sx, sy, P, alpha);
+      else drawProp(ctx, e.o, sx, sy, P, alpha);
+    }
+    return { left, top, P };
+  }
+}
+
+function bldgHeight(b) { // 화면상 높이(m): 고층도 3~4층까지만 (높이 압축)
+  return Math.min(b.floors, 4) * 1.25 + 0.6;
+}
+
+function drawBuilding(ctx, b, sx, sy, P, alpha) {
+  const hm = bldgHeight(b);
+  const x0 = sx(b.x), x1 = sx(b.x + b.w), yb = sy(b.y + b.d), yRoof0 = sy(b.y - hm), yWall0 = sy(b.y + b.d - hm);
+  ctx.globalAlpha = alpha;
+  // 그림자 (오른쪽 아래로 길게)
+  if (alpha === 1) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x1, yWall0 + 4, Math.max(4, P * 0.8), yb - yWall0 - 4); }
+  // 지붕 윗면
+  ctx.fillStyle = ROOF[b.kind] || '#6a6458'; ctx.fillRect(x0, yRoof0, x1 - x0, yWall0 - yRoof0);
+  const flat = b.kind === 'apt' || b.kind === 'tower' || b.kind === 'factory' || b.kind === 'mart' || b.kind === 'school' || b.kind === 'plant' || b.kind === 'shop';
+  if (flat) { // 평지붕: 난간 테두리
+    ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(x0 + 3, yRoof0 + 3, x1 - x0 - 6, yWall0 - yRoof0 - 6);
+    ctx.fillStyle = ROOF[b.kind] || '#6a6458'; ctx.fillRect(x0 + 5, yRoof0 + 5, x1 - x0 - 10, yWall0 - yRoof0 - 10);
+    for (let i = 0; i < 3; i++) { const h = hash2(b.x * 7 + i, b.y * 3 | 0, 4); ctx.fillStyle = 'rgba(0,0,0,0.07)'; ctx.fillRect(x0 + 8 + h * (x1 - x0 - 30), yRoof0 + 8 + hash2(i, b.x | 0, 5) * (yWall0 - yRoof0 - 24), 14, 8); }
+  } else { // 기와·슬레이트 줄무늬와 용마루
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    for (let yy = yRoof0 + 5; yy < yWall0; yy += 6) ctx.fillRect(x0, yy, x1 - x0, 2);
+    const ridge = Math.round((yRoof0 + yWall0) / 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(x0, yRoof0, x1 - x0, ridge - yRoof0);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0, ridge - 1, x1 - x0, 3);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x0, yWall0 - 3, x1 - x0, 3); // 처마 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0, yRoof0, 2, yb - yRoof0); ctx.fillRect(x1 - 2, yRoof0, 2, yb - yRoof0); // 외곽선
+  ctx.fillRect(x0, yRoof0, x1 - x0, 2);
+  if (b.kind === 'apt' || b.kind === 'tower' || b.kind === 'factory') { // 옥상 실외기
+    for (let i = 0; i < Math.floor(b.w / 8); i++) { ctx.fillStyle = '#8a8a84'; ctx.fillRect(sx(b.x + 3 + i * 8), sy(b.y - hm + 1.5), P * 1.2, P * 0.8); }
+  }
+  // 정면 벽
+  ctx.fillStyle = WALL[b.kind] || '#958a77'; ctx.fillRect(x0, yWall0, x1 - x0, yb - yWall0);
+  ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(x0, yb - 4, x1 - x0, 4);
+  // 층별 창문
+  const floors = Math.min(b.floors, 4), fh = (hm - 0.6) / floors;
+  ctx.fillStyle = '#3a3f42';
+  for (let f = 0; f < floors; f++) {
+    const wy = b.y + b.d - 0.6 - (f + 1) * fh + fh * 0.25;
+    if (f === 0 && (b.kind === 'shop' || b.kind === 'mart')) continue;
+    for (let wx = b.x + 1; wx < b.x + b.w - 1; wx += 2.2) {
+      if (f === 0 && Math.abs(wx + 0.4 - (b.x + b.w / 2)) < 1.3) continue;
+      ctx.fillRect(sx(wx), sy(wy), Math.max(2, P * 0.8), Math.max(2, fh * P * 0.5));
+      if (hash2(wx * 10 | 0, wy * 10 | 0, 3) > 0.85) { ctx.fillStyle = '#5a6366'; ctx.fillRect(sx(wx) + 2, sy(wy) + 2, 2, 2); ctx.fillStyle = '#3a3f42'; } // 깨진 유리
+    }
+  }
+  // 1층 가게 진열창·간판
+  if (b.kind === 'shop' || b.kind === 'mart' || b.facility) {
+    let band = FACILITY_SIGN[b.facility] || '#7a7060', band2 = null;
+    if (b.facility === 'conv') { band = BRAND[b.brand][0]; band2 = BRAND[b.brand][1]; }
+    if (b.facility && b.facility !== 'home') {
+      ctx.fillStyle = band; ctx.fillRect(x0 + 2, yWall0 + 2, x1 - x0 - 4, Math.max(3, P * 0.45));
+      if (band2) { ctx.fillStyle = band2; ctx.fillRect(x0 + 2, yWall0 + 2 + Math.max(3, P * 0.45), x1 - x0 - 4, Math.max(2, P * 0.12)); }
+    }
+    if (b.kind === 'shop' || b.kind === 'mart') { ctx.fillStyle = '#4b5559'; ctx.fillRect(x0 + 3, sy(b.y + b.d - 1.6), x1 - x0 - 6, P * 1.1); }
+  }
+  // 문 (상태에 따라 다르게)
+  const dw = Math.max(4, P * 1.0), dx = Math.round((x0 + x1) / 2 - dw / 2), dh = Math.max(6, P * 1.5);
+  const st = b.state;
+  if (st === 'shuttered') { ctx.fillStyle = '#7d7f7a'; ctx.fillRect(dx - dw * 0.6, yb - dh, dw * 2.2, dh); ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let i = 2; i < dh; i += 3) ctx.fillRect(dx - dw * 0.6, yb - dh + i, dw * 2.2, 1); }
+  else if (st === 'looted') { ctx.fillStyle = '#1e1f1f'; ctx.fillRect(dx, yb - dh, dw, dh); ctx.fillStyle = '#5a5144'; ctx.fillRect(dx + dw - 2, yb - dh, 2, dh); }
+  else { ctx.fillStyle = b.enterable ? '#4a3a2c' : '#5a4c3e'; ctx.fillRect(dx, yb - dh, dw, dh); if (b.enterable) { ctx.fillStyle = '#151515'; ctx.fillRect(dx + dw - 3, yb - dh, 3, dh); } }
+  if (st === 'flooded') { ctx.fillStyle = 'rgba(70,95,105,0.55)'; ctx.fillRect(x0, yb - P * 0.5, x1 - x0, P * 0.5); }
+  if (b.isBase) { ctx.fillStyle = '#d8b56a'; ctx.fillRect(dx + dw / 2 - 2, yb - dh - 8, 4, 4); }
+  // 벽 아래 덩굴 (몇 개월 경과)
+  if (hash2(b.x | 0, b.y | 0, 9) > 0.6) { ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0, yb - P * 0.9, Math.max(4, P * 1.2), P * 0.9); }
+  ctx.globalAlpha = 1;
+}
+
+function drawProp(ctx, p, sx, sy, P, alpha) {
+  ctx.globalAlpha = alpha;
+  const x = sx(p.x), y = sy(p.y), w = Math.max(1, p.w * P), h = Math.max(1, p.h * P);
+  switch (p.kind) {
+    case 'car': {
+      const lift = P * 0.55;
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + 2, y + 3, w, h);
+      ctx.fillStyle = p.color; ctx.fillRect(x, y - lift, w, h + lift * 0.6);
+      ctx.fillStyle = '#2e3436'; // 유리
+      if (p.dir === 'h') ctx.fillRect(x + w * 0.25, y - lift + 3, w * 0.5, h * 0.55); else ctx.fillRect(x + 3, y - lift + h * 0.22, w - 6, h * 0.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, y + h - lift * 0.4, w, lift * 0.4);
+      break;
+    }
+    case 'wreck': ctx.fillStyle = '#2b2725'; ctx.fillRect(x, y - P * 0.4, w, h); ctx.fillStyle = '#4a3a30'; ctx.fillRect(x + 3, y, w - 6, 3); break;
+    case 'tree': {
+      ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x, y - P * 2.2, w, P * 2.4);
+      ctx.fillStyle = '#3c4a30'; ctx.beginPath(); ctx.arc(x + w / 2, y - P * 3.2, P * 1.6, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#4b5a3a'; ctx.beginPath(); ctx.arc(x + w / 2 - P * 0.4, y - P * 3.6, P * 0.9, 0, 6.283); ctx.fill();
+      break;
+    }
+    case 'pole': ctx.fillStyle = '#5a5650'; ctx.fillRect(x, y - P * 6.5, Math.max(2, w), P * 6.7); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x - P * 0.6, y - P * 6.2, P * 1.5, 2); break;
+    case 'bench': ctx.fillStyle = '#6a5440'; ctx.fillRect(x, y - P * 0.5, w, h * 0.6); ctx.fillStyle = '#4a3a2c'; ctx.fillRect(x, y - P * 0.8, w, 3); break;
+    case 'sign': ctx.fillStyle = '#6a6a66'; ctx.fillRect(x, y - P * 2.4, 2, P * 2.5); ctx.fillStyle = '#4f6a7a'; ctx.fillRect(x - P * 0.4, y - P * 2.6, P * 0.9, P * 0.6); break;
+    case 'weeds': ctx.fillStyle = '#56653b'; ctx.fillRect(x, y, w * 0.8, h * 0.7); ctx.fillStyle = '#62713f'; ctx.fillRect(x + w * 0.2, y - 3, w * 0.4, 4); break;
+    case 'leaves': ctx.fillStyle = '#7a6440'; ctx.fillRect(x, y, w * 0.7, h * 0.5); ctx.fillStyle = '#8a5a3a'; ctx.fillRect(x + 4, y + 2, 4, 2); break;
+    case 'pot': ctx.fillStyle = '#7a5a42'; ctx.fillRect(x, y - P * 0.3, w, h); ctx.fillStyle = '#5a6a3a'; ctx.fillRect(x, y - P * 0.6, w, P * 0.35); break;
+    case 'bike': ctx.fillStyle = '#3c3c3c'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y - 4, 3, 6); ctx.fillRect(x + w - 3, y - 4, 3, 6); break;
+    case 'cart': ctx.fillStyle = '#7a7a76'; ctx.strokeStyle = '#7a7a76'; ctx.strokeRect(x, y - P * 0.6, w, h); break;
+    case 'clothesbin': ctx.fillStyle = '#5a6a5a'; ctx.fillRect(x, y - P * 1.2, w, h + P * 1.2); ctx.fillStyle = '#3a4a3a'; ctx.fillRect(x + 3, y - P * 0.9, w - 6, 3); break;
+    case 'recyclebin': ctx.fillStyle = '#5a6070'; ctx.fillRect(x, y - P * 0.8, w * 0.5, h + P * 0.8); ctx.fillStyle = '#6a6a56'; ctx.fillRect(x + w * 0.5, y - P * 0.8, w * 0.5, h + P * 0.8); break;
+    case 'rubble': ctx.fillStyle = '#5a554d'; ctx.fillRect(x, y - P * 1.5, w, h + P * 1.5); ctx.fillStyle = '#6c665c'; for (let i = 0; i < 6; i++) ctx.fillRect(x + (i * w / 6), y - P * (1 + (i % 3) * 0.4), w / 5, P * 0.8); break;
+    default: ctx.fillStyle = '#777'; ctx.fillRect(x, y, w, h);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPlayer(ctx, pl, sx, sy, P) {
+  const x = sx(pl.x), y = sy(pl.y);
+  const w = P * 0.8, h = P * 1.9;
+  const bob = pl.moving ? Math.round(Math.sin(pl.anim * 10) * 1.5) : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.55, P * 0.18, 0, 0, 6.283); ctx.fill();
+  // 다리, 몸통(올리브 브라운 파카), 머리(검은 머리), 백팩
+  ctx.fillStyle = '#2f2f33'; ctx.fillRect(x - w * 0.3, y - h * 0.32, w * 0.25, h * 0.32 + bob); ctx.fillRect(x + w * 0.05, y - h * 0.32, w * 0.25, h * 0.32 - bob);
+  ctx.fillStyle = '#5b4a33'; ctx.fillRect(x - w * 0.5, y - h * 0.72 + bob, w, h * 0.42);
+  ctx.fillStyle = '#3b3a38'; ctx.fillRect(x - w * 0.5, y - h * 0.74 + bob, w, h * 0.06); // 목도리
+  if (pl.face === 'up') { ctx.fillStyle = '#55603a'; ctx.fillRect(x - w * 0.4, y - h * 0.7 + bob, w * 0.8, h * 0.32); }
+  ctx.fillStyle = '#c8a888'; ctx.fillRect(x - w * 0.32, y - h + bob, w * 0.64, h * 0.27);
+  ctx.fillStyle = '#1c1c1e'; ctx.fillRect(x - w * 0.38, y - h - 2 + bob, w * 0.76, h * (pl.face === 'up' ? 0.27 : 0.13));
+  if (pl.face === 'left') ctx.fillRect(x - w * 0.38, y - h + bob, w * 0.3, h * 0.2);
+  if (pl.face === 'right') ctx.fillRect(x + w * 0.08, y - h + bob, w * 0.3, h * 0.2);
+  if (pl.face === 'down') { ctx.fillStyle = '#55603a'; ctx.fillRect(x + w * 0.38, y - h * 0.66 + bob, w * 0.2, h * 0.28); }
+}

@@ -13,3 +13,6 @@ venv/
 # Generated images (default ASSET_ROOT) and generation log
 Assets/Generated/
 .gen_log.jsonl
+
+# Solitude build output
+solitude/dist/

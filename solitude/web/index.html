@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>Solitude (local)</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  #wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{position:relative;aspect-ratio:16/9;width:min(100vw,177.78vh)}
+  #stage canvas{position:absolute;inset:0;width:100%;height:100%}
+  #stage canvas.world{image-rendering:pixelated}
+</style></head>
+<body><div id="wrap"><div id="stage"></div></div>
+<script src="../dist/solitude.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const game = new SolitudeGame({ seed: q.has('seed') ? +q.get('seed') : undefined, debug: q.has('debug') });
+  window.game = game;
+  game.worldCanvas.className = 'world';
+  document.getElementById('stage').append(game.worldCanvas, game.uiCanvas);
+  let last = performance.now();
+  function frame(t) { game.update((t - last) / 1000); last = t; game.render(); requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+</script></body></html>

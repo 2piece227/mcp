@@ -1,0 +1,125 @@
+// HUD: UI 캔버스(고해상도)에 그린다. 게임 화면을 최대한 가리지 않는 작고 차분한 패널 (기획서 16장)
+const UI_FONT_TITLE = '"Gowun Batang", "Nanum Myeongjo", serif';
+const UI_FONT_BODY = '"IBM Plex Sans KR", "Noto Sans KR", "Malgun Gothic", sans-serif';
+const UI = { panel: 'rgba(20,20,18,0.62)', line: 'rgba(216,200,160,0.28)', text: '#e6dfcc', dim: '#a8a08c', accent: '#d8b56a', danger: '#b06a5a', water: '#6a8fa0' };
+
+function loadFonts() {
+  try {
+    if (document.getElementById('sol-fonts')) return;
+    const l = document.createElement('link'); l.id = 'sol-fonts'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap';
+    document.head.appendChild(l);
+  } catch (e) { /* 글꼴이 없어도 기본 글꼴로 동작 */ }
+}
+
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function panel(g, x, y, w, h) { g.fillStyle = UI.panel; roundRect(g, x, y, w, h, 6); g.fill(); g.strokeStyle = UI.line; g.lineWidth = 1; g.stroke(); }
+
+class Minimap {
+  constructor(map) {
+    this.map = map; this.scale = 4; // 1px = 4m
+    const W = Math.ceil(map.W / this.scale), H = Math.ceil(map.H / this.scale);
+    this.base = document.createElement('canvas'); this.base.width = W; this.base.height = H;
+    const g = this.base.getContext('2d'); const img = g.createImageData(W, H);
+    const col = { 0: [92, 87, 70], 1: [64, 64, 62], 2: [110, 106, 98], 3: [100, 96, 88], 4: [38, 50, 35], 5: [58, 82, 94], 6: [100, 94, 76], 7: [80, 92, 60], 8: [100, 86, 64], 9: [104, 100, 92], 10: [90, 86, 80], 11: [80, 72, 64], 12: [84, 94, 60], 13: [92, 90, 85] };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const gt = map.ground[Math.min(map.H - 1, y * this.scale + 2) * map.W + Math.min(map.W - 1, x * this.scale + 2)];
+      const c = col[gt] || [90, 90, 90]; const i = (y * W + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    g.fillStyle = 'rgb(140,128,110)';
+    for (const b of map.buildings) g.fillRect(b.x / this.scale, b.y / this.scale, Math.max(1, b.w / this.scale), Math.max(1, b.d / this.scale));
+    this.fog = document.createElement('canvas'); this.fog.width = W; this.fog.height = H;
+    const f = this.fog.getContext('2d'); f.fillStyle = '#0d0e0c'; f.fillRect(0, 0, W, H);
+    this.lastReveal = { x: -999, y: -999 };
+  }
+  reveal(x, y, r = 40) {
+    if (Math.hypot(x - this.lastReveal.x, y - this.lastReveal.y) < 2) return;
+    this.lastReveal = { x, y };
+    const f = this.fog.getContext('2d'); f.globalCompositeOperation = 'destination-out';
+    f.beginPath(); f.arc(x / this.scale, y / this.scale, r / this.scale, 0, 6.283); f.fill(); f.globalCompositeOperation = 'source-over';
+  }
+  // (cx,cy) 중심의 view 크기 영역을 g에 그린다
+  draw(g, dx, dy, dw, dh, px, py, base, zoom = 1) {
+    const s = this.scale, vw = dw / zoom, vh = dh / zoom;
+    let sx0 = px / s - vw / 2, sy0 = py / s - vh / 2;
+    sx0 = clamp(sx0, 0, Math.max(0, this.base.width - vw)); sy0 = clamp(sy0, 0, Math.max(0, this.base.height - vh));
+    g.imageSmoothingEnabled = false;
+    g.drawImage(this.base, sx0, sy0, vw, vh, dx, dy, dw, dh);
+    g.drawImage(this.fog, sx0, sy0, vw, vh, dx, dy, dw, dh);
+    const tx = (wx) => dx + (wx / s - sx0) * zoom, ty = (wy) => dy + (wy / s - sy0) * zoom;
+    if (base) { g.fillStyle = UI.accent; g.fillRect(tx(base.x + base.w / 2) - 3, ty(base.y + base.d / 2) - 3, 6, 6); }
+    g.fillStyle = '#e05a4a'; g.beginPath(); g.arc(tx(px), ty(py), 3.5, 0, 6.283); g.fill();
+  }
+}
+
+class Hud {
+  constructor(game) {
+    this.game = game; this.banner = null; this.lastBannerAt = -999; this.lastRegionKey = null;
+  }
+  showBanner(title, sub, now) {
+    this.banner = { title, sub, t0: now };
+    this.lastBannerAt = now;
+  }
+  draw(g) {
+    const game = this.game, W = g.canvas.width, H = g.canvas.height, k = W / 1920; // 1920 기준 크기
+    g.clearRect(0, 0, W, H);
+    g.save(); g.scale(k, k);
+    // 왼쪽 위: 날짜·시간, 수치 막대 자리
+    panel(g, 24, 24, 300, 132);
+    g.fillStyle = UI.text; g.font = `600 26px ${UI_FONT_BODY}`; g.textBaseline = 'top';
+    g.fillText(`${game.day}일차 · ${game.clockText()}`, 44, 38);
+    const bars = [['체력', game.stats.hp, '#b9775f'], ['배고픔', game.stats.hunger, '#c9a46a'], ['갈증', game.stats.thirst, UI.water], ['스태미나', game.player.stamina, '#9aa57a']];
+    g.font = `400 15px ${UI_FONT_BODY}`;
+    bars.forEach(([name, v, c], i) => {
+      const y = 82 + i * 17;
+      g.fillStyle = UI.dim; g.fillText(name, 44, y - 1);
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(124, y + 3, 176, 8);
+      g.fillStyle = c; g.fillRect(124, y + 3, 176 * clamp(v / 100, 0, 1), 8);
+    });
+    // 오른쪽 위: 미니맵과 현재 동
+    const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
+    panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
+    game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base, 3);
+    g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_TITLE}`; g.textAlign = 'center';
+    g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
+    g.textAlign = 'left';
+    // 아래 가운데: 퀵슬롯 5칸
+    const qs = 64, qx = 1920 / 2 - (qs * 5 + 8 * 4) / 2, qy = 1080 - 24 - qs;
+    for (let i = 0; i < 5; i++) {
+      panel(g, qx + i * (qs + 8), qy, qs, qs);
+      g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(String(i + 1), qx + i * (qs + 8) + 6, qy + 5);
+    }
+    // 위 가운데: 동 진입 배너
+    if (this.banner) {
+      const t = game.realTime - this.banner.t0, dur = CONFIG.bannerSec;
+      const a = t < 0.6 ? t / 0.6 : t < dur ? 1 : Math.max(0, 1 - (t - dur) / 1.2);
+      if (a <= 0) this.banner = null;
+      else {
+        g.globalAlpha = a; g.textAlign = 'center'; g.fillStyle = UI.text;
+        g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 8;
+        g.font = `400 20px ${UI_FONT_TITLE}`; g.fillText('하나시', 960, 70);
+        g.font = `700 54px ${UI_FONT_TITLE}`; g.fillText(this.banner.title, 960, 98);
+        if (this.banner.sub) { g.font = `400 20px ${UI_FONT_BODY}`; g.fillStyle = UI.dim; g.fillText(this.banner.sub, 960, 164); }
+        g.shadowBlur = 0; g.globalAlpha = 1; g.textAlign = 'left';
+      }
+    }
+    // 개발용 디버그 표시 (F3)
+    if (game.debug) {
+      panel(g, 24, 1080 - 210, 520, 186);
+      g.fillStyle = '#c9e0b0'; g.font = `400 16px monospace`;
+      const p = game.player, m = game.map;
+      const lines = [
+        `seed ${m.seed}  tries ${m.genTries}  gen ${game.genMs | 0}ms`,
+        `fps ${game.fps.toFixed(0)}  zoom ${game.cam.zoom}`,
+        `pos ${p.x.toFixed(1)}, ${p.y.toFixed(1)}  ground ${m.ground[(p.y | 0) * m.W + (p.x | 0)]}`,
+        `dongs ${m.regions.map(r => r.name).join(', ')}`,
+        `buildings ${m.buildings.length}  enterable ${m.buildings.filter(b => b.enterable).length}  props ${m.props.length}`,
+        `facilities ${Object.entries(m.buildings.reduce((a, b) => { if (b.facility) a[b.facility] = (a[b.facility] || 0) + 1; return a; }, {})).map(([k, v]) => k + ':' + v).join(' ')}`,
+        `F1 시간 x10  F3 디버그  [ ] 줌  N 새 시드`,
+      ];
+      lines.forEach((l, i) => g.fillText(l, 40, 1080 - 196 + i * 24));
+    }
+    g.restore();
+  }
+}

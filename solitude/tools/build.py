@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""src/*.js를 하나로 묶는다.
+- dist/solitude.js : 로컬 브라우저용 (window.SolitudeGame 노출)
+- dist/game.mjs    : OasisW 스크립트 (엔진 화면에 월드·UI 캔버스를 올린다)
+"""
+import glob, os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+srcs = sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')))
+body = "\n".join(f"// ---- {os.path.basename(p)} ----\n" + open(p, encoding='utf-8').read() for p in srcs)
+os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
+open(os.path.join(ROOT, 'dist', 'solitude.js'), 'w', encoding='utf-8').write(
+    "(function(){\n'use strict';\n" + body + "\nwindow.SolitudeGame = SolitudeGame; window.generateMap = generateMap;\n})();\n")
+host = open(os.path.join(ROOT, 'tools', 'oasisw_host.mjs'), encoding='utf-8').read()
+open(os.path.join(ROOT, 'dist', 'game.mjs'), 'w', encoding='utf-8').write(
+    (host.replace('/*__TEST_SEED__*/undefined', os.environ['SOL_SEED']) if os.environ.get('SOL_SEED') else host).replace('/*__GAME_BUNDLE__*/', "const __Sol = (function(){\n'use strict';\n" + body + "\nreturn { SolitudeGame };\n})();"))
+print('built', len(srcs), 'files,', len(body), 'chars')

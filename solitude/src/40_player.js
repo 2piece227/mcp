@@ -1,0 +1,52 @@
+// 입력과 주인공 이동 (기획서 4장 조작)
+class Input {
+  constructor(target) {
+    this.down = new Set(); this.pressed = new Set(); this.wheel = 0;
+    this.mouse = { x: 0, y: 0, l: false, r: false };
+    const block = ['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1', 'F3'];
+    window.addEventListener('keydown', (e) => {
+      if (block.includes(e.code)) e.preventDefault();
+      if (!this.down.has(e.code)) this.pressed.add(e.code);
+      this.down.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('blur', () => this.down.clear());
+    window.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
+  }
+  isDown(c) { return this.down.has(c); }
+  hit(c) { return this.pressed.has(c); }
+  endFrame() { this.pressed.clear(); this.wheel = 0; }
+}
+
+class Player {
+  constructor(x, y) {
+    this.x = x; this.y = y; this.face = 'down'; this.moving = false; this.running = false; this.anim = 0;
+    this.stamina = 100; this.distance = 0;
+  }
+  update(dt, input, map) {
+    let dx = 0, dy = 0;
+    if (input.isDown('KeyA') || input.isDown('ArrowLeft')) dx -= 1;
+    if (input.isDown('KeyD') || input.isDown('ArrowRight')) dx += 1;
+    if (input.isDown('KeyW') || input.isDown('ArrowUp')) dy -= 1;
+    if (input.isDown('KeyS') || input.isDown('ArrowDown')) dy += 1;
+    this.moving = dx !== 0 || dy !== 0;
+    this.running = this.moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && this.stamina > 0;
+    if (!this.moving) return;
+    if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; } // 대각선 속도 보정
+    if (Math.abs(dx) > Math.abs(dy)) this.face = dx < 0 ? 'left' : 'right'; else this.face = dy < 0 ? 'up' : 'down';
+    const sp = (this.running ? CONFIG.runSpeed : CONFIG.walkSpeed) * dt;
+    this.anim += dt * (this.running ? 1.6 : 1);
+    // X, Y 따로 충돌 검사 → 벽을 따라 미끄러짐
+    const ox = this.x, oy = this.y;
+    const nx = this.x + dx * sp; if (!this.collides(map, nx, this.y)) this.x = nx;
+    const ny = this.y + dy * sp; if (!this.collides(map, this.x, ny)) this.y = ny;
+    this.distance += Math.hypot(this.x - ox, this.y - oy);
+  }
+  collides(map, x, y) { // 발밑 0.8×0.5m (y = 발 위치, 상자는 발 위쪽 0.5m)
+    const hw = CONFIG.footW / 2, hh = CONFIG.footH;
+    const e = 0.001;
+    for (const [px, py] of [[x - hw, y - hh], [x + hw - e, y - hh], [x - hw, y - e], [x + hw - e, y - e], [x, y - hh], [x, y - e]])
+      if (isBlocked(map, px, py)) return true;
+    return false;
+  }
+}

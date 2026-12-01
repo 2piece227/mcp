@@ -1,0 +1,65 @@
+// 솔리튜드 설정 데이터. 모든 수치는 '첫 구현용 초안'이며 플레이 테스트로 조율한다 (기획서 20장).
+const CONFIG = {
+  // 화면
+  viewW: 960,            // 내부 해상도(px). 화면에 정수 배율로 확대된다
+  viewH: 540,
+  ppm: 32,               // 1m = 32px
+  zoomLevels: [0.5, 1, 2], // 휠 확대·축소 단계 (1 = 가로 30m)
+  zoomDefault: 1,
+  camLag: 0.15,          // 카메라 추적 지연(초)
+  occludeAlpha: 0.45,    // 주인공을 가리는 물체의 불투명도
+
+  // 시간
+  secPerGameHour: 20,    // 게임 1시간 = 실제 20초
+  dayStartHour: 6,
+
+  // 이동
+  walkSpeed: 4,          // m/s
+  runSpeed: 6.5,
+  footW: 0.8, footH: 0.5, // 발밑 충돌 크기(m)
+
+  // 맵
+  mapW: 800, mapH: 600,
+  mountain: 30,          // 가장자리 산 두께(m)
+  riverHalf: 15,         // 강 폭 30m
+  maxGenTries: 6,
+
+  // 동 진입 배너
+  bannerSec: 3,
+  bannerMinGap: 20,
+};
+
+// 8개 동. style은 맵 생성 규칙 이름
+const DONGS = {
+  byeolbit:  { name: '별빛동',   style: 'hillside',  residential: false },
+  dalmuri:   { name: '달무리동', style: 'slum',      residential: true  },
+  solbat:    { name: '솔밭동',   style: 'apartment', residential: true  },
+  yurisup:   { name: '유리숲동', style: 'business',  residential: false },
+  jangteo:   { name: '장터동',   style: 'market',    residential: false },
+  mulangae:  { name: '물안개동', style: 'riverside', residential: false },
+  damjaengi: { name: '담쟁이동', style: 'villa',     residential: true  },
+  cheolgil:  { name: '철길동',   style: 'industrial',residential: false },
+};
+
+// 동 성격별 도로·블록·건물 규칙 (건물 크기는 실제의 약 1/2로 압축, 단위 m)
+const DONG_STYLE = {
+  hillside:   { blockW: [38, 50], blockH: [28, 36], road: 6, sidewalk: 0, bldg: 'house',   bw: [9, 12], bd: [7, 9],  floors: [1, 2], gap: [4, 9], ground: 'GRASS' },
+  slum:       { blockW: [18, 24], blockH: [12, 15], road: 3, sidewalk: 0, bldg: 'shack',   bw: [5, 7],  bd: [4, 5],  floors: [1, 1], gap: [0, 1], ground: 'ALLEY' },
+  apartment:  { blockW: [70, 90], blockH: [52, 64], road: 8, sidewalk: 2, bldg: 'apt',     bw: [36, 48], bd: [9, 10], floors: [4, 4], gap: [8, 12], ground: 'PLAZA' },
+  business:   { blockW: [56, 70], blockH: [44, 54], road: 12, sidewalk: 3, bldg: 'tower',  bw: [20, 28], bd: [14, 18], floors: [4, 4], gap: [10, 18], ground: 'PLAZA' },
+  market:     { blockW: [28, 36], blockH: [14, 18], road: 4, sidewalk: 0, bldg: 'shop',    bw: [5, 7],  bd: [5, 6],  floors: [1, 2], gap: [0, 1], ground: 'ALLEY' },
+  riverside:  { blockW: [36, 46], blockH: [22, 28], road: 6, sidewalk: 2, bldg: 'house',   bw: [8, 10], bd: [7, 8],  floors: [2, 3], gap: [5, 10], ground: 'GRASS' },
+  villa:      { blockW: [30, 38], blockH: [20, 24], road: 5, sidewalk: 0, bldg: 'villa',   bw: [10, 13], bd: [8, 9], floors: [3, 4], gap: [1, 3], ground: 'LOT' },
+  industrial: { blockW: [60, 76], blockH: [40, 50], road: 10, sidewalk: 2, bldg: 'factory', bw: [26, 36], bd: [16, 22], floors: [2, 3], gap: [8, 14], ground: 'LOT' },
+};
+
+// 시설 빈도 (800×600m 기준 초안, 기획서 7장)
+const FACILITY_RULES = {
+  conv:     [4, 6],
+  pharmacy: [2, 3],
+  hardware: [1, 2],
+  gas:      [1, 2],
+};
+
+const ARTERIAL_W = 12;     // 동과 동을 잇는 큰길 폭
+const RIVERSIDE_ROAD_W = 10;
