@@ -37,3 +37,4 @@ meta = {'cell': [cw, ch], 'foot': [cw // 2, foot], 'dirs': DIRS, 'anims': rows[0
 sheet.save(os.path.join(ROOT, 'assets', name + '.png'))
 json.dump(meta, open(os.path.join(ROOT, 'assets', name + '.json'), 'w'), ensure_ascii=False)
 print(name, sheet.size, meta)
+# 참고: player의 search 동작은 PixelLab 템플릿 가운데 프레임이 깨져 있어 json에서 [1,2,4,2]로 고쳐 쓴다 (다시 묶으면 다시 고칠 것)

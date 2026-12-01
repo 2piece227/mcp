@@ -473,6 +473,7 @@ class SolitudeGame {
     if (this.drops.length) this.drops = this.drops.filter(d => d.items.length || (this.ui.container && this.ui.container.target.o === d));
 
     this.animals.update(dt); this.player.swingFx = this.swingFx;
+    p.action = this.search ? 'search' : null; p.actT = this.search ? (p.actT || 0) + dt : 0;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     // 소리: 발소리, 뒤지는 소리, 환경음, 정신력에 따른 먹먹함과 환청
     this.updateSound(dt);

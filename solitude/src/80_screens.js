@@ -87,6 +87,7 @@ class TitleScreen {
       if (hasSave) item('이어하기', () => this.cont());
       item('새로 시작', () => { this.askSeed = true; });
     }
+    if (!this.askSeed) { g.fillStyle = 'rgba(230,223,204,0.45)'; g.font = `400 17px ${UI_FONT_BODY}`; g.fillText('WASD 이동 · E 상호작용 · Tab 가방 · F 랜턴 · Q 혼잣말 · Esc 조작법', W / 2, 800); }
     const best = bestRecord();
     g.fillStyle = UI.dim; g.font = `400 20px ${UI_FONT_BODY}`;
     if (best) g.fillText(`가장 오래 버틴 날: ${best}일`, W / 2, H - 70);
@@ -169,19 +170,30 @@ function drawResultScreen(game, g) {
 }
 
 // ---- 일시정지 ----
+const CONTROLS = [
+  ['W A S D', '이동'], ['Shift', '달리기 (스태미나)'], ['E', '뒤지기 · 줍기 · 잠 · 먹이 주기 · 하늘 보기'], ['마우스 왼쪽', '손에 든 도구 휘두르기 (위협)'],
+  ['마우스 오른쪽', '퀵슬롯 물건 쓰기'], ['1 ~ 5', '퀵슬롯 고르기'], ['Tab', '가방 · 제작'], ['F', '랜턴'], ['Q', '혼잣말'], ['휠 / [ ]', '확대 · 축소'], ['Esc', '일시정지'],
+];
+function drawControls(g, x, y) {
+  panel(g, x, y, 470, 40 + CONTROLS.length * 34);
+  g.textAlign = 'left'; g.font = `400 18px ${UI_FONT_BODY}`;
+  CONTROLS.forEach(([k, v], i) => { g.fillStyle = UI.accent; g.fillText(k, x + 24, y + 22 + i * 34); g.fillStyle = UI.text; g.fillText(v, x + 170, y + 22 + i * 34); });
+}
 function drawPauseScreen(game, g) {
   g.fillStyle = 'rgba(10,10,10,0.62)'; g.fillRect(0, 0, 1920, 1080);
+  drawControls(g, 1920 - 540, 200);
   g.fillStyle = UI.text; g.textAlign = 'center'; g.font = `400 46px ${UI_FONT_TITLE}`;
-  g.fillText(`하나시 ${game.placeName() || ''} · ${game.day}일차`, 960, 360);
+  g.fillText(`하나시 ${game.placeName() || ''} · ${game.day}일차`, 760, 360);
   g.textBaseline = 'top';
-  button(game, g, 960 - 160, 450, 320, 52, '계속하기', () => { game.paused = false; });
+  button(game, g, 760 - 160, 450, 320, 52, '계속하기', () => { game.paused = false; });
   const VOL = [['크게', 1], ['보통', 0.7], ['작게', 0.4], ['끔', 0]];
   const cur = VOL.findIndex(v => Math.abs(v[1] - (SND.enabled ? SND.volume : 0)) < 0.01);
-  button(game, g, 960 - 160, 516, 320, 52, `소리: ${VOL[cur >= 0 ? cur : 1][0]}`, () => {
+  button(game, g, 760 - 160, 516, 320, 52, `소리: ${VOL[cur >= 0 ? cur : 1][0]}`, () => {
     const nx = VOL[((cur >= 0 ? cur : 1) + 1) % VOL.length]; SND.enabled = nx[1] > 0; SND.setVolume(nx[1] || 0.0001);
     const m = storeGet(META_KEY) || {}; m.volume = nx[1]; storeSet(META_KEY, m);
   });
-  button(game, g, 960 - 160, 582, 320, 52, '저장하고 타이틀로', () => { saveRun(game); game.paused = false; game.mode = 'title'; });
-  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('저장은 매일 아침 06:00에도 자동으로 된다', 960, 666);
+  button(game, g, 760 - 160, 582, 320, 52, '저장하고 타이틀로', () => { saveRun(game); game.paused = false; game.mode = 'title'; });
+  button(game, g, 760 - 160, 648, 320, 52, `동물 테두리: ${game.settings.outlines !== false ? '켜짐' : '꺼짐'}`, () => { game.settings.outlines = game.settings.outlines === false; });
+  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('저장은 매일 아침 06:00에도 자동으로 된다', 760, 730);
   g.textAlign = 'left';
 }

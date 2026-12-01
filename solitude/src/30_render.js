@@ -383,7 +383,8 @@ function drawPlayer(ctx, pl, sx, sy, P) {
   }
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, P * 0.42, P * 0.15, 0, 0, 6.283); ctx.fill();
   const walkFps = pl.running ? 13 : 9;
-  if (drawSprite(ctx, 'player', pl.dir, pl.moving ? 'walk' : 'idle', pl.anim * walkFps, x, y, P / CONFIG.ppm)) return;
+  const act = pl.action && SPRITES.player && SPRITES.player.meta.anims[pl.action] ? pl.action : (pl.moving ? 'walk' : 'idle');
+  if (drawSprite(ctx, 'player', pl.dir, act, act === 'walk' ? pl.anim * walkFps : pl.actT * 7, x, y, P / CONFIG.ppm)) return;
   const w = P * 0.8, h = P * 1.9;
   const bob = pl.moving ? Math.round(Math.sin(pl.anim * 10) * 1.5) : 0;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.55, P * 0.18, 0, 0, 6.283); ctx.fill();
