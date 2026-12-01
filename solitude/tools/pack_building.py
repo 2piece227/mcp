@@ -10,6 +10,7 @@ im = Image.open(src).convert('RGBA')
 a = im.split()[3].point(lambda v: 255 if v > 40 else 0)
 bb = a.getbbox(); im = im.crop(bb)
 w, h = im.size
-im.save(os.path.join(ROOT, 'assets', f'bld_{name}.png'))
-json.dump({'type': 'building', 'w': w, 'h': h, 'widthM': round(w / 32)}, open(os.path.join(ROOT, 'assets', f'bld_{name}.json'), 'w'))
+out = name if name.startswith('fac_') else f'bld_{name}'
+im.save(os.path.join(ROOT, 'assets', f'{out}.png'))
+json.dump({'type': 'building', 'w': w, 'h': h, 'widthM': round(w / 32)}, open(os.path.join(ROOT, 'assets', f'{out}.json'), 'w'))
 print(name, (w, h), 'widthM', round(w / 32))

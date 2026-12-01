@@ -190,11 +190,14 @@ function buildMap(seed) {
     for (const row of rows) {
       let x = b.x + R.int(0, Math.max(0, st.gap[1]));
       while (x + st.bw[0] <= b.x + b.w) {
-        let w = Math.min(R.int(st.bw[0], st.bw[1]), b.x + b.w - x);
-        if (w < st.bw[0]) break;
         const kind = st.bldg;
+        const variants = spriteVariants(kind);
+        let w, sprite = null;
+        if (variants.length) { sprite = R.pick(variants); w = spriteSize(sprite).w; if (x + w > b.x + b.w) break; }
+        else { w = Math.min(R.int(st.bw[0], st.bw[1]), b.x + b.w - x); if (w < st.bw[0]) break; }
         const floors = R.int(st.floors[0], st.floors[1]);
         const bl = { x, y: row.y, w, d: row.d, kind, floors, dong: r.dong, region: r.id, enterable: R.chance(0.3), state: null, facility: null };
+        if (sprite) { const dS = Math.min(row.d, spriteSize(sprite).d); bl.y = row.y + row.d - dS; bl.d = dS; bl.sprite = sprite; }
         if (!overlapsSolid(bl)) buildings.push(bl);
         x += w + R.int(st.gap[0], st.gap[1]);
       }
@@ -229,18 +232,18 @@ function buildMap(seed) {
       const notClustered = convs.every(o => Math.hypot(o.x - b.x, o.y - b.y) >= 60);
       if (far && notClustered) {
         b.facility = 'conv'; b.brand = brand; b.kind = 'shop'; b.floors = 1; convs.push(b);
-        fitToSprite(b, 'bld_conv');
+        fitFacility(b, 'bld_conv');
       }
     }
     { // 약국: 주거·상업 동 우선, 없으면 아무 작은 건물
       const n = R.int(...FACILITY_RULES.pharmacy);
       let ph = takeNear(small, n, b => DONGS[b.dong].residential || b.dong === 'jangteo' || b.dong === 'yurisup');
       if (ph.length < n) ph = ph.concat(takeNear(small.filter(b => !ph.includes(b)), n - ph.length, () => true));
-      for (const b of ph) { b.facility = 'pharmacy'; b.kind = 'shop'; b.floors = Math.min(b.floors, 2); }
+      for (const b of ph) { b.facility = 'pharmacy'; b.kind = 'shop'; b.floors = Math.min(b.floors, 2); fitFacility(b, 'bld_pharmacy'); }
     }
     const hwPool = small.filter(b => b.region !== startRegion.id);
     const hwPref = hwPool.filter(b => b.dong === 'jangteo' || b.dong === 'cheolgil');
-    for (const b of takeNear(hwPref.length ? hwPref : hwPool, R.int(...FACILITY_RULES.hardware), () => true)) { b.facility = 'hardware'; b.kind = 'shop'; }
+    for (const b of takeNear(hwPref.length ? hwPref : hwPool, R.int(...FACILITY_RULES.hardware), () => true)) { b.facility = 'hardware'; b.kind = 'shop'; fitFacility(b, 'bld_hardware'); }
     const big = buildings.filter(b => b.w >= 16 && !b.facility);
     if (chosen.includes('jangteo')) { const m = big.find(b => b.dong === 'jangteo') || small.filter(b => b.dong === 'jangteo').sort((a, c) => c.w - a.w)[0]; if (m) { m.facility = 'mart'; m.kind = 'mart'; m.floors = 2; } }
     if (chosen.includes('yurisup')) { const f = buildings.find(b => b.dong === 'yurisup' && !b.facility); if (f) { f.facility = 'firestation'; } }
@@ -344,7 +347,22 @@ function buildMap(seed) {
   return map;
 }
 
+// 건물 그림 (에셋): 종류별 변형 목록과 그림 크기(m)
+function spriteVariants(kind) {
+  if (typeof ASSET_DATA === 'undefined') return [];
+  return Object.keys(ASSET_DATA).filter(k => k === 'bld_' + kind || k.startsWith('bld_' + kind + '_')).sort();
+}
+function spriteSize(name) {
+  const m = ASSET_DATA[name].meta;
+  return { w: Math.max(2, Math.round(m.w / CONFIG.ppm)), d: Math.max(2, Math.round(m.h / CONFIG.ppm * 0.45)) };
+}
+
 // 건물 그림이 있으면 바닥 면적을 그림에 맞춘다 (정면 바닥선은 그대로, 가운데 정렬)
+function fitFacility(b, name) { // 시설 그림이 원래 자리보다 넓으면 그림 없이 둔다 (이웃과 겹치지 않게)
+  if (typeof ASSET_DATA === 'undefined' || !ASSET_DATA[name]) { b.sprite = null; return; }
+  if (spriteSize(name).w > b.w + 0.5) { b.sprite = null; return; }
+  fitToSprite(b, name);
+}
 function fitToSprite(b, name) {
   if (typeof ASSET_DATA === 'undefined' || !ASSET_DATA[name]) return;
   const m = ASSET_DATA[name].meta, wM = m.w / CONFIG.ppm, dM = Math.max(2, Math.round(m.h / CONFIG.ppm * 0.45));

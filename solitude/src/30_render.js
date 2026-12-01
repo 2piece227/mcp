@@ -220,13 +220,17 @@ class WorldRenderer {
   }
 }
 
+const FACADES = { apt: 'fac_apt', tower: 'fac_tower', factory: 'fac_factory', plant: 'fac_factory', school: 'fac_school', mart: 'fac_mart' };
+function facadeOf(b) { const n = FACADES[b.kind]; return n && typeof ASSET_DATA !== 'undefined' && ASSET_DATA[n] ? n : null; }
 function bldgHeight(b) { // 화면상 높이(m): 고층도 3~4층까지만 (높이 압축)
   if (b.sprite && ASSET_DATA[b.sprite]) return ASSET_DATA[b.sprite].meta.h / CONFIG.ppm - b.d;
+  const fac = facadeOf(b); if (fac) return ASSET_DATA[fac].meta.h / CONFIG.ppm;
   return Math.min(b.floors, 4) * 1.25 + 0.6;
 }
 
 function drawBuilding(ctx, b, sx, sy, P, alpha) {
-  const spr = b.sprite && SPRITES[b.sprite];
+  const sprName = b.sprite && b.facility === 'conv' && b.brand !== 'A' && SPRITES[b.sprite + '_' + b.brand] ? b.sprite + '_' + b.brand : b.sprite;
+  const spr = sprName && SPRITES[sprName];
   if (spr && spr.ready) { // 그림: 아래 가운데를 정면 바닥선 가운데에 맞춘다
     const k = P / CONFIG.ppm, w = spr.meta.w * k, h = spr.meta.h * k;
     ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
@@ -262,6 +266,16 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
   }
   // 정면 벽
   ctx.fillStyle = WALL[b.kind] || '#958a77'; ctx.fillRect(x0, yWall0, x1 - x0, yb - yWall0);
+  const facN = facadeOf(b), fac = facN && SPRITES[facN];
+  if (fac && fac.ready) { // 조립식: 정면 모듈을 가로로 이어 붙인다
+    const k = P / CONFIG.ppm, mw = fac.meta.w * k, mh = fac.meta.h * k;
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, yWall0, x1 - x0, yb - yWall0); ctx.clip(); ctx.imageSmoothingEnabled = false;
+    for (let xx = x0; xx < x1; xx += Math.floor(mw)) ctx.drawImage(fac.img, Math.round(xx), Math.round(yb - mh), Math.round(mw), Math.round(mh));
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0, yWall0, 2, yb - yWall0); ctx.fillRect(x1 - 2, yWall0, 2, yb - yWall0);
+    drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0);
+    ctx.globalAlpha = 1; return;
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(x0, yb - 4, x1 - x0, 4);
   // 층별 창문
   const floors = Math.min(b.floors, 4), fh = (hm - 0.6) / floors;
@@ -285,6 +299,11 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
     }
     if (b.kind === 'shop' || b.kind === 'mart') { ctx.fillStyle = '#4b5559'; ctx.fillRect(x0 + 3, sy(b.y + b.d - 1.6), x1 - x0 - 6, P * 1.1); }
   }
+  drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0);
+  ctx.globalAlpha = 1;
+}
+
+function drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0) {
   // 문 (상태에 따라 다르게)
   const dw = Math.max(4, P * 1.0), dx = Math.round((x0 + x1) / 2 - dw / 2), dh = Math.max(6, P * 1.5);
   const st = b.state;
@@ -300,7 +319,6 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
   // 벽 아래 덩굴 (몇 개월 경과)
   if (hash2(b.x | 0, b.y | 0, 9) > 0.6 - VINE_LEVEL) { const vh = P * (0.9 + VINE_LEVEL * 4); ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0, yb - vh, Math.max(4, P * (1.2 + VINE_LEVEL * 3)), vh); }
   if (VINE_LEVEL > 0.15 && hash2(b.x | 0, b.y | 0, 19) > 0.75) { ctx.fillStyle = '#566a3a'; ctx.fillRect(x1 - P * 1.4, yb - P * (VINE_LEVEL * 6), P * 1.2, P * (VINE_LEVEL * 6)); }
-  ctx.globalAlpha = 1;
 }
 
 function drawProp(ctx, p, sx, sy, P, alpha) {
