@@ -18,6 +18,13 @@
       "headers": {
         "Authorization": "Bearer ${PIXELLAB_API_KEY:-injected-by-cloud-proxy}"
       }
+    },
+    "oasisw": {
+      "type": "http",
+      "url": "https://oasisw.ai/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${OASISW_API_TOKEN:-injected-by-cloud-proxy}"
+      }
     }
   }
 }
