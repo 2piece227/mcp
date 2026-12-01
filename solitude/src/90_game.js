@@ -25,10 +25,14 @@ class SolitudeGame {
     this.cam = { x: this.player.x, y: this.player.y, zoom: CONFIG.zoomDefault };
     this.day = 1; this.gameMinutes = CONFIG.dayStartHour * 60; this.timeScale = 1;
     this.stats = { hp: 100, hunger: 80, thirst: 80 };
+    this.lantern = { on: false, charge: CONFIG.lanternHours, spare: 1 }; // 잔량(게임시간), 여분 건전지
+    this.light = this.light || new LightLayer(CONFIG.viewW, CONFIG.viewH);
     this.hud = new Hud(this);
     this.currentPlace = null;
     this.visitedDongs = new Set();
   }
+
+  hour() { return (this.gameMinutes / 60) % 24; }
 
   clockText() {
     const m = Math.floor(this.gameMinutes) % (24 * 60);
@@ -64,6 +68,20 @@ class SolitudeGame {
     this.gameMinutes += dt * this.timeScale * 60 / CONFIG.secPerGameHour;
     if (this.gameMinutes >= 24 * 60 + CONFIG.dayStartHour * 60) { this.gameMinutes -= 24 * 60; this.day++; }
 
+    // 랜턴 (F): 건전지 1개로 16게임시간
+    const gameHoursDt = dt * this.timeScale / CONFIG.secPerGameHour;
+    if (inp.hit('KeyF')) {
+      if (this.lantern.on) this.lantern.on = false;
+      else if (this.lantern.charge > 0 || this.lantern.spare > 0) this.lantern.on = true;
+    }
+    if (this.lantern.on) {
+      this.lantern.charge -= gameHoursDt;
+      if (this.lantern.charge <= 0) {
+        if (this.lantern.spare > 0) { this.lantern.spare--; this.lantern.charge = CONFIG.lanternHours; }
+        else { this.lantern.charge = 0; this.lantern.on = false; }
+      }
+    }
+
     // 이동과 스태미나
     this.player.update(dt, inp, this.map);
     const p = this.player;
@@ -93,7 +111,16 @@ class SolitudeGame {
   render() {
     const g = this.wctx;
     g.fillStyle = '#283224'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
-    this.renderer.draw(g, this.cam, this.player);
+    const view = this.renderer.draw(g, this.cam, this.player);
+    const lights = [];
+    if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius, flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
+    const m = this.map, OPEN = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
+    const openSky = (sx, sy) => {
+      const wx = view.left + sx / view.P, wy = view.top + sy / view.P + 4; // 지붕 아래 땅이 아닌, 하늘이 트인 땅
+      if (wx < 0 || wy < 0 || wx >= m.W || wy >= m.H) return false;
+      return OPEN.has(m.ground[(wy | 0) * m.W + (wx | 0)]) && !isBlocked(m, wx, wy);
+    };
+    this.lightInfo = this.light.draw(g, this.hour(), lights, view, this.realTime, openSky);
     this.hud.draw(this.uctx);
   }
 }

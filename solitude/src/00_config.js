@@ -13,6 +13,10 @@ const CONFIG = {
   secPerGameHour: 20,    // 게임 1시간 = 실제 20초
   dayStartHour: 6,
 
+  // 빛 (14장)
+  lanternHours: 16,      // 건전지 1개로 16게임시간
+  lanternRadius: 6,      // m
+
   // 이동
   walkSpeed: 4,          // m/s
   runSpeed: 6.5,
