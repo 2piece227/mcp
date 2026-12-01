@@ -61,7 +61,7 @@ class Hud {
     this.game = game; this.banner = null; this.lastBannerAt = -999; this.lastRegionKey = null;
   }
   showBanner(title, sub, now) {
-    this.banner = { title, sub, t0: now };
+    this.banner = { title, sub, t0: now }; SND.play('chime');
     this.lastBannerAt = now;
   }
   draw(g) {

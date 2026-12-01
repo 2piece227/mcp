@@ -64,11 +64,12 @@ class SolitudeGame {
     const inside = !!this.sleeping || this.inBaseArea(this.player.x, this.player.y);
     if (!inside) makeRng((this.map.seed + this.day) >>> 0).shuffle(ids);
     this.cards = { ids, hidden: !inside, sel: null, t0: this.realTime };
+    for (let i = 0; i < 3; i++) SND.burst({ type: 'highpass', freq: 1200, dur: 0.22, gain: 0.07, sweep: 3, attack: 0.03, delay: 0.2 + i * 0.35 });
     this.ui.open = null; this.search = null;
   }
   chooseCard(i) {
     const c = this.cards; if (!c) return;
-    this.pending = c.ids[i]; this.cards = null;
+    this.pending = c.ids[i]; this.cards = null; SND.play('cardPick');
     if (c.hidden) this.say(`…${DISASTERS[this.pending].omen}.`); else this.say(DISASTERS[this.pending].say);
     if (this.sleepAfterCard) { this.sleepAfterCard = false; this.sleeping.t = 1.2; this.sleeping.waitCard = false; }
   }
@@ -97,6 +98,7 @@ class SolitudeGame {
   }
   canSleep() { return this.gameMinutes >= CONFIG.sleepFromHour * 60; }
   shutterTool() { return this.bag.has('hammer') ? 'hammer' : this.bag.has('pipe') ? 'pipe' : null; }
+  sfx(name, opt) { SND.play(name, opt); }
   say(text) { this.speech = { text, t0: this.realTime }; }
 
   placeAt(x, y) { // 현재 위치의 장소: 동, 또는 강·다리 위면 하나강
@@ -120,7 +122,7 @@ class SolitudeGame {
     if (k === 0) { this.say('더 들 수 없다.'); return; }
     if (c.first && ITEMS[e.id].cat === 'food' && e.id !== 'spoiled' && !this.saidFood) { this.saidFood = true; this.say(e.id === 'canned' ? '통조림이다. 오늘은 버틸 수 있겠다.' : '유통기한… 아직 괜찮겠지.'); }
     if (e.id === 'potato' && !this.saidPotato) { this.saidPotato = true; this.say('너도 혼자 버티고 있었구나.'); }
-    e.n -= k; if (e.n <= 0) c.items.splice(i, 1);
+    e.n -= k; if (e.n <= 0) c.items.splice(i, 1); SND.play('pickup');
     this.collected[e.id] = (this.collected[e.id] || 0) + k;
   }
   putIntoContainer(slot) {
@@ -142,11 +144,11 @@ class SolitudeGame {
     }
     this.ui.container = { target: t, items, title, sub, first: !t.o.searched, emptyText: t.type === 'bldg' && t.o.state === 'looted' ? '누군가… 아니, 무언가 먼저 휩쓸고 갔다.' : null };
     t.o.searched = true;
-    this.ui.open = 'container';
+    this.ui.open = 'container'; SND.play('open');
   }
 
   sleep() {
-    this.ui.open = null; this.sleeping = { t: 0, waitCard: false };
+    this.ui.open = null; this.sleeping = { t: 0, waitCard: false }; SND.play('sleep');
     const p = this.player; p.moving = false;
     const got = Object.entries(this.collected).filter(([id]) => ['water', 'canned', 'ramen', 'rice', 'snack'].includes(id)).map(([id, n]) => `${ITEMS[id].name} ${n}`);
     this.say(got.length ? `오늘은 ${got.slice(0, 2).join(', ')}. 나쁘지 않다.` : '내일도 무사히 일어나자.');
@@ -172,6 +174,34 @@ class SolitudeGame {
     st.hp = Math.max(0, st.hp);
   }
 
+  updateSound(dt) {
+    const p = this.player, m = this.map;
+    if (p.moving) {
+      this.stepT = (this.stepT || 0) + dt;
+      if (this.stepT >= (p.running ? 0.3 : 0.42)) {
+        this.stepT = 0;
+        const gt = m.ground[(p.y | 0) * m.W + (p.x | 0)];
+        let surface = [G.PARK, G.GRASS].includes(gt) ? 'grass' : [G.LOT, G.FIELD, G.BANK].includes(gt) ? 'soft' : 'hard';
+        if (this.today === 'rain' && surface === 'hard' && Math.random() < 0.5) surface = 'water';
+        SND.play('step', { surface, run: p.running });
+      }
+    } else this.stepT = 0.3;
+    if (this.search) { this.searchSndT = (this.searchSndT || 0) - dt; if (this.searchSndT <= 0) { this.searchSndT = this.search.label === '셔터 여는 중' ? 0.6 : 0.22; SND.play(this.search.label === '셔터 여는 중' ? 'shutter' : 'search'); } }
+    // 환경음
+    const hr = this.hour(), season = seasonOf(this.day), calm = this.today === 'calm', rain = this.today === 'rain';
+    const night = hr >= 20 || hr < 5, lv = disasterLevel(this);
+    SND.loop('rain', rain ? 0.45 + 0.08 * lv : 0);
+    SND.loop('wind', this.today === 'wind' ? 0.4 + 0.06 * lv : 0);
+    SND.loop('breeze', calm ? 0 : night ? 0.1 : 0.16);
+    SND.loop('cicada', !calm && !rain && season === 0 && hr >= 9 && hr < 18 ? 0.05 : 0);
+    SND.loop('crickets', !calm && !rain && season <= 1 && night ? 0.04 : 0);
+    const rd = Math.abs(p.y - m.riverY(p.x));
+    SND.loop('river', calm ? 0 : clamp(1 - (rd - 15) / 45, 0, 1) * 0.22);
+    const mv = this.mind.v;
+    SND.setMuffle(mv >= 70 ? 0 : mv >= 40 ? 0.12 : mv >= 15 ? 0.45 : 0.75);
+    if (mv < 40 && Math.random() < dt * (mv < 15 ? 0.03 : 0.012)) SND.play(Math.random() < 0.6 ? 'phantomSteps' : 'phantomRadio');
+  }
+
   gameOver(text, kind) {
     if (this.over) return;
     const prevBest = recordBest(this.day);
@@ -188,13 +218,13 @@ class SolitudeGame {
     // 클릭 처리: 지난 프레임에 그린 UI 영역
     for (const c of inp.clicks) {
       if (c.button !== 0) continue;
-      for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { r.fn(); break; } }
+      for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { SND.play('click'); r.fn(); break; } }
     }
-    if (this.mode === 'title') { this.title.update(inp); inp.endFrame(); return; }
+    if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); this.title.update(inp); inp.endFrame(); return; }
     if (inp.hit('F3')) this.debug = !this.debug;
     if (this.debug && inp.hit('F1')) this.timeScale = this.timeScale === 1 ? 10 : 1;
     if (this.debug && inp.hit('KeyN')) { this.newRun(randomSeed()); inp.endFrame(); return; }
-    if (this.over) { if (inp.hit('Enter')) this.newRun(randomSeed()); inp.endFrame(); return; }
+    if (this.over) { SND.stopAll(); if (inp.hit('Enter')) this.newRun(randomSeed()); inp.endFrame(); return; }
     if (this.cards) { // 자정: 시간이 멈춘다
       for (let i = 0; i < 3; i++) if (inp.hit('Digit' + (i + 1))) { if (this.cards.sel === i) this.chooseCard(i); else this.cards.sel = i; }
       if (this.cards && inp.hit('Enter') && this.cards.sel != null) this.chooseCard(this.cards.sel);
@@ -247,6 +277,7 @@ class SolitudeGame {
 
     // 랜턴 (F): 건전지 1개로 16게임시간
     if (inp.hit('KeyF')) {
+      SND.play('lantern');
       if (this.lantern.on) this.lantern.on = false;
       else if (this.lantern.charge > 0 || this.lantern.spare > 0) this.lantern.on = true;
       else this.say('건전지가 없다.');
@@ -317,6 +348,9 @@ class SolitudeGame {
       }
     }
     if (this.drops.length) this.drops = this.drops.filter(d => d.items.length || (this.ui.container && this.ui.container.target.o === d));
+
+    // 소리: 발소리, 뒤지는 소리, 환경음, 정신력에 따른 먹먹함과 환청
+    this.updateSound(dt);
 
     // 카메라: 살짝 늦게 따라오고, 맵 밖을 비추지 않는다
     const k = 1 - Math.exp(-dt / CONFIG.camLag);

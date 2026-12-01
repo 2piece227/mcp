@@ -167,7 +167,13 @@ function drawPauseScreen(game, g) {
   g.fillText(`하나시 ${game.placeName() || ''} · ${game.day}일차`, 960, 360);
   g.textBaseline = 'top';
   button(game, g, 960 - 160, 450, 320, 52, '계속하기', () => { game.paused = false; });
-  button(game, g, 960 - 160, 516, 320, 52, '저장하고 타이틀로', () => { saveRun(game); game.paused = false; game.mode = 'title'; });
-  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('저장은 매일 아침 06:00에도 자동으로 된다', 960, 600);
+  const VOL = [['크게', 1], ['보통', 0.7], ['작게', 0.4], ['끔', 0]];
+  const cur = VOL.findIndex(v => Math.abs(v[1] - (SND.enabled ? SND.volume : 0)) < 0.01);
+  button(game, g, 960 - 160, 516, 320, 52, `소리: ${VOL[cur >= 0 ? cur : 1][0]}`, () => {
+    const nx = VOL[((cur >= 0 ? cur : 1) + 1) % VOL.length]; SND.enabled = nx[1] > 0; SND.setVolume(nx[1] || 0.0001);
+    const m = storeGet(META_KEY) || {}; m.volume = nx[1]; storeSet(META_KEY, m);
+  });
+  button(game, g, 960 - 160, 582, 320, 52, '저장하고 타이틀로', () => { saveRun(game); game.paused = false; game.mode = 'title'; });
+  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('저장은 매일 아침 06:00에도 자동으로 된다', 960, 666);
   g.textAlign = 'left';
 }

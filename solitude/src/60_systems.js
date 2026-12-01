@@ -73,6 +73,6 @@ function useItem(game, slot) {
   if (u.warm) game.status.warm = u.warm;
   game.bag.take(slot, 1);
   if (it.leaves) { if (!game.bag.add(it.leaves, 1)) game.dropItem(it.leaves, 1); }
-  game.sfx && game.sfx('use');
+  game.sfx(it.cat === 'water' ? 'drink' : 'use');
   return true;
 }
