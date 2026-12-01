@@ -189,6 +189,14 @@ class WorldRenderer {
     const flat = [], standing = [];
     for (const e of list) ((e.t === 'p' && !e.o.solid && e.o.hgt <= 0.7) ? flat : standing).push(e);
     for (const e of flat) drawProp(ctx, e.o, sx, sy, P, 1);
+    // 거점 영역: 바닥의 옅은 노란 테두리 (반경 8m)
+    const base = this.map.base;
+    if (base) {
+      const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d), r = CONFIG.baseRadius * P;
+      ctx.fillStyle = 'rgba(216,181,106,0.06)'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(216,181,106,0.45)'; ctx.lineWidth = Math.max(1, P / 16); ctx.setLineDash([P * 0.5, P * 0.35]);
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    }
     for (const x of extras || []) standing.push(x);
     standing.push({ t: 'player', o: player, y: player.y - 0.25, h: 0.5 });
     standing.sort((a, b) => (a.y + a.h) - (b.y + b.h));
@@ -275,7 +283,10 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
   else if (st === 'looted') { ctx.fillStyle = '#1e1f1f'; ctx.fillRect(dx, yb - dh, dw, dh); ctx.fillStyle = '#5a5144'; ctx.fillRect(dx + dw - 2, yb - dh, 2, dh); }
   else { ctx.fillStyle = b.enterable ? '#4a3a2c' : '#5a4c3e'; ctx.fillRect(dx, yb - dh, dw, dh); if (b.enterable) { ctx.fillStyle = '#151515'; ctx.fillRect(dx + dw - 3, yb - dh, 3, dh); } }
   if (st === 'flooded') { ctx.fillStyle = 'rgba(70,95,105,0.55)'; ctx.fillRect(x0, yb - P * 0.5, x1 - x0, P * 0.5); }
-  if (b.isBase) { ctx.fillStyle = '#d8b56a'; ctx.fillRect(dx + dw / 2 - 2, yb - dh - 8, 4, 4); }
+  if (b.isBase) { // 문 앞의 작은 촛불
+    ctx.fillStyle = '#5a4a3a'; ctx.fillRect(dx + dw + P * 0.3, yb - P * 0.35, P * 0.3, P * 0.35);
+    ctx.fillStyle = '#f0c870'; ctx.fillRect(dx + dw + P * 0.38, yb - P * 0.55, P * 0.14, P * 0.2);
+  }
   // 벽 아래 덩굴 (몇 개월 경과)
   if (hash2(b.x | 0, b.y | 0, 9) > 0.6) { ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0, yb - P * 0.9, Math.max(4, P * 1.2), P * 0.9); }
   ctx.globalAlpha = 1;

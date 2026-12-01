@@ -48,7 +48,10 @@ class Minimap {
     g.drawImage(this.base, sx0, sy0, vw, vh, dx, dy, dw, dh);
     g.drawImage(this.fog, sx0, sy0, vw, vh, dx, dy, dw, dh);
     const tx = (wx) => dx + (wx / s - sx0) * zoom, ty = (wy) => dy + (wy / s - sy0) * zoom;
-    if (base) { g.fillStyle = UI.accent; g.fillRect(tx(base.x + base.w / 2) - 3, ty(base.y + base.d / 2) - 3, 6, 6); }
+    if (base) { // 거점: 집 모양
+      const hx = tx(base.x + base.w / 2), hy = ty(base.y + base.d / 2);
+      g.fillStyle = UI.accent; g.beginPath(); g.moveTo(hx, hy - 8); g.lineTo(hx + 7, hy - 1); g.lineTo(hx - 7, hy - 1); g.fill(); g.fillRect(hx - 5, hy - 1, 10, 7);
+    }
     g.fillStyle = '#e05a4a'; g.beginPath(); g.arc(tx(px), ty(py), 3.5, 0, 6.283); g.fill();
   }
 }
@@ -129,6 +132,29 @@ class Hud {
         if (this.banner.sub) { g.font = `400 20px ${UI_FONT_BODY}`; g.fillStyle = UI.dim; g.fillText(this.banner.sub, 960, 164); }
         g.shadowBlur = 0; g.globalAlpha = 1; g.textAlign = 'left';
       }
+    }
+    // 저녁 이후, 거점이 화면 밖이면 가장자리에 방향과 거리
+    const hr = game.hour();
+    if (game.view && (hr >= 17 || hr < 6) && !game.cards) {
+      const b = game.map.base, v = game.view, k2 = 1920 / CONFIG.viewW;
+      const bx = (b.x + b.w / 2 - v.left) * v.P * k2, by = (b.y + b.d - v.top) * v.P * k2;
+      if (bx < 40 || bx > 1880 || by < 40 || by > 1040) {
+        const cx = 960, cy = 540, ang = Math.atan2(by - cy, bx - cx);
+        const ex = clamp(cx + Math.cos(ang) * 2000, 70, 1850), ey = clamp(cy + Math.sin(ang) * 2000, 230, 900);
+        const dist = Math.round(Math.hypot(b.x + b.w / 2 - game.player.x, b.y + b.d - game.player.y));
+        g.save(); g.translate(ex, ey); g.rotate(ang);
+        g.fillStyle = UI.accent; g.beginPath(); g.moveTo(18, 0); g.lineTo(-8, -11); g.lineTo(-8, 11); g.fill(); g.restore();
+        g.fillStyle = UI.text; g.font = `400 16px ${UI_FONT_BODY}`; g.textAlign = 'center';
+        g.fillText(`거점 ${dist}m`, ex - Math.cos(ang) * 36, ey - Math.sin(ang) * 30 - 8); g.textAlign = 'left';
+      }
+    }
+    // 안내 문구 (아래 가운데, 약 7초)
+    if (game.hint && game.realTime - game.hint.t0 < 7) {
+      const a = Math.min(1, (7 - (game.realTime - game.hint.t0)) / 0.8);
+      g.globalAlpha = a; g.font = `400 18px ${UI_FONT_BODY}`;
+      const w = g.measureText(game.hint.text).width + 40;
+      panel(g, 960 - w / 2, 1080 - 24 - 64 - 56, w, 40);
+      g.fillStyle = UI.text; g.textAlign = 'center'; g.fillText(game.hint.text, 960, 1080 - 24 - 64 - 46); g.textAlign = 'left'; g.globalAlpha = 1;
     }
     if (game.ui.open === 'bag') drawBagWindow(game, g);
     if (game.ui.open === 'container') drawContainerWindow(game, g);

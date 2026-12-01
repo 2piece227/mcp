@@ -44,7 +44,13 @@ class SolitudeGame {
     this.mind = new Mind(this);
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
     this.mode = 'play';
-    if (!loading) this.say('또 하루가 시작됐다.');
+    this.hint = null; this.hintsShown = new Set();
+    if (!loading) { this.say('또 하루가 시작됐다.'); this.showHint('start'); }
+  }
+
+  showHint(key) {
+    if (this.hintsShown.has(key) || !HINTS[key]) return;
+    this.hintsShown.add(key); this.hint = { text: HINTS[key], t0: this.realTime };
   }
 
   absHours() { return (this.day - 1) * 24 + this.gameMinutes / 60 - CONFIG.dayStartHour; }
@@ -234,6 +240,10 @@ class SolitudeGame {
     if (this.stats.hp <= 0) this.gameOver('몸이 버티지 못했다', 'body');
     else if (this.mind.v <= 0) this.gameOver('깊은 잠에 빠져 다시 깨어나지 못했다', 'mind');
     if (inp.hit('KeyQ')) this.mind.onQ();
+    // 첫날 안내: 해 질 녘에 거점으로
+    const hr = this.hour();
+    if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say('해가 진다. 거점으로 돌아가자.'); }
+    if (this.day === 1 && hr >= 8 && !this.hintsShown.has('search')) this.showHint('search');
 
     // 랜턴 (F): 건전지 1개로 16게임시간
     if (inp.hit('KeyF')) {
@@ -338,6 +348,7 @@ class SolitudeGame {
     const view = this.renderer.draw(g, this.cam, this.player, extras);
     const lights = [];
     if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
+    { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 거점 촛불
     const L = lightAt(this.hour());
     const dtR = Math.min(0.05, this.realTime - (this.lastRenderT || this.realTime)); this.lastRenderT = this.realTime;
     this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
@@ -355,6 +366,11 @@ class SolitudeGame {
 }
 
 // 개발용: 브라우저 콘솔에서 game.debugMind = true 로 정신력 값 보기
+const HINTS = {
+  start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · F 랜턴 · Q 혼잣말 · 노란 원 = 거점',
+  search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
+  dusk: '자정에는 거점(노란 원) 안에 있어야 내일의 징조를 읽을 수 있다. 21시부터 거점 문에서 E로 잔다.',
+};
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
 const FACILITY_NAME = { pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집' };
 const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교' };
