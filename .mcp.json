@@ -21,7 +21,7 @@
     },
     "oasisw": {
       "type": "http",
-      "url": "https://oasisw.ai/api/mcp",
+      "url": "https://hana.oasisw.ai/api/mcp",
       "headers": {
         "Authorization": "Bearer ${OASISW_API_TOKEN:-injected-by-cloud-proxy}"
       }
