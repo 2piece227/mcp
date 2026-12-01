@@ -402,6 +402,7 @@ class SolitudeGame {
 
     // 가방(Tab), 퀵슬롯(1~5), 소비품 사용(마우스 오른쪽)
     if (inp.hit('Tab')) this.ui.open = this.ui.open === 'bag' ? null : (this.ui.open ? null : 'bag');
+    if (inp.hit('KeyM')) this.ui.open = this.ui.open === 'map' ? null : 'map';
     for (let i = 0; i < 5; i++) if (inp.hit('Digit' + (i + 1))) {
       if (this.ui.open === 'bag' && (this.ui.bagHover != null || this.ui.bagSel != null)) {
         const slot = this.ui.bagHover != null ? this.ui.bagHover : this.ui.bagSel;

@@ -219,3 +219,21 @@ function drawStargaze(game, g) {
   g.fillStyle = UI.dim; g.font = `400 17px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText('아무 키나 누르면 돌아온다 · 시간이 빨리 흐른다', 960, 1030); g.textAlign = 'left';
   g.globalAlpha = 1;
 }
+
+// 지도 (M): 들러본 곳만 밝게, 동 이름, 거점, 현재 위치 (16장). 보는 동안에도 시간은 흐른다
+function drawBigMap(game, g) {
+  const mm = game.minimap, m = game.map, W = 1240, H = Math.round(W * m.H / m.W), x0 = (1920 - W) / 2, y0 = (1080 - H) / 2;
+  g.fillStyle = 'rgba(8,8,8,0.75)'; g.fillRect(0, 0, 1920, 1080);
+  panel(g, x0 - 12, y0 - 12, W + 24, H + 24);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(mm.base, x0, y0, W, H); g.drawImage(mm.fog, x0, y0, W, H);
+  const k = W / m.W, tx = wx => x0 + wx * k, ty = wy => y0 + wy * k;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const r of m.regions) if (game.visitedDongs.has(r.dong)) { g.fillStyle = 'rgba(230,223,204,0.85)'; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(r.name, tx((r.x0 + r.x1) / 2), ty((r.y0 + r.y1) / 2)); }
+  const b = m.base; g.fillStyle = UI.accent; g.beginPath(); g.moveTo(tx(b.x + b.w / 2), ty(b.y) - 10); g.lineTo(tx(b.x + b.w / 2) + 9, ty(b.y)); g.lineTo(tx(b.x + b.w / 2) - 9, ty(b.y)); g.fill(); g.fillRect(tx(b.x + b.w / 2) - 6, ty(b.y), 12, 9);
+  g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('거점', tx(b.x + b.w / 2), ty(b.y) + 22);
+  for (const bd of m.buildings) if (bd.searched) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(tx(bd.x), ty(bd.y), Math.max(2, bd.w * k), Math.max(2, bd.d * k)); }
+  const pl = game.player; g.fillStyle = '#e05a4a'; g.beginPath(); g.arc(tx(pl.x), ty(pl.y), 7, 0, 6.283); g.fill();
+  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('M 닫기 · 시간이 흐르는 중 · 어둡게 칠한 건물 = 이미 뒤진 곳', 960, y0 + H + 34);
+  g.textAlign = 'left'; g.textBaseline = 'top';
+}

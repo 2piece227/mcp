@@ -158,6 +158,7 @@ class Hud {
     }
     drawStargaze(game, g);
     drawToasts(game, g);
+    if (game.ui.open === 'map') drawBigMap(game, g);
     if (game.ui.open === 'bag') drawBagWindow(game, g);
     if (game.ui.open === 'container') drawContainerWindow(game, g);
     if (game.fade > 0) { g.fillStyle = `rgba(0,0,0,${clamp(game.fade, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }

@@ -59,14 +59,20 @@ class TitleScreen {
     g.clearRect(0, 0, W, H);
     const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#04060c'); grd.addColorStop(0.7, '#0d1322'); grd.addColorStop(1, '#151a24');
     g.fillStyle = grd; g.fillRect(0, 0, W, H);
-    for (const s of this.stars) { g.fillStyle = `rgba(225,228,240,${s.b * (0.55 + 0.45 * Math.sin(t * 1.2 + s.tw))})`; g.fillRect(s.x * W, s.y * H, s.s, s.s); }
-    // 은하수 띠
+    const bg = SPRITES.title_bg;
+    if (bg && bg.ready) { // 배경 그림 (밤의 하나시) + 그 위로 반짝이는 별 몇 개
+      g.imageSmoothingEnabled = false; g.drawImage(bg.img, 0, 0, W, H);
+      g.fillStyle = 'rgba(4,6,12,0.25)'; g.fillRect(0, 0, W, H);
+      for (const s of this.stars.slice(0, 90)) { g.fillStyle = `rgba(235,238,250,${s.b * 0.6 * Math.max(0, Math.sin(t * 1.5 + s.tw))})`; g.fillRect(s.x * W, s.y * H * 0.6, 2, 2); }
+    } else for (const s of this.stars) { g.fillStyle = `rgba(225,228,240,${s.b * (0.55 + 0.45 * Math.sin(t * 1.2 + s.tw))})`; g.fillRect(s.x * W, s.y * H, s.s, s.s); }
+    if (!(bg && bg.ready)) { // 은하수 띠 (배경 그림이 없을 때)
     g.save(); g.translate(W * 0.5, H * 0.3); g.rotate(-0.35); const mw = g.createLinearGradient(0, -90, 0, 90);
     mw.addColorStop(0, 'rgba(180,190,220,0)'); mw.addColorStop(0.5, 'rgba(180,190,220,0.07)'); mw.addColorStop(1, 'rgba(180,190,220,0)');
     g.fillStyle = mw; g.fillRect(-1200, -90, 2400, 180); g.restore();
     // 불 꺼진 도시 실루엣
     g.fillStyle = '#080a10';
     for (const b of this.skyline) { g.fillRect(b.x, H - b.h, b.w, b.h); }
+    }
     // 로고
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     g.fillStyle = 'rgba(230,223,204,0.55)'; g.font = `400 22px ${UI_FONT_BODY}`; g.fillText('S O L I T U D E', W / 2, 330);
@@ -172,7 +178,7 @@ function drawResultScreen(game, g) {
 // ---- 일시정지 ----
 const CONTROLS = [
   ['W A S D', '이동'], ['Shift', '달리기 (스태미나)'], ['E', '뒤지기 · 줍기 · 잠 · 먹이 주기 · 하늘 보기'], ['마우스 왼쪽', '손에 든 도구 휘두르기 (위협)'],
-  ['마우스 오른쪽', '퀵슬롯 물건 쓰기'], ['1 ~ 5', '퀵슬롯 고르기'], ['Tab', '가방 · 제작'], ['F', '랜턴'], ['Q', '혼잣말'], ['휠 / [ ]', '확대 · 축소'], ['Esc', '일시정지'],
+  ['마우스 오른쪽', '퀵슬롯 물건 쓰기'], ['1 ~ 5', '퀵슬롯 고르기'], ['Tab', '가방 · 제작'], ['M', '지도'], ['F', '랜턴'], ['Q', '혼잣말'], ['휠 / [ ]', '확대 · 축소'], ['Esc', '일시정지'],
 ];
 function drawControls(g, x, y) {
   panel(g, x, y, 470, 40 + CONTROLS.length * 34);

@@ -103,6 +103,7 @@ class WorldRenderer {
     for (let ty = -1; ty < B; ty++) for (let tx = -1; tx < B; tx++) {
       const x = x0 + tx, y = y0 + ty;
       const c = [tk(x, y), tk(x + 1, y), tk(x, y + 1), tk(x + 1, y + 1)];
+      let drawn = false;
       for (const s of sets) {
         const M = s.meta;
         if (!c.every(k => k === M.lower || k === M.upper)) continue;
@@ -117,7 +118,13 @@ class WorldRenderer {
           g.fillStyle = `rgba(10,20,12,${0.12 + h1 * 0.2})`; g.beginPath(); g.arc(dx + P * h2, dy + P * h1, P * (0.35 + h2 * 0.4), 0, 6.283); g.fill();
           if (h1 > 0.6) { g.fillStyle = 'rgba(120,140,80,0.10)'; g.beginPath(); g.arc(dx + P * (1 - h1), dy + P * h2, P * 0.3, 0, 6.283); g.fill(); }
         }
-        break;
+        drawn = true; break;
+      }
+      if (!drawn && c.some(k => k)) { // 세 지형 이상이 만나는 칸: 가장 많은 지형의 온전한 타일로 채운다
+        const cnt = {}; for (const k of c) if (k) cnt[k] = (cnt[k] || 0) + 1;
+        const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || (a < b ? -1 : 1))[0];
+        const s2 = sets.find(s => s.meta.lower === top || s.meta.upper === top);
+        if (s2) { const src = s2.meta.masks[s2.meta.upper === top ? 15 : 0]; if (src) g.drawImage(s2.img, src[0], src[1], s2.meta.tile, s2.meta.tile, tx * P + P / 2, ty * P + P / 2, P, P); }
       }
     }
   }
