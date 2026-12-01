@@ -329,6 +329,18 @@ function buildMap(seed) {
     const homes = buildings.filter(b => DONGS[b.dong].residential && !b.facility);
     for (const b of R.shuffle(homes.slice()).slice(0, R.int(6, 10))) add({ kind: 'clothesbin', x: b.x + b.w + 0.2, y: b.y + b.d - 1.2, w: 1, h: 0.8, hgt: 1.6, solid: true, searchable: true });
     for (const b of R.shuffle(homes.slice()).slice(0, R.int(6, 10))) add({ kind: 'recyclebin', x: b.x - 1.4, y: b.y + b.d - 1.1, w: 1.2, h: 0.8, hgt: 1.1, solid: true, searchable: true });
+    // 사람의 흔적 (2장): 파밍 대상이 아니라 '보는' 대상. 주거 동의 집 앞에
+    const TRACE = ['trace_table', 'trace_laundry', 'trace_toy', 'trace_photo'];
+    const homes2 = R.shuffle(buildings.filter(b => DONGS[b.dong].residential || b.kind === 'house' || b.kind === 'villa').slice());
+    let tn = 0;
+    for (const b of homes2) {
+      if (tn >= 14) break;
+      const x = b.x + R.range(0.5, Math.max(0.6, b.w - 2)), y = b.y + b.d + 0.4;
+      if (G_SOLID.has(getG(x | 0, (y + 1) | 0))) continue;
+      const kind = TRACE[tn % TRACE.length];
+      add({ kind, x, y, w: kind === 'trace_table' ? 1.8 : 1.4, h: 0.8, hgt: 0.9, solid: kind === 'trace_table', trace: true });
+      tn++;
+    }
     // 막힌 터널 앞 돌무더기
     for (const t of tunnels) add({ kind: 'rubble', x: t.x - 6, y: t.y - 3, w: 12, h: 4, hgt: 2.5, solid: true });
   }

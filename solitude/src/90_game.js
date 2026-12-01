@@ -370,6 +370,12 @@ class SolitudeGame {
     if (this.stats.hp <= 0) this.gameOver('몸이 버티지 못했다', 'body');
     else if (this.mind.v <= 0) this.gameOver('깊은 잠에 빠져 다시 깨어나지 못했다', 'mind');
     if (inp.hit('KeyQ')) this.mind.onQ();
+    // 사람의 흔적 근처: 혼잣말 (같은 종류는 한 번씩, 정신력이 낮으면 다른 말)
+    this.tracesSeen = this.tracesSeen || {};
+    for (const pr of this.nearbyProps) if (pr.trace && !pr.seen && Math.hypot(pr.x + pr.w / 2 - this.player.x, pr.y + pr.h - this.player.y) < 2.6) {
+      pr.seen = true; const n = (this.tracesSeen[pr.kind] = (this.tracesSeen[pr.kind] || 0) + 1);
+      const L = TRACE_LINES[pr.kind]; if (L) this.say(L[(n - 1) % L.length]);
+    }
     // 막힌 터널과 다리 앞에서 (도시 밖으로 나갈 수 없는 이유)
     if (!this.saidTunnel && this.map.tunnels.some(t => Math.hypot(t.x - this.player.x, t.y - this.player.y) < 12)) { this.saidTunnel = true; this.say('여기로는 나갈 수 없다.'); }
     if (!this.saidBridge && this.map.bridges.some(b => b.blocked && Math.abs(b.x - this.player.x) < 8 && Math.abs((b.y0 + b.y1) / 2 - this.player.y) < 20)) { this.saidBridge = true; this.say('불탄 차들로 완전히 막혀 있다.'); }
@@ -535,6 +541,12 @@ class SolitudeGame {
 
 // 개발용: 브라우저 콘솔에서 game.debugMind = true 로 정신력 값 보기
 let VINE_LEVEL = 0; // 날이 갈수록 벽의 덩굴이 짙어진다
+const TRACE_LINES = {
+  trace_table: ['식탁 위에 숟가락이 그대로 놓여 있다.', '이 집 사람들은 저녁을 먹다 말았구나.'],
+  trace_laundry: ['빨래가 그대로 걸려 있다. 바랬다.', '누군가 걷으러 올 줄 알았겠지.'],
+  trace_toy: ['아이 세발자전거다.', '…주인은 어디 갔을까.'],
+  trace_photo: ['사진 속 사람들은 아직 웃고 있다.', '시계가 멈춰 있다. 그날 그 시간에.'],
+};
 const HINTS = {
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · F 랜턴 · Q 혼잣말 · 노란 원 = 거점',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',

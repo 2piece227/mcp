@@ -157,7 +157,7 @@ function drawResultScreen(game, g) {
   g.fillStyle = dim; g.font = `400 26px ${UI_FONT_BODY}`; g.fillText(o.text, W / 2, 390);
   g.font = `400 20px ${UI_FONT_BODY}`;
   const lines = [
-    `걸은 거리 ${(game.player.distance / 1000).toFixed(1)}km · 들어가 본 동 ${game.visitedDongs.size}개`,
+    `걸은 거리 ${(game.player.distance / 1000).toFixed(1)}km · 들어가 본 동 ${game.visitedDongs.size}개 · 첫 수확 ${game.firstHarvest ? game.firstHarvest + '일째' : '없음'} · 개와 함께한 날 ${game.dogDays || 0}일`,
     `고른 재해  ${game.history.length ? game.history.map(h => `${h.day}일 ${DISASTERS[h.id].name}`).join(' · ') : '없음'}`,
     o.prevBest && o.days > o.prevBest ? `가장 오래 버틴 기록을 넘었다 (이전 ${o.prevBest}일)` : `가장 오래 버틴 날: ${Math.max(o.prevBest, o.days)}일`,
     `시드 ${game.map.seed}`,
