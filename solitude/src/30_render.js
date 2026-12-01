@@ -321,8 +321,25 @@ function drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0) {
   if (VINE_LEVEL > 0.15 && hash2(b.x | 0, b.y | 0, 19) > 0.75) { ctx.fillStyle = '#566a3a'; ctx.fillRect(x1 - P * 1.4, yb - P * (VINE_LEVEL * 6), P * 1.2, P * (VINE_LEVEL * 6)); }
 }
 
+// 소품 그림: 종류 → 에셋 (변형이 여러 개면 위치로 고른다). 그림이 없으면 아래 임시 도형
+function propSprite(p) {
+  if (typeof ASSET_DATA === 'undefined') return null;
+  const base = p.kind === 'car' ? (p.dir === 'h' ? 'prop_car_h' : 'prop_car_v') : 'prop_' + p.kind;
+  const names = p._spr || (p._spr = Object.keys(ASSET_DATA).filter(k => k === base || k.startsWith(base + '_')).sort());
+  if (!names.length) return null;
+  const name = names[Math.floor(hash2(p.x * 3 | 0, p.y * 3 | 0, 77) * names.length)];
+  const s = SPRITES[name]; return s && s.ready ? s : null;
+}
+
 function drawProp(ctx, p, sx, sy, P, alpha) {
   ctx.globalAlpha = alpha;
+  const spr = propSprite(p);
+  if (spr) { // 발(아래 가운데)을 바닥 면적 아래 가운데에 맞춘다
+    const k = P / CONFIG.ppm, w = spr.meta.w * k, h = spr.meta.h * k;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(spr.img, Math.round(sx(p.x + p.w / 2) - w / 2), Math.round(sy(p.y + p.h) - h + (p.solid ? 0 : h * 0.15)), Math.round(w), Math.round(h));
+    ctx.globalAlpha = 1; return;
+  }
   const x = sx(p.x), y = sy(p.y), w = Math.max(1, p.w * P), h = Math.max(1, p.h * P);
   switch (p.kind) {
     case 'car': {
