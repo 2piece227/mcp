@@ -2,7 +2,7 @@
 // worldCanvas(내부 해상도)와 uiCanvas(고해상도)를 받아 화면에 올린다.
 class SolitudeGame {
   constructor(opts = {}) {
-    loadFonts();
+    loadFonts(); loadSprites();
     this.worldCanvas = document.createElement('canvas');
     this.worldCanvas.width = CONFIG.viewW; this.worldCanvas.height = CONFIG.viewH;
     this.wctx = this.worldCanvas.getContext('2d');

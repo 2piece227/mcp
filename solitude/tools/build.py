@@ -6,7 +6,15 @@
 import glob, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 srcs = sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')))
-body = "\n".join(f"// ---- {os.path.basename(p)} ----\n" + open(p, encoding='utf-8').read() for p in srcs)
+import base64, json as _json
+assets = {}
+for js in sorted(glob.glob(os.path.join(ROOT, 'assets', '*.json'))):
+    name = os.path.basename(js)[:-5]
+    png = js[:-5] + '.png'
+    if os.path.exists(png):
+        assets[name] = {'meta': _json.load(open(js)), 'src': 'data:image/png;base64,' + base64.b64encode(open(png, 'rb').read()).decode()}
+asset_js = "const ASSET_DATA = " + _json.dumps(assets) + ";\n"
+body = asset_js + "\n".join(f"// ---- {os.path.basename(p)} ----\n" + open(p, encoding='utf-8').read() for p in srcs)
 os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
 open(os.path.join(ROOT, 'dist', 'solitude.js'), 'w', encoding='utf-8').write(
     "(function(){\n'use strict';\n" + body + "\nwindow.SolitudeGame = SolitudeGame; window.generateMap = generateMap;\n})();\n")

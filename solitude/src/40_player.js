@@ -20,7 +20,7 @@ class Input {
 
 class Player {
   constructor(x, y) {
-    this.x = x; this.y = y; this.face = 'down'; this.moving = false; this.running = false; this.anim = 0;
+    this.x = x; this.y = y; this.face = 'down'; this.dir = 'south'; this.moving = false; this.running = false; this.anim = 0;
     this.stamina = 100; this.distance = 0;
   }
   update(dt, input, map) {
@@ -34,8 +34,9 @@ class Player {
     if (!this.moving) return;
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; } // 대각선 속도 보정
     if (Math.abs(dx) > Math.abs(dy)) this.face = dx < 0 ? 'left' : 'right'; else this.face = dy < 0 ? 'up' : 'down';
+    this.dir = dir8From(dx, dy);
     const sp = (this.running ? CONFIG.runSpeed : CONFIG.walkSpeed) * dt;
-    this.anim += dt * (this.running ? 1.6 : 1);
+    this.anim += dt;
     // X, Y 따로 충돌 검사 → 벽을 따라 미끄러짐
     const ox = this.x, oy = this.y;
     const nx = this.x + dx * sp; if (!this.collides(map, nx, this.y)) this.x = nx;
