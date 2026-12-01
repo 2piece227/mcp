@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "asset-image": {
+      "command": "python3",
+      "args": ["server.py"],
+      "env": {
+        "OPENAI_API_KEY": "${OPENAI_API_KEY:-injected-by-cloud-proxy}",
+        "IMAGE_PROVIDER": "${IMAGE_PROVIDER:-openai}",
+        "ASSET_ROOT": "Assets/Generated",
+        "ASSET_STYLE": "hand-drawn 2D game asset, muted palette, clean silhouette, no text"
+      }
+    }
+  }
+}
