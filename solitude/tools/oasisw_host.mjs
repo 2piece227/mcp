@@ -26,6 +26,12 @@ export class SolitudeHost extends Script {
   initialize() {
     const dev = this.app.graphicsDevice;
     this.game = new __Sol.SolitudeGame({ seed: /*__TEST_SEED__*/undefined });
+    // 마우스 좌표: 엔진 캔버스 안에서 16:9로 보이는 영역
+    this.game.input.viewRect = () => {
+      const r = dev.canvas.getBoundingClientRect(), a = r.width / Math.max(1, r.height);
+      if (a >= 16 / 9) { const w = r.height * 16 / 9; return { x: r.left + (r.width - w) / 2, y: r.top, w, h: r.height }; }
+      const h = r.width * 9 / 16; return { x: r.left, y: r.top + (r.height - h) / 2, w: r.width, h };
+    };
     this.worldTex = canvasTexture(dev, this.game.worldCanvas, true);
     this.uiTex = canvasTexture(dev, this.game.uiCanvas, false);
     // 화면을 꽉 채우는 직교 카메라와 두 장의 사각형 (월드, UI)

@@ -65,6 +65,8 @@ class Hud {
     const game = this.game, W = g.canvas.width, H = g.canvas.height, k = W / 1920; // 1920 기준 크기
     g.clearRect(0, 0, W, H);
     g.save(); g.scale(k, k);
+    game.ui.regions = [];
+    if (game.view) drawWorldPrompts(game, g, game.view);
     // 왼쪽 위: 날짜·시간, 수치 막대 자리
     panel(g, 24, 24, 300, 132);
     g.fillStyle = UI.text; g.font = `600 26px ${UI_FONT_BODY}`; g.textBaseline = 'top';
@@ -73,10 +75,18 @@ class Hud {
     g.font = `400 15px ${UI_FONT_BODY}`;
     bars.forEach(([name, v, c], i) => {
       const y = 82 + i * 17;
+      const low = name !== '스태미나' && v < 30 && Math.sin(game.realTime * 4) > 0; // 30 아래면 천천히 깜빡임
       g.fillStyle = UI.dim; g.fillText(name, 44, y - 1);
       g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(124, y + 3, 176, 8);
-      g.fillStyle = c; g.fillRect(124, y + 3, 176 * clamp(v / 100, 0, 1), 8);
+      g.fillStyle = low ? UI.danger : c; g.fillRect(124, y + 3, 176 * clamp(v / 100, 0, 1), 8);
     });
+    // 상태 이상 아이콘
+    const sts = [];
+    if (game.status.sick > 0) sts.push(['배탈', '#9a7a5a']);
+    if (game.status.wound > 0) sts.push(['상처', UI.danger]);
+    if (game.status.tired) sts.push(['피로', '#7a7a9a']);
+    if (game.status.warm > 0) sts.push(['따뜻함', '#c98a4a']);
+    sts.forEach(([t, c], i) => { const x = 24 + i * 76, y = 164; panel(g, x, y, 70, 28); g.fillStyle = c; g.fillRect(x + 8, y + 9, 10, 10); g.fillStyle = UI.text; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(t, x + 24, y + 6); });
     // 오른쪽 위: 미니맵과 현재 동
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
@@ -87,8 +97,11 @@ class Hud {
     // 아래 가운데: 퀵슬롯 5칸
     const qs = 64, qx = 1920 / 2 - (qs * 5 + 8 * 4) / 2, qy = 1080 - 24 - qs;
     for (let i = 0; i < 5; i++) {
-      panel(g, qx + i * (qs + 8), qy, qs, qs);
-      g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(String(i + 1), qx + i * (qs + 8) + 6, qy + 5);
+      const x = qx + i * (qs + 8), slot = game.quick[i], item = slot != null ? game.bag.slots[slot] : null;
+      g.fillStyle = UI.panel; roundRect(g, x, qy, qs, qs, 6); g.fill();
+      g.strokeStyle = i === game.quickSel ? UI.accent : UI.line; g.lineWidth = i === game.quickSel ? 2 : 1; g.stroke();
+      if (item) { drawItemIcon(g, item.id, x, qy, qs); if (item.n > 1) { g.fillStyle = UI.text; g.font = `600 14px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(String(item.n), x + qs - 5, qy + qs - 19); g.textAlign = 'left'; } }
+      g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(String(i + 1), x + 6, qy + 5);
     }
     // 아래 오른쪽: 랜턴과 건전지 잔량
     {
@@ -115,6 +128,9 @@ class Hud {
         g.shadowBlur = 0; g.globalAlpha = 1; g.textAlign = 'left';
       }
     }
+    if (game.ui.open === 'bag') drawBagWindow(game, g);
+    if (game.ui.open === 'container') drawContainerWindow(game, g);
+    drawOverlayScreens(game, g);
     // 개발용 디버그 표시 (F3)
     if (game.debug) {
       panel(g, 24, 1080 - 210, 520, 186);

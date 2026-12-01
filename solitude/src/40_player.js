@@ -12,10 +12,19 @@ class Input {
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.down.clear());
     window.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
+    // 마우스: 화면에 보이는 16:9 영역을 1920×1080 UI 좌표로 바꾼다 (호스트가 viewRect를 정해 준다)
+    this.viewRect = null; this.clicks = [];
+    const toUI = (e) => {
+      const r = this.viewRect && this.viewRect(); if (!r || !r.w) return null;
+      return { x: (e.clientX - r.x) / r.w * 1920, y: (e.clientY - r.y) / r.h * 1080 };
+    };
+    window.addEventListener('mousemove', (e) => { const u = toUI(e); if (u) { this.mouse.x = u.x; this.mouse.y = u.y; this.mouse.ui = true; } });
+    window.addEventListener('mousedown', (e) => { const u = toUI(e); if (u) this.clicks.push({ x: u.x, y: u.y, button: e.button }); });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   isDown(c) { return this.down.has(c); }
   hit(c) { return this.pressed.has(c); }
-  endFrame() { this.pressed.clear(); this.wheel = 0; }
+  endFrame() { this.pressed.clear(); this.wheel = 0; this.clicks.length = 0; }
 }
 
 class Player {

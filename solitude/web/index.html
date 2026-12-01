@@ -12,6 +12,7 @@
 <script>
   const q = new URLSearchParams(location.search);
   const game = new SolitudeGame({ seed: q.has('seed') ? +q.get('seed') : undefined, debug: q.has('debug') });
+  game.input.viewRect = () => { const r = document.getElementById("stage").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
   window.game = game;
   game.worldCanvas.className = 'world';
   document.getElementById('stage').append(game.worldCanvas, game.uiCanvas);

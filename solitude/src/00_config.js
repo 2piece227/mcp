@@ -13,6 +13,19 @@ const CONFIG = {
   secPerGameHour: 20,    // 게임 1시간 = 실제 20초
   dayStartHour: 6,
 
+  // 생존 수치 (20장)
+  startStats: { hp: 100, hunger: 80, thirst: 80 },
+  hungerAwake: 2.5, hungerSleep: 1,     // 게임시간당
+  thirstAwake: 4, thirstSleep: 1.5,
+  starveHp: 2, dehydrateHp: 4,          // 0일 때 체력 감소/게임시간
+  sleepFromHour: 21, sleepHeal: 15,
+  runStamina: 10,                       // 초당
+
+  // 가방과 시작 소지품 (C2 미결정: 임시값)
+  bagSlots: 12,
+  startItems: [['canned', 2], ['water', 2]],
+  shutterPipe: 5, shutterHammer: 2.5,   // 셔터 여는 시간(초)
+
   // 빛 (14장)
   lanternHours: 16,      // 건전지 1개로 16게임시간
   lanternRadius: 6,      // m

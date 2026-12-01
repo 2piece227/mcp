@@ -48,7 +48,18 @@ class WorldRenderer {
     }
   }
 
+  propsNear(x, y, r) {
+    const B = this.CHUNK, out = [];
+    for (let by = Math.floor((y - r) / B); by <= Math.floor((y + r) / B); by++)
+      for (let bx = Math.floor((x - r) / B); bx <= Math.floor((x + r) / B); bx++) {
+        if (bx < 0 || by < 0 || bx >= this.bw || by >= this.bh) continue;
+        for (const e of this.buckets[by * this.bw + bx]) if (e.t === 'p' && !out.includes(e.o)) out.push(e.o);
+      }
+    return out;
+  }
+
   chunk(cx, cy) {
+    if (this.spriteVersion !== SPRITE_VERSION) { this.spriteVersion = SPRITE_VERSION; this.chunks.clear(); this.chunkOrder = []; }
     const key = cy * 1000 + cx;
     let c = this.chunks.get(key);
     if (c) return c;
@@ -76,9 +87,34 @@ class WorldRenderer {
       if (nb(1, 0) === 1) g.fillRect(tx * P + P - 3, ty * P, 3, P);
       if (nb(-1, 0) === 1) g.fillRect(tx * P, ty * P, 3, P);
     }
+    this.drawWang(g, x0, y0, B, P);
     this.chunks.set(key, c); this.chunkOrder.push(key);
     if (this.chunkOrder.length > this.maxChunks) this.chunks.delete(this.chunkOrder.shift());
     return c;
+  }
+
+  // Wang 타일: 칸 꼭짓점마다 지형이 정해지도록 반 칸 밀린 격자에 그린다 (네 귀퉁이 = 주변 네 칸)
+  drawWang(g, x0, y0, B, P) {
+    const m = this.map;
+    const sets = Object.values(SPRITES).filter(s => s.ready && s.meta.type === 'wang');
+    if (!sets.length) return;
+    const tk = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H) ? null : terrainKey(m.ground[y * m.W + x]);
+    g.imageSmoothingEnabled = false;
+    for (let ty = -1; ty < B; ty++) for (let tx = -1; tx < B; tx++) {
+      const x = x0 + tx, y = y0 + ty;
+      const c = [tk(x, y), tk(x + 1, y), tk(x, y + 1), tk(x + 1, y + 1)];
+      for (const s of sets) {
+        const M = s.meta;
+        if (!c.every(k => k === M.lower || k === M.upper)) continue;
+        const mask = (c[0] === M.upper ? 8 : 0) | (c[1] === M.upper ? 4 : 0) | (c[2] === M.upper ? 2 : 0) | (c[3] === M.upper ? 1 : 0);
+        const src = M.masks[mask]; if (!src) break;
+        const dx = tx * P + P / 2, dy = ty * P + P / 2;
+        if ((mask === 0 || mask === 15) && hash2(x, y, 71) > 0.5) { // 같은 무늬 반복이 덜 보이게 좌우 뒤집기
+          g.save(); g.translate(dx + P, dy); g.scale(-1, 1); g.drawImage(s.img, src[0], src[1], M.tile, M.tile, 0, 0, P, P); g.restore();
+        } else g.drawImage(s.img, src[0], src[1], M.tile, M.tile, dx, dy, P, P);
+        break;
+      }
+    }
   }
 
   tileDetail(g, gt, x, y, px, py, P, h) {
@@ -235,6 +271,7 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
   const dw = Math.max(4, P * 1.0), dx = Math.round((x0 + x1) / 2 - dw / 2), dh = Math.max(6, P * 1.5);
   const st = b.state;
   if (st === 'shuttered') { ctx.fillStyle = '#7d7f7a'; ctx.fillRect(dx - dw * 0.6, yb - dh, dw * 2.2, dh); ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let i = 2; i < dh; i += 3) ctx.fillRect(dx - dw * 0.6, yb - dh + i, dw * 2.2, 1); }
+  else if (b.searched) { ctx.fillStyle = '#121212'; ctx.fillRect(dx - 2, yb - dh, dw + 4, dh); ctx.fillStyle = '#5a5144'; ctx.fillRect(dx + dw, yb - dh, 3, dh); } // 다 뒤진 곳: 문이 활짝 열리고 어두움
   else if (st === 'looted') { ctx.fillStyle = '#1e1f1f'; ctx.fillRect(dx, yb - dh, dw, dh); ctx.fillStyle = '#5a5144'; ctx.fillRect(dx + dw - 2, yb - dh, 2, dh); }
   else { ctx.fillStyle = b.enterable ? '#4a3a2c' : '#5a4c3e'; ctx.fillRect(dx, yb - dh, dw, dh); if (b.enterable) { ctx.fillStyle = '#151515'; ctx.fillRect(dx + dw - 3, yb - dh, 3, dh); } }
   if (st === 'flooded') { ctx.fillStyle = 'rgba(70,95,105,0.55)'; ctx.fillRect(x0, yb - P * 0.5, x1 - x0, P * 0.5); }
