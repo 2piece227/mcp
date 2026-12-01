@@ -1,0 +1,258 @@
+// 동물: 들개 무리, 외톨이 개(동료 후보), 멧돼지 (기획서 12장)
+// 동물은 쓰러뜨리는 대상이 아니다. 맞으면 하얗게 번쩍이며 물러나고, 몇 번 맞으면 도망쳐 사라진다(다음 날 돌아온다).
+// 테두리: 들개 빨강 !, 외톨이 개 노랑 ?, 동료 초록 발바닥, 멧돼지 빨강 !!
+
+const ANIMAL_OUTLINE = { pack: '#c0564a', lone: '#d8b84a', friend: '#6ab06a', boar: '#c0564a', hostile: '#c0564a' };
+
+class Animal {
+  constructor(kind, x, y, opt = {}) {
+    Object.assign(this, { kind, x, y, vx: 0, vy: 0, dir: 'south', state: 'wander', t: 0, hits: 0, flash: 0, alpha: 1, gone: false, home: { x, y }, cool: 0, anim: 0 }, opt);
+    this.wanderT = 0; this.tx = x; this.ty = y;
+  }
+  get sprite() { return this.kind === 'boar' ? 'boar' : this.kind === 'pack' ? 'dog_pack' : 'dog_lone'; }
+}
+
+class AnimalSystem {
+  constructor(game) {
+    this.g = game; this.list = []; this.R = makeRng((game.map.seed * 977 + 13) >>> 0);
+    this.spawnPacks(); this.spawnLoners();
+  }
+  spawnPacks() {
+    const m = this.g.map, R = this.R, st = this.g.map.start;
+    // 무리 영역: 시장·대형마트 주변 우선, 시작점에서 120m 이상 떨어진 곳
+    const anchors = m.buildings.filter(b => (b.facility === 'mart' || b.dong === 'jangteo' || b.dong === 'cheolgil' || b.kind === 'shop') && Math.hypot(b.x - st.x, b.y - st.y) > 120 && b.reachable);
+    const pool = anchors.length ? anchors : m.buildings.filter(b => b.reachable && Math.hypot(b.x - st.x, b.y - st.y) > 120);
+    const nPacks = R.int(...CONFIG.dogPacks);
+    this.packs = [];
+    for (let i = 0; i < nPacks && pool.length; i++) {
+      let c = null;
+      for (let tries = 0; tries < 30; tries++) { const b = R.pick(pool); if (this.packs.every(p => Math.hypot(p.x - b.x, p.y - b.y) > 150)) { c = b; break; } }
+      if (!c) break;
+      const pack = { id: i, x: c.x + c.w / 2, y: c.y + c.d + 3, size: R.int(...CONFIG.dogPackSize) };
+      this.packs.push(pack);
+    }
+    this.refillPacks();
+  }
+  refillPacks() { // 아침마다: 도망간 개도 무리로 돌아오고, 7일마다 한 마리씩 늘어난다
+    this.list = this.list.filter(a => a.kind !== 'pack');
+    const extra = Math.floor((this.g.day - 1) / 7);
+    for (const p of this.packs) for (let k = 0; k < p.size + extra; k++) {
+      const a = new Animal('pack', p.x + this.R.range(-4, 4), p.y + this.R.range(-3, 3), { pack: p.id });
+      if (!isBlocked(this.g.map, a.x, a.y)) this.list.push(a); else { a.x = p.x; a.y = p.y; this.list.push(a); }
+    }
+  }
+  spawnLoners() {
+    const m = this.g.map, R = this.R, st = m.start;
+    const homes = m.buildings.filter(b => DONGS[b.dong].residential && b.reachable && Math.hypot(b.x - st.x, b.y - st.y) > 40 && Math.hypot(b.x - st.x, b.y - st.y) < 220);
+    R.shuffle(homes);
+    for (const b of homes.slice(0, R.int(1, 2))) this.list.push(new Animal('lone', b.x + b.w / 2 + 2, b.y + b.d + 2, { fed: 0, fedDays: [], hungryDays: 0, lastFed: -1 }));
+  }
+  spawnBoar(level) {
+    const m = this.g.map, p = this.g.player, R = this.R;
+    // 산과 맞닿은 동(별빛동 우선)의 숲 가장자리
+    const reg = m.regions.find(r => r.dong === 'byeolbit') || R.pick(m.regions);
+    const n = 1 + (level > 0 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      for (let tries = 0; tries < 60; tries++) {
+        const x = R.range(reg.x0, reg.x1), y = reg.side === 'north' ? reg.y0 + R.range(2, 10) : reg.y1 - R.range(2, 10);
+        if (!isBlocked(m, x, y) && Math.hypot(x - p.x, y - p.y) > 30) { this.list.push(new Animal('boar', x, y, { until: this.g.absHours() + 10 })); break; }
+      }
+    }
+  }
+  friend() { return this.list.find(a => a.kind === 'friend'); }
+
+  // 플레이어가 휘두름: 앞쪽 부채꼴 안의 동물을 맞힌다
+  swing() {
+    const p = this.g.player, f = DIR_VEC[p.dir] || [0, 1];
+    let hitAny = false;
+    for (const a of this.list) {
+      if (a.gone) continue;
+      const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
+      if (d > CONFIG.swingRange || (d > 0.3 && (dx * f[0] + dy * f[1]) / d < 0.2)) continue;
+      hitAny = true;
+      a.flash = 0.18; a.vx = dx / (d || 1) * 7; a.vy = dy / (d || 1) * 7; a.state = 'knock'; a.t = 0.25;
+      SND.play('boop');
+      if (a.kind === 'lone' || a.kind === 'friend') { this.betray(a); continue; }
+      if (a.kind === 'boar') { a.hits++; if (a.hits >= 4) this.flee(a, '멧돼지가 산 쪽으로 물러났다.'); continue; }
+      a.hits += this.g.toolInHand() ? 1 : 0.5;
+      if (a.hits >= CONFIG.dogHitsToFlee) this.flee(a, '들개가 도망쳤다.');
+    }
+    if (hitAny) { // 무리 전체가 잠시 흩어진다
+      for (const a of this.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < 14) { a.state = 'scatter'; a.t = CONFIG.dogScatterSec; }
+      this.g.noise(p.x, p.y, 40);
+    }
+    return hitAny;
+  }
+  flee(a, msg) { a.state = 'flee'; a.t = 2.5; a.gone = true; this.g.toast(msg); }
+  betray(a) { // 외톨이 개·동료를 위협하면 다시는 곁을 내주지 않는다
+    if (a.kind === 'friend') { this.g.mind.add(-CONFIG.mindDogLeft); this.g.say('…미안해.'); }
+    else this.g.mind.add(-CONFIG.mindDogScared);
+    a.kind = 'hostile'; a.state = 'flee'; a.t = 3; a.gone = true;
+  }
+
+  // 외톨이 개에게 먹이 주기 / 동료 쓰다듬기 (E)
+  interact(a) {
+    const g = this.g, slot = g.quick[g.quickSel], item = slot != null ? g.bag.slots[slot] : null;
+    const isFood = item && ITEMS[item.id].cat === 'food' && ITEMS[item.id].use;
+    if (isFood) {
+      g.bag.take(slot, 1);
+      a.bowl = { x: (a.x + g.player.x) / 2, y: (a.y + g.player.y) / 2 }; a.state = 'waitBowl';
+      g.sfx('use');
+      if (a.kind === 'lone') {
+        if (!a.fedDays.includes(g.day)) a.fedDays.push(g.day);
+        if (a.fedDays.length === 1) g.say(Math.random() < 0.5 ? '너도 혼자야?' : '겁먹지 마. 나도 무서워.');
+        if (a.fedDays.length >= CONFIG.tameFeedDays) { a.kind = 'friend'; a.state = 'follow'; g.say('오늘은 둘이네.'); g.mind.add(8); g.dogDays = g.dogDays || 0; }
+        else g.toast('개가 경계하며 거리를 둔다. 내가 물러나면 먹을 것 같다.');
+      } else { a.lastFed = g.day; a.hungryDays = 0; g.toast('개가 꼬리를 흔든다.'); }
+      return;
+    }
+    if (a.kind === 'friend') {
+      if (g.pettedDay !== g.day) { g.pettedDay = g.day; g.mind.add(CONFIG.mindPet); }
+      a.wag = 1.2; g.say('착하지.');
+    } else g.say('먹을 걸 손에 들고 다가가 보자.');
+  }
+
+  morning() {
+    this.refillPacks();
+    this.list = this.list.filter(a => a.kind !== 'boar' && !(a.gone && a.kind === 'hostile' && a.t <= 0));
+    const f = this.friend();
+    if (f) {
+      if (f.lastFed < this.g.day - 1) f.hungryDays++; else f.hungryDays = 0;
+      if (f.hungryDays > CONFIG.dogLeaveDays) { this.list = this.list.filter(a => a !== f); this.g.mind.add(-CONFIG.mindDogLeft); this.g.say('개가 떠났다. 먹을 것을 챙겨주지 못했다.'); }
+      else { this.g.dogDays = (this.g.dogDays || 0) + 1; const b = this.g.map.base; f.x = b.x + b.w / 2 + 1.5; f.y = b.y + b.d + 1; }
+    }
+    if (this.g.today === 'boar') this.spawnBoar(disasterLevel(this.g));
+  }
+
+  update(dt) {
+    const g = this.g, p = g.player, night = g.hour() >= 20 || g.hour() < 5, calm = g.today === 'calm';
+    const fires = g.fireSources();
+    for (const a of this.list) {
+      a.flash = Math.max(0, a.flash - dt); a.anim += dt;
+      if (a.cool > 0) a.cool -= dt;
+      const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy);
+      if (d > 140 && a.kind !== 'friend') continue; // 멀리 있으면 멈춰 둔다
+      if (calm && a.kind !== 'friend' && !a.gone) { a.alpha = Math.max(0, a.alpha - dt); continue; } // 고요한 날: 동물조차 나타나지 않는다
+      else if (!a.gone) a.alpha = Math.min(1, a.alpha + dt);
+      let speed = 0, mx = 0, my = 0;
+      const to = (tx, ty, sp) => { const ddx = tx - a.x, ddy = ty - a.y, l = Math.hypot(ddx, ddy); if (l > 0.2) { mx = ddx / l; my = ddy / l; speed = sp; } };
+      const away = (sp) => { if (d > 0.01) { mx = -dx / d; my = -dy / d; speed = sp; } };
+      if (a.state === 'knock') { a.t -= dt; a.x += a.vx * dt; a.y += a.vy * dt; a.vx *= 0.85; a.vy *= 0.85; if (a.t <= 0) a.state = a.gone ? 'flee' : 'wander'; this.move(a, 0, 0, 0, dt); continue; }
+      if (a.state === 'flee') { a.t -= dt; away(7); a.alpha = Math.max(0, a.t / 2.5); this.move(a, mx, my, speed, dt); continue; }
+      const nearFire = fires.some(f => Math.hypot(f.x - a.x, f.y - a.y) < f.r + 2);
+      if (a.kind === 'pack') {
+        const det = night ? CONFIG.dogDetect * 1.3 : CONFIG.dogDetect;
+        const pack = this.packs[a.pack];
+        if (!a.eating) { const food = g.drops.find(dr => dr.items.some(e => ITEMS[e.id].cat === 'food') && Math.hypot(dr.x - a.x, dr.y - a.y) < 18); if (food) a.eating = { x: food.x, y: food.y, t: 6, drop: food }; }
+        if (a.eating) { // 땅에 던진 음식으로 몰려간다
+          a.eating.t -= dt; to(a.eating.x, a.eating.y, 3.5);
+          if (Math.hypot(a.x - a.eating.x, a.y - a.eating.y) < 0.8 && !a.eating.ate) { a.eating.ate = true; const e = a.eating.drop.items.find(e => ITEMS[e.id].cat === 'food'); if (e) { e.n--; a.eating.drop.items = a.eating.drop.items.filter(e => e.n > 0); } }
+          if (a.eating.t <= 0) a.eating = null;
+        }
+        else if (a.state === 'scatter') { a.t -= dt; away(6); if (a.t <= 0) a.state = 'wander'; }
+        else if (nearFire || g.sleeping) { a.state = 'wander'; to(pack.x, pack.y, 2); }
+        else if (d < 2.2 && a.cool <= 0 && a.state === 'threat') { // 달려듦: 닿으면 상처, 개는 잠시 물러난다
+          a.cool = 3.5; g.hurt(CONFIG.dogBite, '들개에게 물렸다'); a.state = 'scatter'; a.t = 1.2;
+        }
+        else if (d < CONFIG.dogThreat || (p.running && d < det)) { a.state = 'threat'; to(p.x, p.y, p.running ? 5.4 : (a.charging ? 6 : 2.6)); if (d < 5 && Math.random() < dt * 0.6) a.charging = true; if (Math.random() < dt * 0.8) SND.play('bark', { d }); }
+        else if (d < det) { a.state = 'alert'; a.charging = false; a.dir = dir8From(dx, dy); if (Math.random() < dt * 0.3) SND.play('growl', { d }); }
+        else { a.state = 'wander'; a.charging = false; this.wander(a, pack.x, pack.y, night ? 40 : 22, 1.3, dt); speed = a.ws; mx = a.wx; my = a.wy; }
+        if (a.state === 'alert' && !p.running) { /* 천천히 물러나면 경계가 풀린다 */ }
+      } else if (a.kind === 'lone') {
+        if (a.state === 'waitBowl' && a.bowl) { // 주인공이 물러난 뒤에 먹는다
+          if (Math.hypot(p.x - a.bowl.x, p.y - a.bowl.y) > 4) { to(a.bowl.x, a.bowl.y, 2.5); if (Math.hypot(a.x - a.bowl.x, a.y - a.bowl.y) < 0.6) { a.bowl = null; a.state = 'wander'; } }
+        } else if (d < 5) { away(p.running ? 5 : 2.5); a.state = 'wary'; }
+        else if (d < 12) { a.state = 'wary'; a.dir = dir8From(dx, dy); }
+        else { a.state = 'wander'; this.wander(a, a.home.x, a.home.y, 14, 1.2, dt); speed = a.ws; mx = a.wx; my = a.wy; }
+        if (a.fedDays.length && !this.lonelySaid) { this.lonelySaid = true; }
+      } else if (a.kind === 'friend') {
+        if (a.state === 'waitBowl' && a.bowl) { to(a.bowl.x, a.bowl.y, 3); if (Math.hypot(a.x - a.bowl.x, a.y - a.bowl.y) < 0.6) { a.bowl = null; a.state = 'follow'; } }
+        else if (g.sleeping) { const b = g.map.base; to(b.x + b.w / 2 + 1.5, b.y + b.d + 1, 3); }
+        else if (d > 3) to(p.x - 1.2, p.y + 0.6, d > 8 ? 6.5 : 4); else if (d < 1.5) away(1.5);
+        if (a.wag > 0) a.wag -= dt;
+        // 위험이 20m 안에 오면 먼저 짖는다
+        const danger = this.list.find(o => (o.kind === 'pack' || o.kind === 'boar') && !o.gone && Math.hypot(o.x - p.x, o.y - p.y) < CONFIG.friendWarn);
+        if (danger && (a.barkCool || 0) <= 0) { a.barkCool = 6; SND.play('bark', { d: 2 }); g.say('…개가 어딘가를 보며 짖는다.'); }
+        a.barkCool = (a.barkCool || 0) - dt;
+      } else if (a.kind === 'boar') {
+        if (g.absHours() > a.until) { a.state = 'flee'; a.gone = true; a.t = 3; continue; }
+        if (a.state === 'prep') { a.t -= dt; a.shake = 1; if (a.t <= 0) { a.state = 'charge'; a.t = 1.3; const l = Math.hypot(dx, dy) || 1; a.cx = dx / l; a.cy = dy / l; SND.play('snort'); } }
+        else if (a.state === 'charge') {
+          a.t -= dt; mx = a.cx; my = a.cy; speed = CONFIG.boarCharge;
+          if (d < 1.3 && a.cool <= 0) { a.cool = 4; g.hurt(CONFIG.boarHit, '멧돼지에게 받혔다'); }
+          if (a.t <= 0) { a.state = 'wander'; a.cool = Math.max(a.cool, 2.5); }
+        } else if (a.cool <= 0 && !nearFire && (d < CONFIG.boarNotice || (p.running && d < CONFIG.boarNotice * 1.7))) { a.state = 'prep'; a.t = 0.8; a.dir = dir8From(dx, dy); SND.play('snort'); }
+        else { // 텃밭과 음식 냄새에 이끌린다
+          const lure = g.drops.find(dr => dr.items.some(e => ITEMS[e.id].cat === 'food') && Math.hypot(dr.x - a.x, dr.y - a.y) < 40);
+          if (lure) to(lure.x, lure.y, 1.6); else { this.wander(a, a.home.x, a.home.y, 30, 1.4, dt); speed = a.ws; mx = a.wx; my = a.wy; }
+          if (lure && Math.hypot(lure.x - a.x, lure.y - a.y) < 0.8) { for (const e of lure.items) if (ITEMS[e.id].cat === 'food') e.n = 0; lure.items = lure.items.filter(e => e.n > 0); }
+        }
+      }
+      this.move(a, mx, my, speed, dt);
+    }
+    this.list = this.list.filter(a => !(a.gone && a.alpha <= 0.01 && a.state === 'flee' && a.t <= 0));
+  }
+  wander(a, cx, cy, r, sp, dt) {
+    a.wanderT -= dt;
+    if (a.wanderT <= 0 || Math.hypot(a.tx - a.x, a.ty - a.y) < 0.5) { a.wanderT = this.R.range(2, 5); a.tx = cx + this.R.range(-r, r); a.ty = cy + this.R.range(-r * 0.7, r * 0.7); a.pause = this.R.chance(0.4); }
+    const dx = a.tx - a.x, dy = a.ty - a.y, l = Math.hypot(dx, dy) || 1;
+    a.wx = dx / l; a.wy = dy / l; a.ws = a.pause ? 0 : sp;
+  }
+  move(a, mx, my, speed, dt) {
+    a.moving = speed > 0.05;
+    if (!a.moving) return;
+    if (a.kind !== 'boar' || a.state !== 'charge') a.dir = dir8From(mx, my); else if (!a.dirSet) a.dir = dir8From(mx, my);
+    const nx = a.x + mx * speed * dt, ny = a.y + my * speed * dt, m = this.g.map;
+    if (!isBlocked(m, nx, a.y)) a.x = nx; else { a.wanderT = 0; if (a.state === 'charge') a.t = 0; }
+    if (!isBlocked(m, a.x, ny)) a.y = ny; else { a.wanderT = 0; if (a.state === 'charge') a.t = 0; }
+  }
+
+  // 렌더러에 넘길 서 있는 물체 목록
+  drawables() {
+    return this.list.filter(a => a.alpha > 0.01).map(a => ({ y: a.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawAnimal(ctx, a, sx, sy, P, this.g) }));
+  }
+  nearest(x, y, r) { let best = null, bd = r; for (const a of this.list) { if (a.gone || a.alpha < 0.5) continue; const d = Math.hypot(a.x - x, a.y - y); if (d < bd) { bd = d; best = a; } } return best; }
+}
+
+const DIR_VEC = { south: [0, 1], 'south-east': [0.71, 0.71], east: [1, 0], 'north-east': [0.71, -0.71], north: [0, -1], 'north-west': [-0.71, -0.71], west: [-1, 0], 'south-west': [-0.71, 0.71] };
+
+// 테두리용 단색 실루엣 캐시
+const SILHOUETTES = {};
+function silhouette(name, color) {
+  const key = name + color, s = SPRITES[name];
+  if (!s || !s.ready) return null;
+  if (SILHOUETTES[key]) return SILHOUETTES[key];
+  const c = document.createElement('canvas'); c.width = s.img.width; c.height = s.img.height;
+  const g = c.getContext('2d'); g.drawImage(s.img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+  return (SILHOUETTES[key] = c);
+}
+
+function drawAnimal(ctx, a, sx, sy, P, game) {
+  const x = sx(a.x), y = sy(a.y), k = P / CONFIG.ppm, s = SPRITES[a.sprite];
+  ctx.globalAlpha = a.alpha;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, P * (a.kind === 'boar' ? 0.6 : 0.45), P * 0.15, 0, 0, 6.283); ctx.fill();
+  const bob = a.moving ? Math.round(Math.sin(a.anim * 14) * 1.2) : 0;
+  const shake = a.state === 'prep' ? Math.round(Math.sin(a.anim * 60) * 1.5) : 0;
+  const outline = game.settings.outlines !== false ? ANIMAL_OUTLINE[a.kind] : null;
+  if (s && s.ready) {
+    const m = s.meta, row = m.dirs.indexOf(a.dir), cols = m.anims[a.moving ? 'walk' : 'idle'] || m.anims.idle;
+    const col = cols[Math.floor(a.anim * 10) % cols.length], [cw, ch] = m.cell, [fx, fy] = m.foot;
+    const dx = Math.round(x - fx * k + shake), dy = Math.round(y - fy * k + bob), w = Math.round(cw * k), h = Math.round(ch * k);
+    ctx.imageSmoothingEnabled = false;
+    if (outline) { const sil = silhouette(a.sprite, outline); if (sil) for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(sil, col * cw, row * ch, cw, ch, dx + ox, dy + oy, w, h); }
+    ctx.drawImage(s.img, col * cw, row * ch, cw, ch, dx, dy, w, h);
+    if (a.flash > 0) { const sil = silhouette(a.sprite, '#ffffff'); if (sil) { ctx.globalAlpha = a.alpha * Math.min(1, a.flash * 8); ctx.drawImage(sil, col * cw, row * ch, cw, ch, dx, dy, w, h); ctx.globalAlpha = a.alpha; } }
+  } else { // 에셋 전 임시 도형
+    const bw = P * (a.kind === 'boar' ? 1.4 : 1.0), bh = P * (a.kind === 'boar' ? 0.8 : 0.6);
+    if (outline) { ctx.fillStyle = outline; ctx.fillRect(x - bw / 2 - 1, y - bh - 1 + bob, bw + 2, bh + 2); }
+    ctx.fillStyle = a.flash > 0 ? '#fff' : a.kind === 'boar' ? '#4a3e36' : a.kind === 'pack' ? '#3e3632' : '#b09060';
+    ctx.fillRect(x - bw / 2 + shake, y - bh + bob, bw, bh);
+  }
+  // 아이콘 (색약을 고려해 색과 함께)
+  if (outline && a.alpha > 0.5) {
+    const icon = a.kind === 'boar' ? '!!' : a.kind === 'pack' || a.kind === 'hostile' ? '!' : a.kind === 'lone' ? '?' : '♥';
+    ctx.font = `bold ${Math.max(9, Math.round(P * 0.42))}px sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = outline;
+    ctx.fillText(icon, x, y - P * (a.kind === 'boar' ? 1.9 : 1.6)); ctx.textAlign = 'left';
+  }
+  ctx.globalAlpha = 1;
+}

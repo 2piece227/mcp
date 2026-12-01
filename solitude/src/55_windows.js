@@ -1,6 +1,7 @@
 // 창: 가방·제작(Tab), 뒤지기 창, 상호작용 안내, 진행 막대, 일시정지, 게임 오버 (기획서 16장)
 // 모든 좌표는 1920×1080 UI 기준. 클릭 영역은 game.ui.regions에 쌓고 다음 프레임에 처리한다.
 
+const BASE_KINDS = ['house', 'villa', 'shack', 'shop', 'school']; // 문을 잠글 수 있는 건물
 const ITEM_COLOR = { food: '#b08a5a', water: '#6a8fa0', med: '#9a6a6a', light: '#c9b06a', fire: '#c98a4a', tool: '#8a8a80', mat: '#7a7464', seed: '#7a9a5a', misc: '#8a8a8a' };
 
 function addRegion(game, x, y, w, h, fn, hover) { game.ui.regions.push({ x, y, w, h, fn, hover }); }
@@ -53,23 +54,60 @@ function wrapText(g, text, x, y, w, lh) {
 }
 
 function drawBagWindow(game, g) {
-  const W = 980, H = 560, x0 = (1920 - W) / 2, y0 = (1080 - H) / 2 - 20;
+  const W = 1040, H = 600, x0 = (1920 - W) / 2, y0 = (1080 - H) / 2 - 20;
   panel(g, x0, y0, W, H);
-  g.fillStyle = UI.text; g.font = `400 28px ${UI_FONT_TITLE}`; g.fillText('가방', x0 + 32, y0 + 24);
-  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('제작은 4단계에서 열립니다 · 칸 위에서 1~5를 누르면 퀵슬롯에 등록', x0 + 120, y0 + 34);
-  g.textAlign = 'right'; g.fillText('시간이 흐르는 중', x0 + W - 32, y0 + 34); g.textAlign = 'left';
+  const tab = game.ui.tab || 'bag';
+  const tabBtn = (label, key, x) => {
+    const on = tab === key; g.fillStyle = on ? UI.text : UI.dim; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(label, x, y0 + 24);
+    if (on) { g.fillStyle = UI.accent; g.fillRect(x, y0 + 60, g.measureText(label).width, 2); }
+    addRegion(game, x - 6, y0 + 16, g.measureText(label).width + 12, 48, () => { game.ui.tab = key; });
+  };
+  tabBtn('가방', 'bag', x0 + 32); tabBtn('제작', 'craft', x0 + 120);
+  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('시간이 흐르는 중 · Tab 닫기', x0 + W - 32, y0 + 34); g.textAlign = 'left';
+  if (tab === 'craft') return drawCraftTab(game, g, x0, y0, W, H);
+  g.fillText('칸 위에서 1~5를 누르면 퀵슬롯에 등록', x0 + 220, y0 + 34);
   const s = 92, gap = 10, gx = x0 + 32, gy = y0 + 84;
   const sel = game.ui.bagSel;
   game.bag.slots.forEach((item, i) => {
     const cx = gx + (i % 4) * (s + gap), cy = gy + Math.floor(i / 4) * (s + gap);
     const qs = game.quick.indexOf(i);
     if (drawSlot(game, g, cx, cy, s, item, sel === i, () => { game.ui.bagSel = i; }, qs >= 0 ? String(qs + 1) : null)) game.ui.bagHover = i;
+    if (item && item.dur != null) { const f = item.dur / CONFIG.toolDurability[item.id]; g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(cx + 8, cy + s - 10, s - 16, 4); g.fillStyle = f < 0.25 ? UI.danger : UI.accent; g.fillRect(cx + 8, cy + s - 10, (s - 16) * f, 4); }
   });
   const item = sel != null ? game.bag.slots[sel] : null;
-  itemDetail(game, g, x0 + 32 + 4 * (s + gap) + 30, y0 + 90, 380, item, item ? [
-    ['쓰기', () => useItem(game, sel), !!ITEMS[item.id].use],
-    ['버리기', () => { const k = game.bag.take(sel, item.n); game.dropItem(item.id, k); }],
-  ] : []);
+  const acts = [];
+  if (item) {
+    acts.push(['쓰기', () => useItem(game, sel), !!ITEMS[item.id].use]);
+    if (SALVAGE[item.id]) acts.push(['분해', () => { game.bag.take(sel, 1); for (const [id, n] of Object.entries(SALVAGE[item.id])) if (!game.bag.add(id, n)) game.dropItem(id, n); SND.play('craft'); }]);
+    acts.push(['버리기', () => { const k = game.bag.take(sel, item.n); game.dropItem(item.id, k); }]);
+  }
+  itemDetail(game, g, x0 + 32 + 4 * (s + gap) + 30, y0 + 90, 400, item, acts);
+}
+
+function drawCraftTab(game, g, x0, y0, W, H) {
+  const bench = !!game.nearObject('workbench', 3), inBase = game.inBaseArea(game.player.x, game.player.y);
+  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`;
+  g.fillText(bench ? '작업대 앞: 큰 물건도 만들 수 있다' : '작업대 앞에서만 만들 수 있는 것은 흐리게 보인다', x0 + 220, y0 + 34);
+  let y = y0 + 86;
+  for (const r of RECIPES) {
+    const ok = canCraft(game, r), needBench = r.where === 'bench';
+    const hov = hovered(game, x0 + 24, y, W - 48, 50);
+    g.fillStyle = hov && ok ? 'rgba(216,181,106,0.12)' : 'rgba(255,255,255,0.02)'; roundRect(g, x0 + 24, y, W - 48, 50, 6); g.fill();
+    g.globalAlpha = ok ? 1 : 0.5;
+    g.fillStyle = UI.text; g.font = `400 20px ${UI_FONT_BODY}`; g.fillText(r.name, x0 + 44, y + 14);
+    if (needBench) { g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; g.fillText('작업대', x0 + 44 + g.measureText(r.name).width * 1.6 + 8, y + 18); }
+    let nx = x0 + 250;
+    for (const [id, n] of Object.entries(r.need)) {
+      const have = game.bag.count(id); g.font = `400 17px ${UI_FONT_BODY}`;
+      g.fillStyle = have >= n ? UI.text : UI.danger; const t = `${ITEMS[id].name} ${have}/${n}`; g.fillText(t, nx, y + 15); nx += g.measureText(t).width + 22;
+    }
+    g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText(r.desc, x0 + 560, y + 16);
+    g.globalAlpha = 1;
+    if (ok) addRegion(game, x0 + 24, y, W - 48, 50, () => craft(game, r));
+    y += 56;
+  }
+  if (game.crafting) { const f = game.crafting.t / game.crafting.dur; g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x0 + 32, y0 + H - 30, W - 64, 6); g.fillStyle = UI.accent; g.fillRect(x0 + 32, y0 + H - 30, (W - 64) * f, 6); }
+  if (!inBase) { g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('설치하는 물건은 거점 영역(노란 원) 안에서만 놓을 수 있다', x0 + 32, y0 + H - 54); }
 }
 
 function drawContainerWindow(game, g) {
@@ -88,6 +126,11 @@ function drawContainerWindow(game, g) {
   }
   if (!items.length) { g.fillStyle = UI.dim; g.font = `400 18px ${UI_FONT_BODY}`; g.fillText(c.emptyText || '쓸 만한 건 남아 있지 않다.', x0 + 40, y0 + 400); }
   button(game, g, x0 + 32, y0 + H - 70, 200, 44, '모두 가져가기', () => { for (let i = items.length - 1; i >= 0; i--) game.takeFromContainer(i); }, items.length > 0);
+  const tb = c.target && c.target.type === 'bldg' ? c.target.o : null;
+  if (tb && !tb.isBase && BASE_KINDS.includes(tb.kind)) {
+    if (c.confirmBase) { g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('이전 거점에 둔 물건과 설치물은 그 자리에 남는다', x0 + 250, y0 + H - 92); }
+    button(game, g, x0 + 250, y0 + H - 70, 260, 44, c.confirmBase ? '정말 여기로 옮긴다' : '여기를 거점으로 삼는다', () => { if (c.confirmBase) game.moveBase(tb); else c.confirmBase = true; });
+  }
   // 오른쪽: 내 가방 (누르면 여기에 두기)
   const rx = x0 + W / 2 + 40;
   g.fillStyle = UI.dim; g.fillText('내 가방 (누르면 여기에 두기)', rx, y0 + 74);
@@ -107,9 +150,11 @@ function drawWorldPrompts(game, g, view) {
     panel(g, x - 80, y - 30, 160, 40);
     g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText(game.search.label, x, y - 24); g.textAlign = 'left';
     g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x - 64, y - 2, 128, 6); g.fillStyle = UI.accent; g.fillRect(x - 64, y - 2, 128 * f, 6);
-  } else if (game.target && !game.ui.open) {
-    const t = game.target, [x, y] = toUI(t.x, t.y - (t.type === 'bldg' ? 2.4 : 1.6));
-    const label = interactLabel(game, t), canAct = !label.startsWith('셔터가');
+  } else if ((game.target || game.dogTarget) && !game.ui.open) {
+    const dog = game.dogTarget, t = dog ? { x: dog.x, y: dog.y - 0.4 } : game.target, [x, y] = toUI(t.x, t.y - (!dog && game.target.type === 'bldg' ? 2.4 : 1.6));
+    const held = game.bag.slots[game.quick[game.quickSel]], food = held && ITEMS[held.id].cat === 'food' && ITEMS[held.id].use;
+    const label = dog ? (food ? '먹이 주기' : dog.kind === 'friend' ? '쓰다듬기' : '먹을 것을 손에 들어야 한다') : interactLabel(game, t);
+    const canAct = !label.startsWith('셔터가') && !label.startsWith('먹을 것을');
     g.font = `400 17px ${UI_FONT_BODY}`; const w = g.measureText(label).width + (canAct ? 52 : 24);
     panel(g, x - w / 2, y - 18, w, 34);
     g.textBaseline = 'middle';
@@ -128,4 +173,42 @@ function drawWorldPrompts(game, g, view) {
     g.fillStyle = '#2a2824'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(game.speech.text, x, y - 25); g.textAlign = 'left'; g.textBaseline = 'top';
     g.globalAlpha = 1;
   }
+}
+
+function drawToasts(game, g) {
+  const now = game.realTime;
+  game.toasts = game.toasts.filter(t => now - t.t0 < 4);
+  game.toasts.forEach((t, i) => {
+    const a = Math.min(1, (4 - (now - t.t0)) / 0.6);
+    g.globalAlpha = a; g.font = `400 18px ${UI_FONT_BODY}`;
+    const w = g.measureText(t.text).width + 36;
+    panel(g, 960 - w / 2, 120 + i * 46, w, 38);
+    g.fillStyle = UI.text; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.text, 960, 139 + i * 46); g.textAlign = 'left'; g.textBaseline = 'top';
+    g.globalAlpha = 1;
+  });
+  if (game.hitFlash > 0) { g.fillStyle = `rgba(255,255,255,${game.hitFlash * 0.35})`; g.fillRect(0, 0, 1920, 1080); } // 다쳤을 때: 붉은색 대신 하얗게
+}
+
+// 하늘 보기 (14장): 화면이 위로 올라가며 별이 가득한 밤하늘. 은하수, 가끔 별똥별
+const SKY_STARS = Array.from({ length: 520 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() < 0.1 ? 2 : 1, b: 0.25 + Math.random() * 0.75, tw: Math.random() * 6.28 }));
+function drawStargaze(game, g) {
+  const sg = game.stargazing; if (!sg) return;
+  const t = sg.t, a = clamp(t / 1.6, 0, 1), rise = (1 - a) * 500;
+  g.save(); g.globalAlpha = a;
+  const grd = g.createLinearGradient(0, 0, 0, 1080); grd.addColorStop(0, '#03050b'); grd.addColorStop(0.75, '#0b1020'); grd.addColorStop(1, '#131a28');
+  g.fillStyle = grd; g.fillRect(0, 0, 1920, 1080);
+  g.translate(0, rise);
+  g.save(); g.translate(960, 420); g.rotate(-0.42);
+  for (let k = 0; k < 3; k++) { const mw = g.createLinearGradient(0, -140 + k * 30, 0, 140 - k * 30); mw.addColorStop(0, 'rgba(190,200,230,0)'); mw.addColorStop(0.5, `rgba(190,200,230,${0.05 + k * 0.02})`); mw.addColorStop(1, 'rgba(190,200,230,0)'); g.fillStyle = mw; g.fillRect(-1400, -140 + k * 30, 2800, 280 - k * 60); }
+  g.restore();
+  for (const s of SKY_STARS) { g.fillStyle = `rgba(228,230,242,${s.b * (0.6 + 0.4 * Math.sin(game.realTime * 1.1 + s.tw))})`; g.fillRect(s.x * 1920, s.y * 900, s.s, s.s); }
+  // 별똥별
+  const ph = (game.realTime % 7) / 7;
+  if (ph < 0.08) { const p = ph / 0.08, sx = 1500 - p * 600, sy = 120 + p * 260; const tr = g.createLinearGradient(sx, sy, sx + 120, sy - 52); tr.addColorStop(0, 'rgba(240,240,255,0.9)'); tr.addColorStop(1, 'rgba(240,240,255,0)'); g.strokeStyle = tr; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 120, sy - 52); g.stroke(); }
+  g.restore();
+  // 아래쪽: 불 꺼진 건물 실루엣과 앉은 주인공
+  g.globalAlpha = a; g.fillStyle = '#06080e';
+  for (let i = 0, x = 0; x < 1920; i++) { const w = 60 + (i * 37) % 110, h = 80 + (i * 53) % 170; g.fillRect(x, 1080 - h, w, h); x += w + 6; }
+  g.fillStyle = UI.dim; g.font = `400 17px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText('아무 키나 누르면 돌아온다 · 시간이 빨리 흐른다', 960, 1030); g.textAlign = 'left';
+  g.globalAlpha = 1;
 }

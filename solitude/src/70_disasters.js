@@ -8,12 +8,12 @@ const DISASTERS = {
   rats:  { name: '쥐 떼',    tier: 3, seasons: [0, 1, 2], omen: '벽 안에서 부스럭거리는 소리',        line: '쥐들이 먹을 것을 찾아 몰려다닌다. 쌓아둔 식량이 노려진다.', say: '식량을 잘 챙겨둬야겠다.', icon: '#8a7a6a' },
   calm:  { name: '고요한 날', tier: 3, seasons: [0, 1, 2], omen: '아무 소리도 들리지 않는다',           line: '바람도 새소리도 없다. 위협은 없지만, 혼자라는 사실이 크게 다가온다.', say: '…조용하겠지.', icon: '#b0a890' },
   fog:   { name: '짙은 안개', tier: 3, seasons: [1, 2],    omen: '밤공기가 축축하다',                  line: '시야가 크게 줄고 지도가 흐려진다. 무언가 움직이는 느낌이 든다.', say: '앞이 안 보이겠네.', icon: '#9a9a9a' },
-  boar:  { name: '멧돼지',   tier: 4, seasons: [1, 2],    omen: '산자락에서 나뭇가지 부러지는 소리',  line: '멧돼지가 먹이를 찾아 산과 맞닿은 동네로 내려온다.', say: '산 쪽은 피하자.', icon: '#7a5a4a', needDong: 'byeolbit' },
+  boar:  { name: '멧돼지',   tier: 4, seasons: [1, 2],    omen: '산자락에서 나뭇가지 부러지는 소리',  line: '멧돼지가 먹이를 찾아 산과 맞닿은 동네로 내려온다.', say: '산 쪽은 피하자.', icon: '#7a5a4a' }, // 별빛동이 있으면 그쪽에서, 없으면 산과 맞닿은 동에서 내려온다
   heat:  { name: '폭염',     tier: 4, seasons: [0],       omen: '아침부터 공기가 후끈하다',            line: '한낮의 바깥이 버겁다. 목이 빨리 마른다.', say: '내일은 덥겠다.', icon: '#c98a4a' },
   cold:  { name: '한파',     tier: 4, seasons: [2],       omen: '숨이 하얗게 보인다',                  line: '기온이 크게 떨어진다. 바깥에 오래 있으면 몸이 언다.', say: '불을 준비해둬야겠다.', icon: '#8aa0b0' },
   dogs:  { name: '들개 무리', tier: 4, seasons: [0, 1, 2], omen: '멀리서 개 짖는 소리가 가까워진다',   line: '굶주린 무리가 한 동네를 돌아다닌다.', say: '그 동네는 피하자.', icon: '#a06a5a' },
 };
-const ACTIVE_TIER = 3; // 지금 개발 단계에서 켜진 재해
+const ACTIVE_TIER = 4; // 지금 개발 단계에서 켜진 재해
 
 function seasonOf(day) { return day <= 7 ? 0 : day <= 14 ? 1 : 2; }
 const SEASON_NAME = ['늦여름', '가을', '초겨울'];

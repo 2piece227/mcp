@@ -42,6 +42,11 @@ class SolitudeGame {
     this.currentPlace = null;
     this.visitedDongs = new Set();
     this.mind = new Mind(this);
+    this.settings = this.settings || { outlines: true };
+    this.animals = new AnimalSystem(this);
+    this.toasts = []; this.swingFx = 0; this.swingCool = 0; this.fires = [];
+    this.objects = []; this.crafting = null; this.routine = { lastDay: -1, lastHour: 0, streak: 0 }; this.stargazing = null;
+    this.status.cold = 0; this.status.coldH = 0; this.status.flu = 0; this.status.hot = false; this.status.infect = false; this.status.torch = 0;
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
     this.mode = 'play';
     this.hint = null; this.hintsShown = new Set();
@@ -76,6 +81,7 @@ class SolitudeGame {
 
   // 아침 06:00: 밤이 남긴 것, 정신력, 오늘의 재해, 자동 저장
   morning(skipped) {
+    const ended = this.today;
     const lost = applyNight(this, this.today, disasterLevel(this));
     this.mind.add(-CONFIG.mindAloneNight);
     if (skipped) { this.mind.add(-CONFIG.mindSkipSleep); this.status.tired = true; }
@@ -84,6 +90,9 @@ class SolitudeGame {
     this.today = this.pending; this.pending = null;
     if (this.today) this.history.push({ day: this.day, id: this.today });
     applyDayStart(this);
+    objectsMorning(this, ended);
+    this.animals.morning();
+    if (this.today === 'dogs') this.spawnDogDisaster();
     const st = this.mind.stage();
     if (lost > 0) this.say('밤새 쥐들이 식량을 갉아먹었다.');
     else if (skipped) this.say('밤을 새웠다. 다리가 무겁다.');
@@ -99,6 +108,51 @@ class SolitudeGame {
   canSleep() { return this.gameMinutes >= CONFIG.sleepFromHour * 60; }
   shutterTool() { return this.bag.has('hammer') ? 'hammer' : this.bag.has('pipe') ? 'pipe' : null; }
   sfx(name, opt) { SND.play(name, opt); }
+  toast(text) { this.toasts.push({ text, t0: this.realTime }); if (this.toasts.length > 3) this.toasts.shift(); }
+  hurt(n, why) {
+    this.stats.hp = Math.max(0, this.stats.hp - n); this.status.wound = Math.max(this.status.wound, 24);
+    SND.play('hurt'); this.hitFlash = 0.4; this.toast(why);
+    if (!this.saidWound) { this.saidWound = true; this.say(this.mind.stage() === 'low' || this.mind.stage() === 'verylow' ? '아픈데, 아픈 것 같지가 않다.' : '윽, 조심했어야 했는데.'); }
+  }
+  noise(x, y, r) { for (const a of this.animals.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - x, a.y - y) < r && a.state === 'wander') { a.tx = x; a.ty = y; a.wanderT = 6; a.pause = false; } }
+  toolInHand() { const s = this.bag.slots[this.quick[this.quickSel]]; return s && ITEMS[s.id].cat === 'tool' ? s : null; }
+  fireSources() {
+    const out = this.objects.filter(o => o.kind === 'campfire' && o.lit && o.fuel > 0).map(o => ({ x: o.x, y: o.y, r: CONFIG.fireRadius }));
+    if (this.status.torch > 0) out.push({ x: this.player.x, y: this.player.y, r: 3 });
+    return out;
+  }
+  nearObject(kind, r) { return this.objects.find(o => o.kind === kind && Math.hypot(o.x - this.player.x, o.y - this.player.y) < r); }
+  openStorage(o) { this.ui.container = { target: { type: 'obj', o, x: o.x, y: o.y }, items: o.items, title: '보관함', sub: '쥐로부터 안전하다', first: false }; this.ui.open = 'container'; SND.play('open'); }
+  // 강가: 빈 병으로 더러운 물을 뜬다 / 밤하늘: 불 꺼진 열린 곳에서 별 보기
+  envTarget() {
+    const p = this.player, m = this.map;
+    for (const [dx, dy] of [[0, 1.2], [0, -1.2], [1.2, 0], [-1.2, 0], [0, 0]]) {
+      const g = m.ground[((p.y + dy) | 0) * m.W + ((p.x + dx) | 0)];
+      if (g === G.WATER) return { type: 'river', x: p.x, y: p.y - 0.5, icy: this.today === 'cold' };
+    }
+    const L = this.lightInfo;
+    if (L && L.dark > 0.6 && !this.lantern.on && !this.status.torch && this.today !== 'rain' && this.today !== 'fog') {
+      const g = m.ground[(p.y | 0) * m.W + (p.x | 0)];
+      if (OPEN_SKY.has(g) && !this.fireSources().some(f => Math.hypot(f.x - p.x, f.y - p.y) < f.r + 1)) return { type: 'sky', x: p.x, y: p.y };
+    }
+    return null;
+  }
+  spawnDogDisaster() { // 굶주린 큰 무리가 한 동네를 하루 종일 돌아다닌다
+    const R = makeRng((this.map.seed + this.day * 17) >>> 0), reg = R.pick(this.map.regions), lv = disasterLevel(this);
+    const cx = (reg.x0 + reg.x1) / 2, cy = (reg.y0 + reg.y1) / 2;
+    const pack = { id: this.animals.packs.length, x: cx, y: cy, size: 5 + lv, temp: true };
+    this.animals.packs.push(pack);
+    for (let k = 0; k < pack.size; k++) { let x = cx + R.range(-10, 10), y = cy + R.range(-8, 8); if (isBlocked(this.map, x, y)) { x = cx; y = cy; } this.animals.list.push(new Animal('pack', x, y, { pack: pack.id })); }
+    this.toast(`멀리서 개 짖는 소리. 들개 무리가 ${reg.name} 쪽을 돌아다닌다.`);
+  }
+  // 거점 옮기기 (13장): 이전 거점에 놓은 것은 그 자리에 남는다
+  moveBase(b) {
+    const old = this.map.base; old.isBase = false;
+    b.isBase = true; this.map.base = b;
+    if (!b.state || b.state === 'shuttered') b.state = 'opened';
+    const f = this.animals.friend(); if (f) { f.x = b.x + b.w / 2 + 1.5; f.y = b.y + b.d + 1; }
+    this.say('오늘부터 여기서 지내자.'); this.ui.open = null;
+  }
   say(text) { this.speech = { text, t0: this.realTime }; }
 
   placeAt(x, y) { // 현재 위치의 장소: 동, 또는 강·다리 위면 하나강
@@ -156,7 +210,11 @@ class SolitudeGame {
   finishSleep() {
     const hours = ((24 + CONFIG.dayStartHour) * 60 - this.gameMinutes) / 60; // 다음 날 06:00까지
     this.decay(hours, true);
-    if (this.stats.hunger >= 30 && this.stats.thirst >= 30) this.stats.hp = Math.min(100, this.stats.hp + CONFIG.sleepHeal);
+    const bed = this.objects.some(o => o.kind === 'bed' && this.inBaseArea(o.x, o.y));
+    if (this.stats.hunger >= 30 && this.stats.thirst >= 30) this.stats.hp = Math.min(100, this.stats.hp + (bed ? CONFIG.sleepHeal : CONFIG.sleepHealNoBed));
+    if (this.status.infect === 'treated') this.status.infect = false;
+    if (bed || this.objects.some(o => o.kind === 'campfire' && o.lit && this.inBaseArea(o.x, o.y))) this.status.flu = 0;
+    this.status.coldH = 0;
     this.gameMinutes = CONFIG.dayStartHour * 60;
     this.player.stamina = 100; this.status.tired = false;
     this.morning(false);
@@ -173,6 +231,28 @@ class SolitudeGame {
     for (const k of ['sick', 'warm']) if (this.status[k] > 0) this.status[k] = Math.max(0, this.status[k] - h);
     st.hp = Math.max(0, st.hp);
   }
+
+  // 체온과 질병 (10장): 수치는 숨기지 않고 상태 아이콘으로
+  bodyTick(h) {
+    const st = this.status, p = this.player, hr = this.hour(), season = seasonOf(this.day);
+    const inBase = this.inBaseArea(p.x, p.y);
+    const nearFire = this.fireSources().some(f => Math.hypot(f.x - p.x, f.y - p.y) < 3);
+    const warm = st.warm > 0 || nearFire || this.sleeping;
+    const wet = this.today === 'rain' && !this.holding('umbrella') && !inBase;
+    const coldAir = this.today === 'cold' || (season === 2 && (hr >= 18 || hr < 9)) || wet;
+    if (coldAir && !warm) st.coldH += h * (this.today === 'cold' ? 1.6 : 1); else st.coldH = Math.max(0, st.coldH - h * 2);
+    st.cold = st.coldH > 1;
+    if (st.cold) { this.stats.hp -= CONFIG.coldHp * h; if (st.coldH > 4 && !st.flu) { st.flu = 24; this.toast('감기에 걸린 것 같다.'); } if (!this.saidCold) { this.saidCold = true; this.say(this.mind.stage() === 'low' ? '누가 옆에 있으면 조금은 덜 추웠을 텐데.' : '손끝이 얼얼하다.'); } }
+    const heatAir = (this.today === 'heat' && hr >= 11 && hr < 16) || (season === 0 && hr >= 12 && hr < 15 && this.today !== 'rain');
+    st.hot = heatAir && p.moving && !inBase;
+    if (st.hot && !this.saidHot) { this.saidHot = true; this.say(this.mind.stage() === 'low' ? '매미 소리만 시끄럽다. 사람 소리는 하나도 없는데.' : '숨이 턱턱 막힌다.'); }
+    if (st.hot) this.stats.thirst = Math.max(0, this.stats.thirst - CONFIG.thirstAwake * 0.5 * h);
+    if (st.flu > 0) st.flu = Math.max(0, st.flu - h * (warm ? 2 : 0.5));
+    if (st.wound > 0) { this.stats.hp -= CONFIG.woundHp * h; st.wound -= h; if (st.wound <= 0) { st.wound = 0; st.infect = true; this.toast('상처가 덧났다.'); } }
+    if (st.infect) this.stats.hp -= CONFIG.infectHp * h * (st.infect === 'treated' ? 0.3 : 1);
+    this.stats.hp = Math.max(0, this.stats.hp);
+  }
+  holding(id) { const s = this.bag.slots[this.quick[this.quickSel]]; return s && s.id === id; }
 
   updateSound(dt) {
     const p = this.player, m = this.map;
@@ -218,7 +298,7 @@ class SolitudeGame {
     // 클릭 처리: 지난 프레임에 그린 UI 영역
     for (const c of inp.clicks) {
       if (c.button !== 0) continue;
-      for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { SND.play('click'); r.fn(); break; } }
+      for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { SND.play('click'); c.ui = true; r.fn(); break; } }
     }
     if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); this.title.update(inp); inp.endFrame(); return; }
     if (inp.hit('F3')) this.debug = !this.debug;
@@ -249,6 +329,18 @@ class SolitudeGame {
       inp.endFrame(); return;
     }
 
+    if (this.stargazing) {
+      const sg = this.stargazing; sg.t += dt;
+      const gh2 = dt * 4 / CONFIG.secPerGameHour;
+      this.gameMinutes += gh2 * 60; this.decay(gh2, false); this.mind.add(CONFIG.mindStars * gh2);
+      this.animals.update(dt * 4);
+      const anyKey = inp.pressed.size > 0 || inp.clicks.length > 0;
+      if ((sg.t > 1 && anyKey) || this.gameMinutes >= 24 * 60 && this.cardsDay !== this.day || this.lightInfo && this.lightInfo.dark < 0.5) { this.stargazing = null; }
+      const near = this.animals.list.find(a => a.kind === 'pack' && !a.gone && Math.hypot(a.x - this.player.x, a.y - this.player.y) < 10);
+      if (near) { this.stargazing = null; this.say('…뭔가 다가온다.'); }
+      if (this.gameMinutes >= 24 * 60 && this.cardsDay !== this.day) { this.gameMinutes = 24 * 60; this.openCards(); }
+      inp.endFrame(); return;
+    }
     // 확대·축소
     const zl = CONFIG.zoomLevels; let zi = zl.indexOf(this.cam.zoom);
     if (!this.ui.open) {
@@ -267,6 +359,14 @@ class SolitudeGame {
     }
     this.decay(gh, false);
     this.mind.tick(gh); this.mind.update(dt);
+    this.bodyTick(gh);
+    for (const o of this.objects) if (o.kind === 'campfire' && o.lit) {
+      o.fuel -= gh; if (o.fuel <= 0) { o.fuel = 0; o.lit = false; }
+      if (o.boil > 0 && o.lit) { o.boilT = (o.boilT || 0) + gh; if (o.boilT >= CONFIG.boilHours) { o.boilT = 0; o.boil--; if (!this.bag.add('water', 1)) this.dropItem('water', 1); this.toast('물이 다 끓었다. 깨끗한 물 1병.'); } }
+      if (this.today === 'rain' && o.lit && Math.random() < gh * 0.5) { o.lit = false; this.toast('비 때문에 모닥불이 꺼졌다.'); }
+    }
+    if (this.today === 'rain') for (const o of this.objects) if (o.kind === 'collector') { o.acc = (o.acc || 0) + gh; if (o.acc >= 2) { o.acc = 0; o.water = Math.min(6, o.water + 1); } }
+    if (this.status.torch > 0) { this.status.torch -= gh; if (this.today === 'rain' || this.today === 'wind') { this.status.torch = 0; this.toast('횃불이 꺼졌다.'); } }
     if (this.stats.hp <= 0) this.gameOver('몸이 버티지 못했다', 'body');
     else if (this.mind.v <= 0) this.gameOver('깊은 잠에 빠져 다시 깨어나지 못했다', 'mind');
     if (inp.hit('KeyQ')) this.mind.onQ();
@@ -301,6 +401,17 @@ class SolitudeGame {
       } else this.quickSel = i;
     }
     this.ui.bagHover = null;
+    // 마우스 왼쪽: 손에 든 도구 사용 (위협). 스태미나를 쓴다
+    this.swingCool -= dt; this.swingFx = Math.max(0, this.swingFx - dt);
+    for (const c of inp.clicks) if (c.button === 0 && !this.ui.open && !c.ui && this.swingCool <= 0) {
+      if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 무겁다.'); break; }
+      this.swingCool = 0.45; this.swingFx = 0.15; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
+      const tool = this.toolInHand();
+      if (this.animals.swing() && tool) {
+        tool.dur = (tool.dur || 1) - 1;
+        if (tool.dur <= 0) { const i = this.bag.slots.indexOf(tool); this.bag.slots[i] = null; this.bag.add('scrap', 1); this.toast(`${ITEMS[tool.id].name}가 부러졌다.`); }
+      }
+    }
     for (const c of inp.clicks) if (c.button === 2 && !this.ui.open) {
       const slot = this.quick[this.quickSel];
       if (slot != null && this.bag.slots[slot]) useItem(this, slot); else this.say('손에 든 게 없다.');
@@ -309,9 +420,11 @@ class SolitudeGame {
     // 이동 (창을 열어도 움직일 수 있다. 뒤지는 중에 움직이면 취소)
     const p = this.player;
     p.update(dt, inp, this.map);
-    if (this.status.tired) p.stamina = Math.min(p.stamina, 60);
+    const stCap = this.status.tired ? 60 : this.status.infect === true ? 70 : 100;
+    p.stamina = Math.min(p.stamina, stCap);
+    const regenMul = (this.status.flu > 0 || this.status.hot) ? 0.5 : 1;
     if (p.running) p.stamina = Math.max(0, p.stamina - CONFIG.runStamina * dt);
-    else p.stamina = Math.min(this.status.tired ? 60 : 100, p.stamina + (p.moving ? 3 : 8) * dt);
+    else p.stamina = Math.min(stCap, p.stamina + (p.moving ? 3 : 8) * dt * regenMul);
     this.minimap.reveal(p.x, p.y);
     this.nearbyProps = this.renderer.propsNear(p.x, p.y, 4);
 
@@ -327,17 +440,24 @@ class SolitudeGame {
         }
       }
     }
-    this.target = this.search ? this.search.target : findInteractable(this);
+    this.target = this.search ? this.search.target : (findInteractable(this) || this.envTarget());
+    if (this.crafting) { this.crafting.t += dt; if (this.crafting.t >= this.crafting.dur) { finishCraft(this, this.crafting.r); this.crafting = null; } }
     if (this.ui.open === 'container') {
       const t = this.ui.container.target;
       if (Math.hypot(p.x - t.x, p.y - t.y) > 3.2) this.ui.open = null;
       if (t.type === 'drop' && !t.o.items.length) this.drops = this.drops.filter(d => d.items.length);
     }
+    const dogNear = this.animals.list.find(a => (a.kind === 'lone' || a.kind === 'friend') && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < (a.kind === 'lone' ? 6 : 2.4));
+    this.dogTarget = dogNear || null;
     if (inp.hit('KeyE')) {
       if (this.ui.open === 'container') this.ui.open = null;
+      else if (dogNear && !this.search) this.animals.interact(dogNear);
       else if (!this.search && this.target) {
         const t = this.target, label = interactLabel(this, t);
-        if (label === '잠자기') this.sleep();
+        if (t.type === 'obj') useObject(this, t.o);
+        else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('빈 병이 있어야 한다.'); }
+        else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '이 도시에서 별이 이렇게 많이 보일 줄은 몰랐다.'); }
+        else if (label === '잠자기') this.sleep();
         else if (label.startsWith('셔터가')) this.say('셔터가 내려져 있다. 쇠파이프나 망치가 있으면…');
         else {
           let dur = searchDuration(t);
@@ -349,6 +469,8 @@ class SolitudeGame {
     }
     if (this.drops.length) this.drops = this.drops.filter(d => d.items.length || (this.ui.container && this.ui.container.target.o === d));
 
+    this.animals.update(dt); this.player.swingFx = this.swingFx;
+    if (this.hitFlash > 0) this.hitFlash -= dt;
     // 소리: 발소리, 뒤지는 소리, 환경음, 정신력에 따른 먹먹함과 환청
     this.updateSound(dt);
 
@@ -379,10 +501,15 @@ class SolitudeGame {
       ctx.fillStyle = '#6a5a44'; ctx.fillRect(sx(d.x) - P * 0.35, sy(d.y) - P * 0.45, P * 0.7, P * 0.45);
       ctx.fillStyle = '#4a3e30'; ctx.fillRect(sx(d.x) - P * 0.35, sy(d.y) - P * 0.45, P * 0.7, 2);
     } }));
+    for (const d of this.animals.drawables()) extras.push(d);
+    for (const o of this.objects) extras.push({ y: o.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawObject(ctx, o, sx, sy, P, this) });
     const view = this.renderer.draw(g, this.cam, this.player, extras);
     const lights = [];
     if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
     { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 거점 촛불
+    for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
+    if (this.status.torch > 0) lights.push({ x: this.player.x + 0.4, y: this.player.y - 1.2, r: CONFIG.torchRadius, flicker: true });
+    VINE_LEVEL = Math.min(0.5, (this.day - 1) * 0.025);
     const L = lightAt(this.hour());
     const dtR = Math.min(0.05, this.realTime - (this.lastRenderT || this.realTime)); this.lastRenderT = this.realTime;
     this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
@@ -393,6 +520,9 @@ class SolitudeGame {
       return OPEN.has(m.ground[(wy | 0) * m.W + (wx | 0)]) && !isBlocked(m, wx, wy);
     };
     this.lightInfo = this.light.draw(g, this.hour(), lights, view, this.realTime, openSky);
+    const season = seasonOf(this.day);
+    if (season === 1) { g.fillStyle = 'rgba(170,110,50,0.07)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); }
+    if (season === 2) { g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.25)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(150,170,200,0.08)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); }
     this.mind.drawWorld(g, view, this.realTime, dtR);
     this.view = view;
     this.hud.draw(this.uctx);
@@ -400,6 +530,7 @@ class SolitudeGame {
 }
 
 // 개발용: 브라우저 콘솔에서 game.debugMind = true 로 정신력 값 보기
+let VINE_LEVEL = 0; // 날이 갈수록 벽의 덩굴이 짙어진다
 const HINTS = {
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · F 랜턴 · Q 혼잣말 · 노란 원 = 거점',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',

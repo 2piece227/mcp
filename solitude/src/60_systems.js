@@ -6,7 +6,11 @@ class Bag {
   add(id, n) {
     const st = ITEMS[id].stack; let left = n;
     for (const s of this.slots) if (s && s.id === id && s.n < st && left > 0) { const k = Math.min(st - s.n, left); s.n += k; left -= k; }
-    for (let i = 0; i < this.slots.length && left > 0; i++) if (!this.slots[i]) { const k = Math.min(st, left); this.slots[i] = { id, n: k }; left -= k; }
+    for (let i = 0; i < this.slots.length && left > 0; i++) if (!this.slots[i]) {
+      const k = Math.min(st, left); this.slots[i] = { id, n: k };
+      if (CONFIG.toolDurability[id]) this.slots[i].dur = CONFIG.toolDurability[id]; // 도구 내구도
+      left -= k;
+    }
     return n - left;
   }
   count(id) { return this.slots.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
@@ -27,11 +31,15 @@ function findInteractable(game) {
   }
   for (const pr of game.nearbyProps) if (pr.searchable) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.y + pr.h + 0.3);
   for (const d of game.drops) consider({ type: 'drop', o: d, x: d.x, y: d.y }, d.x, d.y);
+  for (const o of game.objects) consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, o.y);
   return best;
 }
 
 function interactLabel(game, t) {
   if (t.type === 'drop') return '줍기';
+  if (t.type === 'obj') return objectLabel(game, t.o);
+  if (t.type === 'river') return t.icy ? '강이 얼었다' : '강물 뜨기';
+  if (t.type === 'sky') return '하늘 보기';
   if (t.type === 'prop') return t.o.searched ? '다시 열기' : '뒤지기';
   const b = t.o;
   if (b.isBase && game.canSleep()) return '잠자기';
@@ -71,6 +79,8 @@ function useItem(game, slot) {
   if (u.cure === 'wound') game.status.wound = 0;
   if (u.battery) game.lantern.spare += 1;
   if (u.warm) game.status.warm = u.warm;
+  if (u.torch) { if (game.today === 'rain' || game.today === 'wind') { game.say('바람과 비 때문에 불이 붙지 않는다.'); return false; } if (!game.bag.has('lighter')) { game.say('라이터가 있어야 한다.'); return false; } game.status.torch = u.torch; SND.play('fire'); }
+  if (u.cure === 'sick') { game.status.flu = 0; if (game.status.infect) game.status.infect = 'treated'; }
   game.bag.take(slot, 1);
   if (it.leaves) { if (!game.bag.add(it.leaves, 1)) game.dropItem(it.leaves, 1); }
   game.sfx(it.cat === 'water' ? 'drink' : 'use');

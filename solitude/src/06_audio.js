@@ -73,6 +73,13 @@ class SoundEngine {
       case 'cardPick': this.tone({ freq: 392, dur: 1.2, gain: 0.06 }); this.tone({ freq: 587, dur: 1.4, gain: 0.04, delay: 0.08 }); break;
       case 'chime': this.tone({ freq: 1318, dur: 1.6, gain: 0.035 }); this.tone({ freq: 1976, dur: 1.2, gain: 0.015, delay: 0.02 }); break;
       case 'sleep': this.tone({ freq: 220, dur: 2.2, gain: 0.05 }); this.tone({ freq: 330, dur: 2.4, gain: 0.03, delay: 0.3 }); break;
+      case 'boop': this.tone({ freq: 330, to: 160, dur: 0.12, gain: 0.12, type: 'square' }); break; // 레트로한 '부' 소리 (피 없음)
+      case 'bark': { const g = clamp(0.12 - (opt.d || 0) * 0.004, 0.02, 0.12); this.burst({ freq: 700, q: 3, dur: 0.09, gain: g, sweep: 0.6 }); this.burst({ freq: 600, q: 3, dur: 0.1, gain: g * 0.8, sweep: 0.6, delay: 0.16 }); break; }
+      case 'growl': { const g = clamp(0.08 - (opt.d || 0) * 0.003, 0.015, 0.08); this.burst({ type: 'lowpass', freq: 260, q: 6, dur: 0.7, gain: g, buf: 'brown', attack: 0.1 }); break; }
+      case 'snort': this.burst({ freq: 400, q: 2, dur: 0.25, gain: 0.1, sweep: 0.5 }); this.burst({ freq: 300, q: 2, dur: 0.2, gain: 0.08, delay: 0.28 }); break;
+      case 'swing': this.burst({ type: 'highpass', freq: 1500, dur: 0.12, gain: 0.05, sweep: 0.4, attack: 0.02 }); break;
+      case 'craft': for (let i = 0; i < 3; i++) this.burst({ freq: 1200 + i * 300, q: 3, dur: 0.06, gain: 0.06, delay: i * 0.12 }); break;
+      case 'fire': this.burst({ freq: 2000, q: 0.5, dur: 0.4, gain: 0.05, attack: 0.1 }); break;
       case 'hurt': this.burst({ type: 'lowpass', freq: 400, dur: 0.25, gain: 0.2, buf: 'brown' }); break;
       // 환청: 먼 발소리, 라디오 잡음 (느낌만)
       case 'phantomSteps': { const pan = Math.random() < 0.5 ? -0.8 : 0.8; for (let i = 0; i < 4; i++) this.burst({ freq: 1300, q: 1.2, dur: 0.05, gain: 0.025, pan, delay: i * 0.45 }); break; }
@@ -99,6 +106,9 @@ class SoundEngine {
       src.buffer = this.brown; f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.8; src.connect(f);
       const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 250; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
     } else if (name === 'breeze') { src.buffer = this.brown; f.type = 'lowpass'; f.frequency.value = 350; src.connect(f); }
+    else if (name === 'campfire') { // 모닥불 타닥임: 노이즈 + 잦은 튐
+      src.buffer = this.brown; f.type = 'lowpass'; f.frequency.value = 900; src.connect(f);
+    }
     else if (name === 'river') { src.buffer = this.white; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.5; src.connect(f); }
     else if (name === 'cicada' || name === 'crickets') { // 매미(여름 낮), 귀뚜라미(밤): 높은 대역 + 떨림
       src.buffer = this.white; f.type = 'bandpass'; f.frequency.value = name === 'cicada' ? 5200 : 4300; f.Q.value = name === 'cicada' ? 3 : 12; src.connect(f);

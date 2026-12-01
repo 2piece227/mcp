@@ -28,6 +28,17 @@ const CONFIG = {
   baseRadius: 8,                        // 거점 영역(m)
   ratNight: 0.1, ratNightRats: 0.3,     // 밤마다 쥐가 먹는 비율
 
+  fireRadius: 5, fireHoursPerWood: 2, boilHours: 0.5, torchRadius: 4, craftSec: 2,
+  mindFirstHarvest: 15, routineBase: 3, routineMax: 8, mindStars: 4, mindFire: 1,
+  coldHp: 1, woundHp: 1, infectHp: 2, sleepHealNoBed: 8,
+
+  // 동물 (12장, 20장)
+  dogPacks: [1, 3], dogPackSize: [3, 5], dogDetect: 15, dogThreat: 8, dogBite: 15, dogScatterSec: 4,
+  dogHitsToFlee: 2, swingRange: 1.6, swingStamina: 8, friendWarn: 20, tameFeedDays: 3, dogLeaveDays: 2,
+  boarNotice: 8, boarCharge: 9, boarHit: 35,
+  mindPet: 3, mindDogLeft: 20, mindDogScared: 10,
+  toolDurability: { pipe: 40, hammer: 30, shovel: 50, umbrella: 15 },
+
   // 가방과 시작 소지품 (C2 미결정: 임시값)
   bagSlots: 12,
   startItems: [['canned', 2], ['water', 2]],

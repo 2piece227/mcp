@@ -298,7 +298,8 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
     ctx.fillStyle = '#f0c870'; ctx.fillRect(dx + dw + P * 0.38, yb - P * 0.55, P * 0.14, P * 0.2);
   }
   // 벽 아래 덩굴 (몇 개월 경과)
-  if (hash2(b.x | 0, b.y | 0, 9) > 0.6) { ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0, yb - P * 0.9, Math.max(4, P * 1.2), P * 0.9); }
+  if (hash2(b.x | 0, b.y | 0, 9) > 0.6 - VINE_LEVEL) { const vh = P * (0.9 + VINE_LEVEL * 4); ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0, yb - vh, Math.max(4, P * (1.2 + VINE_LEVEL * 3)), vh); }
+  if (VINE_LEVEL > 0.15 && hash2(b.x | 0, b.y | 0, 19) > 0.75) { ctx.fillStyle = '#566a3a'; ctx.fillRect(x1 - P * 1.4, yb - P * (VINE_LEVEL * 6), P * 1.2, P * (VINE_LEVEL * 6)); }
   ctx.globalAlpha = 1;
 }
 
@@ -340,6 +341,11 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
 
 function drawPlayer(ctx, pl, sx, sy, P) {
   const x = sx(pl.x), y = sy(pl.y);
+  if (pl.swingFx > 0) { // 휘두름: 앞쪽에 짧은 흰 호
+    const v = DIR_VEC[pl.dir] || [0, 1], a = Math.atan2(v[1], v[0]);
+    ctx.strokeStyle = `rgba(240,236,220,${pl.swingFx / 0.15 * 0.8})`; ctx.lineWidth = Math.max(2, P / 10);
+    ctx.beginPath(); ctx.arc(x, y - P * 0.8, P * 1.2, a - 0.9, a + 0.9); ctx.stroke();
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, P * 0.42, P * 0.15, 0, 0, 6.283); ctx.fill();
   const walkFps = pl.running ? 13 : 9;
   if (drawSprite(ctx, 'player', pl.dir, pl.moving ? 'walk' : 'idle', pl.anim * walkFps, x, y, P / CONFIG.ppm)) return;

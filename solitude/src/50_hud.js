@@ -140,7 +140,7 @@ class Hud {
       const bx = (b.x + b.w / 2 - v.left) * v.P * k2, by = (b.y + b.d - v.top) * v.P * k2;
       if (bx < 40 || bx > 1880 || by < 40 || by > 1040) {
         const cx = 960, cy = 540, ang = Math.atan2(by - cy, bx - cx);
-        const ex = clamp(cx + Math.cos(ang) * 2000, 70, 1850), ey = clamp(cy + Math.sin(ang) * 2000, 230, 900);
+        const ex = clamp(cx + Math.cos(ang) * 2000, 70, 1800), ey = clamp(cy + Math.sin(ang) * 2000, 280, 880);
         const dist = Math.round(Math.hypot(b.x + b.w / 2 - game.player.x, b.y + b.d - game.player.y));
         g.save(); g.translate(ex, ey); g.rotate(ang);
         g.fillStyle = UI.accent; g.beginPath(); g.moveTo(18, 0); g.lineTo(-8, -11); g.lineTo(-8, 11); g.fill(); g.restore();
@@ -156,6 +156,8 @@ class Hud {
       panel(g, 960 - w / 2, 1080 - 24 - 64 - 56, w, 40);
       g.fillStyle = UI.text; g.textAlign = 'center'; g.fillText(game.hint.text, 960, 1080 - 24 - 64 - 46); g.textAlign = 'left'; g.globalAlpha = 1;
     }
+    drawStargaze(game, g);
+    drawToasts(game, g);
     if (game.ui.open === 'bag') drawBagWindow(game, g);
     if (game.ui.open === 'container') drawContainerWindow(game, g);
     if (game.fade > 0) { g.fillStyle = `rgba(0,0,0,${clamp(game.fade, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
