@@ -56,6 +56,11 @@ function makeObject(kind, x, y) {
 }
 
 // 작물 (11장): 하루 한 번 물, 날마다 한 단계, 이틀 거르면 시든다
+// 모닥불 조리: 손에 들고 E. water = 물 1병이 든다
+const COOK = {
+  ramen: { out: 'ramen_cooked', water: true, label: '라면 끓이기' }, rice: { out: 'rice_cooked', water: true, label: '밥 짓기' }, spud: { out: 'spud_cooked', label: '감자 익히기' },
+  cupramen: { out: 'cupramen_cooked', water: true, label: '뜨거운 물 붓기' }, instantrice: { out: 'rice_hot', label: '즉석밥 데우기' }, sausage: { out: 'sausage_grilled', label: '소시지 굽기' },
+};
 const CROPS = { potato: { name: '감자', days: 4, yield: ['spud', 3] }, tomato: { name: '토마토', days: 3, yield: ['tomato', 2] } };
 
 function objectLabel(game, o) {
@@ -64,7 +69,8 @@ function objectLabel(game, o) {
   switch (o.kind) {
     case 'campfire':
       if (!o.lit) return game.bag.has('lighter') ? '불 붙이기' : '라이터가 필요하다';
-      if (held && (held.id === 'dirty' || held.id === 'ramen' || held.id === 'rice' || held.id === 'spud')) return { dirty: '물 끓이기', ramen: '라면 끓이기', rice: '밥 짓기', spud: '감자 익히기' }[held.id];
+      if (held && held.id === 'dirty') return '물 끓이기';
+      if (held && COOK[held.id]) return COOK[held.id].label;
       return game.bag.has('wood') ? '나무 넣기' : '몸 녹이는 중';
     case 'collector': return o.water > 0 ? `물 뜨기 (${o.water})` : '비가 오면 물이 모인다';
     case 'pot': case 'plot':
@@ -86,9 +92,9 @@ function useObject(game, o) {
     case 'campfire':
       if (!o.lit) { if (game.bag.has('lighter')) { o.lit = true; SND.play('fire'); game.say('불이 붙었다.'); } else game.say('라이터가 있어야 한다.'); return; }
       if (held && held.id === 'dirty') { game.bag.take(hi, 1); o.boil++; game.toast('물을 끓인다. (30분)'); return; }
-      if (held && ['ramen', 'rice', 'spud'].includes(held.id)) {
-        const out = { ramen: 'ramen_cooked', rice: 'rice_cooked', spud: 'spud_cooked' }[held.id];
-        if (held.id !== 'spud') { if (!game.bag.takeId('water', 1) && !game.bag.takeId('dirty', 1)) { game.say('물이 있어야 한다.'); return; } game.bag.add('bottle', 1); }
+      if (held && COOK[held.id]) {
+        const out = COOK[held.id].out;
+        if (COOK[held.id].water) { if (!game.bag.takeId('water', 1) && !game.bag.takeId('dirty', 1)) { game.say('물이 있어야 한다.'); return; } game.bag.add('bottle', 1); }
         game.bag.take(hi, 1); if (!game.bag.add(out, 1)) game.dropItem(out, 1); SND.play('fire'); game.toast(`${ITEMS[out].name}을(를) 만들었다.`); return;
       }
       if (game.bag.takeId('wood', 1)) { o.fuel += CONFIG.fireHoursPerWood; SND.play('fire'); game.toast('불이 다시 살아난다.'); }

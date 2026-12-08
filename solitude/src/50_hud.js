@@ -92,9 +92,13 @@ class Hud {
     const sts = [];
     if (game.status.sick > 0) sts.push(['배탈', '#9a7a5a']);
     if (game.status.wound > 0) sts.push(['상처', UI.danger]);
+    if (game.status.flu > 0) sts.push(['감기', '#6a8aa0']);
+    if (game.status.infect === true) sts.push(['감염', '#a0503a']); else if (game.status.infect === 'treated') sts.push(['감염(치료)', '#8a7a5a']);
     if (game.status.tired) sts.push(['피로', '#7a7a9a']);
+    if (game.status.painkill > 0) sts.push(['진통제', '#9a8aa0']);
+    if (game.status.vitamin > 0) sts.push(['비타민', '#a0a050']);
     if (game.status.warm > 0) sts.push(['따뜻함', '#c98a4a']);
-    sts.forEach(([t, c], i) => { const x = 24 + i * 76, y = 164; panel(g, x, y, 70, 28); g.fillStyle = c; g.fillRect(x + 8, y + 9, 10, 10); g.fillStyle = UI.text; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(t, x + 24, y + 6); });
+    sts.forEach(([t, c], i) => { const w = t.length > 3 ? 104 : 70, x = 24 + sts.slice(0, i).reduce((a, [tt]) => a + (tt.length > 3 ? 110 : 76), 0), y = 164; panel(g, x, y, w, 28); g.fillStyle = c; g.fillRect(x + 8, y + 9, 10, 10); g.fillStyle = UI.text; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(t, x + 24, y + 6); });
     // 오른쪽 위: 미니맵과 현재 동
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);

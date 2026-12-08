@@ -257,13 +257,15 @@ class SolitudeGame {
     const coldAir = this.today === 'cold' || (season === 2 && (hr >= 18 || hr < 9)) || wet;
     if (coldAir && !warm) st.coldH += h * (this.today === 'cold' ? 1.6 : 1); else st.coldH = Math.max(0, st.coldH - h * 2);
     st.cold = st.coldH > 1;
-    if (st.cold) { this.stats.hp -= CONFIG.coldHp * h; if (st.coldH > 4 && !st.flu) { st.flu = 24; this.toast('감기에 걸린 것 같다.'); } if (!this.saidCold) { this.saidCold = true; this.say(this.mind.stage() === 'low' ? '누가 옆에 있으면 조금은 덜 추웠을 텐데.' : '손끝이 얼얼하다.'); } }
+    if (st.cold) { this.stats.hp -= CONFIG.coldHp * h; if (st.coldH > (st.vitamin > 0 ? 9 : 4) && !st.flu) { st.flu = 24; this.toast('감기에 걸린 것 같다.'); } if (!this.saidCold) { this.saidCold = true; this.say(this.mind.stage() === 'low' ? '누가 옆에 있으면 조금은 덜 추웠을 텐데.' : '손끝이 얼얼하다.'); } }
     const heatAir = (this.today === 'heat' && hr >= 11 && hr < 16) || (season === 0 && hr >= 12 && hr < 15 && this.today !== 'rain');
     st.hot = heatAir && p.moving && !inBase;
     if (st.hot && !this.saidHot) { this.saidHot = true; this.say(this.mind.stage() === 'low' ? '매미 소리만 시끄럽다. 사람 소리는 하나도 없는데.' : '숨이 턱턱 막힌다.'); }
     if (st.hot) this.stats.thirst = Math.max(0, this.stats.thirst - CONFIG.thirstAwake * 0.5 * h);
     if (st.flu > 0) st.flu = Math.max(0, st.flu - h * (warm ? 2 : 0.5));
-    if (st.wound > 0) { this.stats.hp -= CONFIG.woundHp * h; st.wound -= h; if (st.wound <= 0) { st.wound = 0; st.infect = true; this.toast('상처가 덧났다.'); } }
+    if (st.wound > 0) { this.stats.hp -= CONFIG.woundHp * h; st.wound -= h; if (st.wound <= 0) { st.wound = 0; if (st.clean) { st.clean = false; this.toast('상처가 아물었다.'); } else { st.infect = true; this.toast('상처가 덧났다.'); } } }
+    if (st.painkill > 0) st.painkill = Math.max(0, st.painkill - h);
+    if (st.vitamin > 0) st.vitamin = Math.max(0, st.vitamin - h);
     if (st.infect) this.stats.hp -= CONFIG.infectHp * h * (st.infect === 'treated' ? 0.3 : 1);
     this.stats.hp = Math.max(0, this.stats.hp);
   }
@@ -455,9 +457,10 @@ class SolitudeGame {
     p.faceTo = watcher || null;
     if (watcher) this.showHint('dogs');
     if (introLock) p.moving = false; else p.update(dt, inp, this.map);
-    const stCap = this.status.tired ? 60 : this.status.infect === true ? 70 : 100;
+    const pk = this.status.painkill > 0;
+    const stCap = this.status.tired ? 60 : (this.status.infect === true && !pk) ? 70 : 100;
     p.stamina = Math.min(p.stamina, stCap);
-    const regenMul = (this.status.flu > 0 || this.status.hot) ? 0.5 : 1;
+    const regenMul = ((this.status.flu > 0 && !pk) || this.status.hot) ? 0.5 : 1;
     if (p.running) p.stamina = Math.max(0, p.stamina - CONFIG.runStamina * dt);
     else p.stamina = Math.min(stCap, p.stamina + (p.moving ? 3 : 8) * dt * regenMul);
     interiorUpdate(this, dt);

@@ -80,13 +80,22 @@ function useItem(game, slot) {
   if (u.hunger) st.hunger = clamp(st.hunger + u.hunger * (sick ? 0.5 : 1), 0, 100);
   if (u.thirst) st.thirst = clamp(st.thirst + u.thirst, 0, 100);
   if (u.heal) st.hp = clamp(st.hp + u.heal, 0, 100);
-  if (u.sick && Math.random() < u.sick) { game.status.sick = 12; game.say('속이 좋지 않다.'); }
+  if (u.sick && Math.random() < u.sick * (game.status.vitamin > 0 ? 0.4 : 1)) { game.status.sick = 12; game.say('속이 좋지 않다.'); }
   if (u.cure === 'sick') game.status.sick = 0;
   if (u.cure === 'wound') game.status.wound = 0;
   if (u.battery) game.lantern.spare += 1;
   if (u.warm) game.status.warm = u.warm;
   if (u.torch) { if (game.today === 'rain' || game.today === 'wind') { game.say('바람과 비 때문에 불이 붙지 않는다.'); return false; } if (!game.bag.has('lighter')) { game.say('라이터가 있어야 한다.'); return false; } game.status.torch = u.torch; SND.play('fire'); }
-  if (u.cure === 'sick') { game.status.flu = 0; if (game.status.infect) game.status.infect = 'treated'; }
+  const S = game.status;
+  if (u.cure === 'flu') S.flu = 0;
+  if (u.cure === 'infect') { if (S.infect) S.infect = 'treated'; else if (S.wound > 0) S.clean = true; }
+  if (u.cure === 'all') { S.sick = 0; S.flu = 0; S.wound = 0; S.infect = false; S.clean = false; game.say('…살 것 같다.'); }
+  if (u.painkill) S.painkill = u.painkill;
+  if (u.vitamin) S.vitamin = u.vitamin;
+  if (u.stamina) game.player.stamina = Math.min(100, game.player.stamina + u.stamina);
+  if (u.wake) S.tired = false;
+  if (u.mind) game.mind.add(u.mind);
+  if (s.id === 'medicine') { S.flu = 0; if (S.infect) S.infect = 'treated'; }
   game.bag.take(slot, 1);
   if (it.leaves) { if (!game.bag.add(it.leaves, 1)) game.dropItem(it.leaves, 1); }
   game.sfx(it.cat === 'water' ? 'drink' : 'use');
