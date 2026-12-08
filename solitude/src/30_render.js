@@ -251,6 +251,7 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
     ctx.globalAlpha = 1;
     return;
   }
+  if (b.label) { drawPlaceholder(ctx, b.x, b.y, b.w, b.d, b.kind === 'tent' ? 2.2 : Math.min(b.floors, 3) * 1.4, b.label, PH_COLOR[b.kind] || '#7a7468', sx, sy, P, alpha, b.kind === 'tent', b.searched); ctx.globalAlpha = 1; return; }
   const hm = bldgHeight(b);
   const x0 = sx(b.x), x1 = sx(b.x + b.w), yb = sy(b.y + b.d), yRoof0 = sy(b.y - hm), yWall0 = sy(b.y + b.d - hm);
   ctx.globalAlpha = alpha;
@@ -352,6 +353,7 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
     ctx.drawImage(spr.img, Math.round(sx(p.x + p.w / 2) - w / 2), Math.round(sy(p.y + p.h) - h + (p.solid ? 0 : h * 0.15)), Math.round(w), Math.round(h));
     ctx.globalAlpha = 1; return;
   }
+  if (p.label) { drawPlaceholder(ctx, p.x, p.y, p.w, p.h, p.hgt || 1, p.label, p.color || '#7a7468', sx, sy, P, alpha, p.kind === 'camptent', p.searched); ctx.globalAlpha = 1; return; }
   const x = sx(p.x), y = sy(p.y), w = Math.max(1, p.w * P), h = Math.max(1, p.h * P);
   switch (p.kind) {
     case 'car': {
@@ -410,4 +412,26 @@ function drawPlayer(ctx, pl, sx, sy, P) {
   if (pl.face === 'left') ctx.fillRect(x - w * 0.38, y - h + bob, w * 0.3, h * 0.2);
   if (pl.face === 'right') ctx.fillRect(x + w * 0.08, y - h + bob, w * 0.3, h * 0.2);
   if (pl.face === 'down') { ctx.fillStyle = '#55603a'; ctx.fillRect(x + w * 0.38, y - h * 0.66 + bob, w * 0.2, h * 0.28); }
+}
+
+// 에셋이 아직 없는 자리: 회색조 상자(또는 텐트 모양) + 이름표. 배치 검토용 (에셋이 들어오면 사라진다)
+const PH_COLOR = { tent: '#c8a860', church: '#9a8a7a', greenhouse: '#a8c0b0', office: '#8a8478' };
+function drawPlaceholder(ctx, x, y, w, d, hgt, label, color, sx, sy, P, alpha, tent, dim) {
+  ctx.globalAlpha = alpha;
+  const x0 = Math.round(sx(x)), x1 = Math.round(sx(x + w)), yb = Math.round(sy(y + d)), yt = Math.round(sy(y)), hh = Math.round(hgt * P);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x0 + 3, yb - 2, x1 - x0, 5);
+  if (tent) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo((x0 + x1) / 2, yb - hh - (yb - yt) * 0.5); ctx.lineTo(x1, yb); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.moveTo((x0 + x1) / 2 - P * 0.35, yb); ctx.lineTo((x0 + x1) / 2, yb - hh * 0.6); ctx.lineTo((x0 + x1) / 2 + P * 0.35, yb); ctx.fill();
+  } else {
+    ctx.fillStyle = color; ctx.fillRect(x0, yt - hh, x1 - x0, yb - yt + hh);                 // 앞면+윗면을 한 상자로
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x0, yt - hh, x1 - x0, yb - yt);  // 윗면
+    ctx.strokeStyle = 'rgba(20,20,20,0.7)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, yt - hh + 0.5, x1 - x0 - 1, yb - yt + hh - 1);
+  }
+  if (dim) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x0, yt - hh, x1 - x0, yb - yt + hh); }
+  ctx.font = `${Math.max(8, Math.round(P * 0.32))}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  const tx = (x0 + x1) / 2, ty = yt - hh - 2, tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(tx - tw / 2), ty - Math.max(8, Math.round(P * 0.32)) - 2, Math.round(tw), Math.max(8, Math.round(P * 0.32)) + 3);
+  ctx.fillStyle = '#f0e8d0'; ctx.fillText(label, tx, ty);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
 }

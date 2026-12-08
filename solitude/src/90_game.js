@@ -189,7 +189,7 @@ class SolitudeGame {
     const items = containerOf(this, t);
     let title, sub = null;
     if (t.type === 'drop') title = '내려놓은 물건';
-    else if (t.type === 'prop') title = { car: '멈춘 차', clothesbin: '헌옷수거함', recyclebin: '분리수거함' }[t.o.kind] || '물건';
+    else if (t.type === 'prop') title = { car: '멈춘 차', clothesbin: '헌옷수거함', recyclebin: '분리수거함' }[t.o.kind] || t.o.label || '물건';
     else {
       const b = t.o;
       title = b.isBase ? '거점' : b.facility === 'conv' ? `편의점 ${b.brand}` : FACILITY_NAME[b.facility] || BUILDING_NAME[b.kind] || '건물';
@@ -554,5 +554,5 @@ const HINTS = {
   dusk: '자정에는 거점(노란 원) 안에 있어야 내일의 징조를 읽을 수 있다. 21시부터 거점 문에서 E로 잔다.',
 };
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
-const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집' };
-const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교' };
+const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '텐트' };
+const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교', tent: '텐트', church: '교회', greenhouse: '비닐하우스', office: '관리사무소' };

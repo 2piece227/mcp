@@ -48,6 +48,13 @@ const LOOT = {
   gas:         { size: 'small', rolls: [2, 4], table: [['snack', 3], ['water', 2], ['lighter', 2], ['battery', 2], ['plastic', 1], ['hotpack', 1]] },
   car:         { size: 'tiny',  rolls: [1, 2], table: [['scrap', 5], ['water', 1], ['lighter', 1], ['snack', 1], ['battery', 1]] },
   clothesbin:  { size: 'tiny',  rolls: [2, 4], table: [['cloth', 1]] },
+  base:        { size: 'tiny',  rolls: [2, 3], table: [['canned', 1], ['water', 1], ['bottle', 1], ['cloth', 1], ['snack', 1]] },
+  church:      { size: 'small', rolls: [3, 5], table: [['cloth', 3], ['wood', 2], ['water', 2], ['snack', 1], ['battery', 1], ['lighter', 1]] },
+  greenhouse:  { size: 'small', rolls: [2, 4], table: [['potato', 3], ['seed', 3], ['spoiled', 2], ['plastic', 2], ['bottle', 1]] },
+  office:      { size: 'small', rolls: [2, 4], table: [['battery', 2], ['water', 1], ['snack', 1], ['hotpack', 1], ['plastic', 1]] },
+  stall:       { size: 'tiny',  rolls: [1, 2], table: [['snack', 2], ['spoiled', 2], ['potato', 1], ['cloth', 1], ['plastic', 1]] },
+  camptent:    { size: 'tiny',  rolls: [1, 3], table: [['canned', 2], ['water', 2], ['lighter', 1], ['hotpack', 1], ['cloth', 1], ['wood', 1]] },
+  checkpoint:  { size: 'small', rolls: [2, 4], table: [['bandage', 3], ['medicine', 2], ['water', 2], ['hotpack', 1]] },
   recyclebin:  { size: 'tiny',  rolls: [2, 3], table: [['plastic', 2], ['bottle', 2]] },
 };
 

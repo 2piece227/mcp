@@ -5,6 +5,7 @@ const G = { LOT: 0, ASPHALT: 1, SIDEWALK: 2, ALLEY: 3, FOREST: 4, WATER: 5, BANK
 const G_SOLID = new Set([G.FOREST, G.WATER, G.RUBBLE]);
 
 function generateMap(seed) {
+  if (typeof buildFixedMap === 'function') return buildFixedMap(seed); // 2026-12-08: 고정 맵으로 전환 (아래 시드 생성기는 참고용으로 남김)
   for (let t = 0; t < CONFIG.maxGenTries; t++) {
     const m = buildMap(seed + t * 7919);
     if (m.valid) { m.seed = seed; m.genTries = t + 1; return m; }
