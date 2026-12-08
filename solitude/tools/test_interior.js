@@ -11,7 +11,7 @@ const SP = process.argv[2] || '.';
   for (const want of ['home', 'store']) {
     const info = await p.evaluate((want) => {
       const m = game.map, pl = game.player;
-      const t = m.buildings.find(b => b.enterable && !b.isBase && b.state !== 'shuttered' && roomTypeOf(b) === want);
+      const t = m.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === want); if (t.state === 'shuttered') t.state = 'opened';
       pl.x = t.x + t.w / 2; pl.y = t.y + t.d + 0.6; game.cam.x = pl.x; game.cam.y = pl.y; game._b = t;
       for (const a of game.animals.list) a.x += 500;
       return { kind: t.kind, fac: t.facility, state: t.state };

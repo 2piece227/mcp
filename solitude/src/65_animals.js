@@ -74,7 +74,7 @@ class AnimalSystem {
       SND.play('boop');
       if (a.kind === 'lone' || a.kind === 'friend') { this.betray(a); continue; }
       if (a.kind === 'boar') { a.hits++; if (a.hits >= 4) this.flee(a, '멧돼지가 산 쪽으로 물러났다.'); continue; }
-      a.hits += this.g.toolInHand() ? 1 : 0.5;
+      a.hits += this.g.toolInHand() ? toolPower(this.g.toolInHand()) : 0.5;
       if (a.hits >= CONFIG.dogHitsToFlee) this.flee(a, '들개가 도망쳤다.');
     }
     if (hitAny) { // 무리 전체가 잠시 흩어진다

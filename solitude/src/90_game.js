@@ -54,8 +54,6 @@ class SolitudeGame {
     this.intro = null; this.shake = 0;
     if (!loading) {
       this.say('또 하루가 시작됐다.'); this.showHint('start');
-      const b = this.map.base; // 텐트 옆 그루터기에 꽂힌 손도끼
-      if (b) this.drops.push({ x: b.x + b.w + 2.2, y: b.y + b.d + 0.6, items: [{ id: 'axe', n: 1 }], label: '그루터기에 꽂힌 손도끼' });
     }
     if (!loading && this.introEnabled && this.map.lab) introStart(this);
   }
@@ -189,7 +187,7 @@ class SolitudeGame {
     const k = this.bag.add(e.id, e.n);
     if (k === 0) { this.say('더 들 수 없다.'); return; }
     if (c.first && ITEMS[e.id].cat === 'food' && e.id !== 'spoiled' && !this.saidFood) { this.saidFood = true; this.say(e.id === 'canned' ? '통조림이다. 오늘은 버틸 수 있겠다.' : '유통기한… 아직 괜찮겠지.'); }
-    if (e.id === 'axe') this.showHint('axe');
+    if (e.id === 'axe' || e.id === 'fireaxe') this.showHint('axe');
     if (e.id === 'potato' && !this.saidPotato) { this.saidPotato = true; this.say('너도 혼자 버티고 있었구나.'); }
     e.n -= k; if (e.n <= 0) c.items.splice(i, 1); SND.play('pickup');
     this.collected[e.id] = (this.collected[e.id] || 0) + k;
@@ -439,8 +437,7 @@ class SolitudeGame {
       const hitAnimal = this.animals.swing();
       if (!hitAnimal) { if (!swingAtTree(this, tool)) swingAtFurniture(this, tool); continue; }
       if (tool) {
-        tool.dur = (tool.dur || 1) - 1;
-        if (tool.dur <= 0) { const i = this.bag.slots.indexOf(tool); this.bag.slots[i] = null; this.bag.add('scrap', 1); this.toast(`${ITEMS[tool.id].name}가 부러졌다.`); }
+        wearTool(this, tool);
       }
     }
     for (const c of inp.clicks) if (c.button === 2 && !this.ui.open && !this.build && !buildUsed) {
@@ -588,7 +585,8 @@ const TRACE_LINES = {
   trace_photo: ['사진 속 사람들은 아직 웃고 있다.', '시계가 멈춰 있다. 그날 그 시간에.'],
 };
 const HINTS = {
-  axe: '손도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 맨손이면 하루 한 번 가지를 꺾는다. 찍는 소리는 들개를 부른다.',
+  axe: '도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 손도끼는 닳는다. 찍는 소리는 들개를 부른다.',
+  axecraft: '맨손으로는 하루 한 번 가지만 꺾인다. 나무 2 + 고철 2로 손도끼를 만들 수 있다 (Tab → 제작). 소방서에는 부러지지 않는 소방도끼가 있다는데…',
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 지도의 집 모양 = 내 텐트',
   tent: '텐트는 걷어서 들고 다닐 수 있다. 말뚝이 박힌 텐트 자리(M 지도의 ▲)에서만 다시 칠 수 있다.',
   inside: '가구마다 다가가 E로 뒤진다. 도끼·망치로 낡은 가구를 부수면 나무가 나온다. 문간으로 걸어 나가면 밖.',

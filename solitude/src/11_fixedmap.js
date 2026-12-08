@@ -136,6 +136,7 @@ function buildFixedMap(seed) {
   // 달무리동: 학교, 교회, 작은 집 골목
   bldg('school', 242, 30, { w: 38, d: 10, floors: 3, enter: true, facility: 'school', noSprite: true });
   bldg('church', 290, 66, { w: 12, d: 8, floors: 2, enter: true, facility: 'church', label: '교회', noSprite: true });
+  const fire = bldg('firestation', 292, 81, { w: 12, d: 8, floors: 2, enter: true, facility: 'firestation', label: '소방서', noSprite: true });
   row('shack', 223, 278, 82, 1);
   row('shack', 223, 262, 62, 1);
   // 담쟁이동: 빌라 골목 (4줄)
@@ -172,6 +173,7 @@ function buildFixedMap(seed) {
     b.state = roll < 0.25 ? 'intact' : roll < 0.65 ? 'looted' : roll < 0.72 && b.y > 140 ? 'flooded' : roll < 0.75 ? 'looted' : 'shuttered';
   }
   base.isBase = true; base.state = 'intact';
+  fire.state = 'shuttered'; // 셔터를 열어야 소방도끼
   for (const b of buildings.filter(b => ['mart', 'hardware', 'pharmacy'].includes(b.facility))) b.state = b.facility === 'mart' ? 'intact' : 'shuttered';
 
   // 7. 소품: 자리 잡은 것 (에셋 없는 것은 label로 회색 상자)

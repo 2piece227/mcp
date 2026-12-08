@@ -41,6 +41,9 @@ const ROOM_TYPES = {
     ['toolbox', '공구함', 0.3, 0.2, 1.6, 0.8, 1.1, 's'], ['toolbox', '공구함', 2.2, 0.2, 1.6, 0.8, 1.1, 's'], ['locker', '작업복 사물함', 16, 0.2, 3.6, 0.7, 2, 's'],
     ['crate', '자재 더미', 3, 4, 2.4, 1.6, 1.4, 's'], ['crate', '자재 더미', 8, 4, 2.4, 1.6, 1.4, 's'], ['crate', '자재 더미', 13, 4, 2.4, 1.6, 1.4, 's'],
     ['machine', '멈춘 기계', 5, 8, 4, 2, 1.8, ''], ['pallet', '나무 팔레트', 12, 8.5, 1.6, 1.2, 0.4, 'b3'], ['pallet', '나무 팔레트', 15, 8.5, 1.6, 1.2, 0.4, 'b3'] ] },
+  firestation: { w: 16, h: 10, floor: 'ASPHALT', name: '소방서 안', furn: [
+    ['truck', '멈춘 소방차', 1, 1.5, 7, 3.2, 2.2, ''], ['axerack', '도끼 걸이', 10.2, 0.2, 1.6, 0.5, 1.8, 's'], ['locker', '방화복 사물함', 12.2, 0.2, 3.4, 0.7, 2, 's'],
+    ['medcab', '구급함', 13.6, 4, 2, 0.8, 1.6, 's'], ['fridge', '대기실 냉장고', 0.3, 7.6, 1.4, 0.9, 2, 's'], ['desk', '상황실 책상', 10, 6.5, 2.2, 1, 0.9, 's'], ['hose', '호스 릴', 3, 7.8, 1.6, 1, 1, ''] ] },
   greenhouse: { w: 10, h: 6, floor: 'FIELD', name: '비닐하우스 안', furn: [
     ['seedbox', '씨앗 상자', 0.3, 0.2, 1.4, 0.9, 0.8, 's'], ['crate', '농기구 상자', 8.2, 0.2, 1.5, 1, 1, 's'], ['bed', '모종 틀', 2.6, 2, 5, 1, 0.5, 'b2'] ] },
 };
@@ -61,6 +64,7 @@ const FURN_LOOT = {
   podium: { size: 'tiny', rolls: [0, 2], table: [['battery', 1], ['snack', 1], ['plastic', 1]] },
   medcab: { size: 'small', rolls: [1, 3], table: [['bandage', 3], ['medicine', 3]] },
   cabinet: { size: 'tiny', rolls: [1, 2], table: [['plastic', 2], ['battery', 1], ['scrap', 1]] },
+  axerack: { size: 'small', fixed: [['fireaxe', 1]] },
   seedbox: { size: 'small', rolls: [1, 3], table: [['seed', 3], ['potato', 2]] },
   clothbox: { size: 'small', rolls: [1, 3], table: [['cloth', 4], ['hotpack', 1]] },
   backroom: { size: 'small', rolls: [1, 3], table: [['canned', 1], ['water', 1], ['cloth', 1], ['wood', 1]] },
@@ -69,7 +73,7 @@ const FURN_LOOT = {
 function roomTypeOf(b) {
   const k = lootKind(b);
   return { conv: 'store', gas: 'store', shop: 'shop', pharmacy: 'pharmacy', hardware: 'hardware', mart: 'mart', school: 'school', church: 'church',
-    office: 'office', tower: 'office', firestation: 'office', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse' }[k] || 'home';
+    office: 'office', tower: 'office', firestation: 'firestation', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse' }[k] || 'home';
 }
 
 // ---- 맵을 만들 때: 숲 속에 방 틀을 짓는다 ----
@@ -98,7 +102,7 @@ function addInteriorRooms(ctx) {
 }
 const FURN_COLOR = { fridge: '#8a9498', drinkfridge: '#7a9aa8', cupboard: '#7a6248', sink: '#9aa0a0', wardrobe: '#6a5038', drawer: '#7a5e44', bath: '#a0a8a8', table: '#8a6a48', bedf: '#7a7a8a',
   sofa: '#6a5a6a', chair: '#7a6040', shelf: '#8a8070', counter: '#7a6a5a', backroom: '#6a6050', box: '#9a8060', medcab: '#c0c4c0', toolbox: '#9a4a3a', crate: '#8a7048', pallet: '#9a7a50',
-  locker: '#5a6a7a', desk: '#8a7050', podium: '#7a6040', cabinet: '#6a7078', seedbox: '#7a6a40', clothbox: '#7a8a6a', pew: '#6a4a30', altar: '#8a7a60', machine: '#5a5e60', cart: '#8a8a86', bed: '#6a5a40' };
+  locker: '#5a6a7a', desk: '#8a7050', podium: '#7a6040', cabinet: '#6a7078', seedbox: '#7a6a40', clothbox: '#7a8a6a', pew: '#6a4a30', altar: '#8a7a60', machine: '#5a5e60', truck: '#a04a3a', axerack: '#b05040', hose: '#8a4a3a', cart: '#8a8a86', bed: '#6a5a40' };
 
 // ---- 들어가기·나오기 ----
 function interiorOf(game, b) {
@@ -108,6 +112,7 @@ function interiorOf(game, b) {
     if (!p.searchable) return null;
     const seed = (game.map.seed * 31 + bi * 977 + i * 131) >>> 0;
     const spec = p.fac ? { rolls: [1, 3], table: LOOT[lootKind(b)].table } : FURN_LOOT[p.furn];
+    if (spec.fixed) return { loot: spec.fixed.map(([id, n]) => ({ id, n })), searched: false }; // 늘 그 자리에 있는 물건
     return { loot: rollLoot(spec, b.state, seed), searched: false };
   });
   return (b.interior = { f, broken: [] });
@@ -172,10 +177,9 @@ function swingAtFurniture(game, tool) {
     bd = d; best = q;
   }
   if (!best) return false;
-  if (!tool || (tool.id !== 'axe' && tool.id !== 'hammer')) { SND.play('boop'); game.say(tool ? '이걸로는 부수기 어렵다.' : '맨손으로는 무리다. 도끼나 망치가 있으면…'); return true; }
-  best.hp--; SND.play('chop'); game.shake = Math.max(game.shake || 0, 0.08);
-  tool.dur = (tool.dur || 1) - 1;
-  if (tool.dur <= 0) { const i = game.bag.slots.indexOf(tool); game.bag.slots[i] = null; game.bag.add('scrap', 1); game.toast(`${ITEMS[tool.id].name}가 부러졌다.`); }
+  if (!tool || (!isAxe(tool) && tool.id !== 'hammer')) { SND.play('boop'); game.say(tool ? '이걸로는 부수기 어렵다.' : '맨손으로는 무리다. 도끼나 망치가 있으면…'); return true; }
+  best.hp -= toolPower(tool); SND.play('chop'); game.shake = Math.max(game.shake || 0, 0.08);
+  wearTool(game, tool);
   if (best.hp <= 0) {
     best.gone = true; setCollision(game.map, best.x, best.y, best.w, best.h, 0);
     interiorOf(game, S.b).broken[best.fi] = true;

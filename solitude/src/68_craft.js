@@ -4,6 +4,7 @@
 const RECIPES = [
   { id: 'bandage', name: '붕대', where: 'bag', need: { cloth: 2 }, give: 'bandage', desc: '상처 치료' },
   { id: 'torch', name: '횃불', where: 'bag', need: { wood: 1, cloth: 1 }, give: 'torch', desc: '4시간 타는 빛. 비와 바람에 꺼진다' },
+  { id: 'axe', name: '손도끼', where: 'bag', need: { wood: 2, scrap: 2 }, give: 'axe', desc: '투박하지만 나무를 벨 수 있다. 쓰면 닳는다' },
   { id: 'repair', name: '도구 수리', where: 'bag', need: { scrap: 1 }, special: 'repair', desc: '손에 든 도구의 내구도 회복' },
   { id: 'workbench', name: '작업대', where: 'bag', need: { wood: 3, scrap: 2 }, place: 'workbench', desc: '거점에 설치. 큰 물건 제작' },
   { id: 'campfire', name: '모닥불', where: 'bench', need: { wood: 3 }, place: 'campfire', desc: '몸 녹이기, 물 끓이기, 요리. 들개가 다가오지 않는다' },
@@ -27,6 +28,7 @@ function craft(game, r) {
   if (r.place && !game.inBaseArea(game.player.x, game.player.y)) { game.say('거점 영역 안에서만 놓을 수 있다.'); return; }
   if (r.special === 'repair') {
     const t = game.toolInHand(); if (!t) { game.say('손에 든 도구가 없다.'); return; }
+    if (!CONFIG.toolDurability[t.id]) { game.say('이건 고칠 데가 없다.'); return; }
     t.dur = CONFIG.toolDurability[t.id];
   }
   for (const [id, n] of Object.entries(r.need)) game.bag.takeId(id, n);
@@ -36,6 +38,7 @@ function craft(game, r) {
 
 function finishCraft(game, r) {
   if (r.give) { if (!game.bag.add(r.give, 1)) game.dropItem(r.give, 1); game.toast(`${r.name}을(를) 만들었다.`); }
+  if (r.give === 'axe') game.showHint('axe');
   if (r.place) {
     const p = game.player, v = DIR_VEC[p.dir] || [0, 1];
     game.objects.push(makeObject(r.place, p.x + v[0] * 1.4, p.y + v[1] * 1.0));

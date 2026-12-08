@@ -20,6 +20,7 @@ const ITEMS = {
   hammer:   { name: '망치',       cat: 'tool',  stack: 1,  use: null,           desc: '셔터와 자물쇠를 빨리 부순다.' },
   axe:      { name: '손도끼',     cat: 'tool',  stack: 1,  use: null,           desc: '나무를 벤다. 휘두르면 들개도 물러난다.' },
   tent:     { name: '텐트',       cat: 'misc',  stack: 1,  use: null,           desc: '내 집. 텐트 자리에서 E로 친다.' },
+  fireaxe:  { name: '소방도끼',   cat: 'tool',  stack: 1,  use: null,           desc: '소방서에서 찾은 묵직한 도끼. 부러지지 않는다. 나무도 가구도 단번에.' },
   shovel:   { name: '삽',         cat: 'tool',  stack: 1,  use: null,           desc: '땅을 일궈 텃밭을 만든다.' },
   torch:    { name: '횃불',       cat: 'light', stack: 3,  use: { torch: 4 },   desc: '불을 붙이면 4시간 탄다. 비와 바람에 꺼진다. 들개가 불을 꺼린다.' },
   ramen_cooked: { name: '끓인 라면', cat: 'food', stack: 3, use: { hunger: 35 }, desc: '따뜻하다. 오랜만에 사람이 먹는 음식 같다.' },

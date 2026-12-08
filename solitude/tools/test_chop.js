@@ -7,14 +7,12 @@ const SP = process.argv[2] || '.';
   await p.goto('file://' + process.cwd() + '/web/index.html?seed=7');
   await p.waitForTimeout(600);
   const r0 = await p.evaluate(() => {
-    const d = game.drops.find(d => d.items.some(e => e.id === 'axe'));
-    game.player.x = d.x; game.player.y = d.y - 0.3; return !!d;
+    const free = !game.drops.some(d => d.items.some(e => e.id === 'axe'));
+    game.bag.add('wood', 2); game.bag.add('scrap', 2);
+    __sol.craft(game, __sol.RECIPES.find(r => r.id === 'axe')); return free;
   });
-  console.log('axe drop', r0);
-  await p.keyboard.press('KeyE'); await p.waitForTimeout(300);
-  const btn = await p.evaluate(() => { const r = game.ui.regions.find(r => r.w === 200 && r.h === 44); return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null; });
-  if (btn) await p.mouse.click(btn.x / 1920 * 1280, btn.y / 1080 * 720);
-  await p.waitForTimeout(200); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  console.log('no free axe at start', r0);
+  await p.waitForTimeout(2400);
   const st = await p.evaluate(() => {
     const i = game.bag.slots.findIndex(s => s && s.id === 'axe'); game.quick[0] = i; game.quickSel = 0;
     // 가장 가까운 나무 남쪽에 서서 북쪽을 본다
@@ -49,6 +47,18 @@ const SP = process.argv[2] || '.';
   // 저장·불러오기
   const r4 = await p.evaluate(() => { const t = game._t; game.player.x -= 5; t.hp = 1; saveRun(game); const i = game.map.props.indexOf(t); const s = storeGet(SAVE_KEY); return { trees: s.trees.length, idx: i }; });
   console.log('save', JSON.stringify(r4));
+  // 소방서: 셔터 → 안 → 도끼 걸이 → 소방도끼 (닳지 않고 두 번에 쓰러뜨림)
+  const fs = await p.evaluate(() => {
+    const b = game.map.buildings.find(b => b.facility === 'firestation'); b.state = 'opened'; enterBuilding(game, b);
+    const q = game.inside.room.furn.find(f => f.furn === 'axerack'); const loot = q.loot.map(e => e.id).join(',');
+    game.bag.add('fireaxe', 1); exitBuilding(game);
+    const i = game.bag.slots.findIndex(s => s && s.id === 'fireaxe'); game.quick[0] = i; game.quickSel = 0;
+    const pl = game.player; const t = game.nearbyTrees(60).filter(t => t.felled == null).sort((a, c) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(c.x - pl.x, c.y - pl.y))[0];
+    pl.x = t.x + t.w / 2; pl.y = t.y + t.h + 0.6; pl.dir = 'north'; game.cam.x = pl.x; game.cam.y = pl.y; game._t3 = t; return { room: game.map.rooms.firestation ? 'yes' : 'no', loot, state: b.state };
+  });
+  console.log('firestation', JSON.stringify(fs));
+  for (let k = 0; k < 2; k++) { await p.evaluate(() => { game.player.stamina = 100; game.player.dir = 'north'; }); await p.mouse.click(640, 300); await p.waitForTimeout(520); }
+  console.log('fireaxe 2 hits felled', await p.evaluate(() => game._t3.felled != null), 'dur', await p.evaluate(() => JSON.stringify(game.bag.slots[game.quick[0]])));
   console.log('errors', errs.length ? errs : 'none');
   await b.close();
 })();

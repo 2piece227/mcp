@@ -2,6 +2,15 @@
 // 손도끼로 나무를 몇 번 찍으면 쓰러지고 장작이 나온다. 그루터기는 며칠 뒤 다시 자란다.
 // 맨손이면 하루 한 번 나뭇가지를 꺾을 수 있다. 찍는 소리는 멀리 퍼져 들개를 부른다.
 
+// 도구 닳기: 내구도가 없는 도구(소방도끼)는 닳지 않는다
+function wearTool(game, tool) {
+  if (!tool || !CONFIG.toolDurability[tool.id]) return;
+  tool.dur = (tool.dur || 1) - 1;
+  if (tool.dur <= 0) { const i = game.bag.slots.indexOf(tool); game.bag.slots[i] = null; game.bag.add('scrap', 1); game.toast(`${ITEMS[tool.id].name}가 부러졌다.`); }
+}
+function toolPower(tool) { return tool ? (CONFIG.toolPower[tool.id] || 1) : 0; }
+const isAxe = tool => !!tool && (tool.id === 'axe' || tool.id === 'fireaxe');
+
 // 손에 든 것을 휘둘렀는데 동물을 맞히지 못했을 때 앞의 나무를 찾는다
 function treeInFront(game) {
   const p = game.player, f = DIR_VEC[p.dir] || [0, 1], m = game.map;
@@ -20,18 +29,18 @@ function treeInFront(game) {
 function swingAtTree(game, tool) {
   const t = treeInFront(game); if (!t) return false;
   t.shakeT = 0.3;
-  if (tool && tool.id === 'axe') {
-    t.hp = (t.hp == null ? CONFIG.treeHits : t.hp) - 1;
+  if (isAxe(tool)) {
+    t.hp = (t.hp == null ? CONFIG.treeHits : t.hp) - toolPower(tool);
     SND.play('chop'); game.shake = Math.max(game.shake || 0, 0.08);
     game.noise(t.x, t.y, CONFIG.chopNoise);
-    tool.dur = (tool.dur || 1) - 1;
-    if (tool.dur <= 0) { const i = game.bag.slots.indexOf(tool); game.bag.slots[i] = null; game.bag.add('scrap', 1); game.toast('손도끼 날이 빠졌다.'); }
+    wearTool(game, tool);
     if (t.hp <= 0) fellTree(game, t);
     else if (!game.saidChop) { game.saidChop = true; game.say('한 번 더.'); }
     return true;
   }
   if (tool) { SND.play('boop'); game.say('이걸로는 안 된다. 도끼가 있어야 해.'); return true; }
   // 맨손: 하루 한 번 가지를 꺾는다
+  game.showHint('axecraft');
   if (t.branchDay === game.day) { game.say('꺾을 만한 가지가 더 없다.'); return true; }
   t.branchDay = game.day;
   if (Math.random() < CONFIG.branchChance) {
