@@ -204,7 +204,7 @@ class WorldRenderer {
     // 거점 영역: 바닥의 옅은 노란 테두리 (반경 8m)
     const base = this.map.base;
     if (base) {
-      const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d), r = CONFIG.baseRadius * P;
+      const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d), r = (this.map.baseR || CONFIG.baseRadius) * P;
       ctx.fillStyle = 'rgba(216,181,106,0.06)'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.fill();
       ctx.strokeStyle = 'rgba(216,181,106,0.45)'; ctx.lineWidth = Math.max(1, P / 16); ctx.setLineDash([P * 0.5, P * 0.35]);
       ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);

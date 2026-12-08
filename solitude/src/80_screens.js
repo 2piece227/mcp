@@ -31,7 +31,7 @@ function loadRun(game, s) {
   for (const [i, sr, loot, st] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; }
   for (const [i, sr, loot] of s.prp) { const p = m.props[i]; if (!p) continue; p.searched = !!sr; p.loot = loot; }
   for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }
-  if (s.objects) game.objects = s.objects;
+  if (s.objects) { game.objects = s.objects; rebuildObjCollision(game); }
   game.say('또 하루가 시작됐다.');
 }
 function bestRecord() { const m = storeGet(META_KEY); return m && m.best ? m.best : 0; }

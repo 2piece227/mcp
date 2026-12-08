@@ -4,7 +4,7 @@
 const INTRO_HINTS = {
   lab: '빛나는 손전등에 다가가 E',
   lab2: 'F 손전등 켜기·끄기 · 비상구를 찾아 밖으로',
-  done: 'WASD 이동 · Shift 달리기 · E 상호작용 · Tab 가방 · Q 혼잣말 · 강변 캠핑장의 노란 원 = 내 텐트(거점)',
+  done: 'WASD 이동 · Shift 달리기 · E 상호작용 · Tab 가방 · B 짓기 · Q 혼잣말 · 강변 캠핑장의 노란 원 = 내 텐트(거점)',
 };
 const INTRO_TITLE_SEC = 7.5;   // 타이틀 연출 길이(실제 초)
 const INTRO_VIEW = { x: 128, y: 138 }; const INTRO_ZOOM = 0.3; // 타이틀 때 카메라가 내려다보는 곳 (도시 가운데)

@@ -31,7 +31,7 @@ function findInteractable(game) {
   }
   for (const pr of game.nearbyProps) if ((pr.searchable || pr.act) && !pr.gone) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
   for (const d of game.drops) consider({ type: 'drop', o: d, x: d.x, y: d.y }, d.x, d.y);
-  for (const o of game.objects) consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, o.y);
+  for (const o of game.objects) if (o.kind !== 'fence' && o.kind !== 'shelter') { const r = o.rot && objRect(o); consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, r ? r.y + r.d / 2 : o.y); }
   return best;
 }
 

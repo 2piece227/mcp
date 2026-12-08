@@ -97,6 +97,7 @@ function drawCraftTab(game, g, x0, y0, W, H) {
   g.fillText(bench ? '작업대 앞: 큰 물건도 만들 수 있다' : '작업대 앞에서만 만들 수 있는 것은 흐리게 보인다', x0 + 220, y0 + 34);
   let y = y0 + 86;
   for (const r of RECIPES) {
+    if (r.place) continue; // 설치물은 짓기(B)에서
     const ok = canCraft(game, r), needBench = r.where === 'bench';
     const hov = hovered(game, x0 + 24, y, W - 48, 50);
     g.fillStyle = hov && ok ? 'rgba(216,181,106,0.12)' : 'rgba(255,255,255,0.02)'; roundRect(g, x0 + 24, y, W - 48, 50, 6); g.fill();
@@ -114,7 +115,7 @@ function drawCraftTab(game, g, x0, y0, W, H) {
     y += 56;
   }
   if (game.crafting) { const f = game.crafting.t / game.crafting.dur; g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x0 + 32, y0 + H - 30, W - 64, 6); g.fillStyle = UI.accent; g.fillRect(x0 + 32, y0 + H - 30, (W - 64) * f, 6); }
-  if (!inBase) { g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('설치하는 물건은 거점 영역(노란 원) 안에서만 놓을 수 있다', x0 + 32, y0 + H - 54); }
+  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('작업대·모닥불·울타리 같은 설치물은 거점(노란 원) 안에서 B 짓기로 만든다', x0 + 32, y0 + H - 54);
 }
 
 function drawContainerWindow(game, g) {

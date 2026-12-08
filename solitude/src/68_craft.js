@@ -56,6 +56,7 @@ function makeObject(kind, x, y) {
 const CROPS = { potato: { name: '감자', days: 4, yield: ['spud', 3] }, tomato: { name: '토마토', days: 3, yield: ['tomato', 2] } };
 
 function objectLabel(game, o) {
+  const bl = buildObjectLabel(game, o); if (bl) return bl;
   const held = game.bag.slots[game.quick[game.quickSel]];
   switch (o.kind) {
     case 'campfire':
@@ -76,6 +77,7 @@ function objectLabel(game, o) {
 }
 
 function useObject(game, o) {
+  if (buildUseObject(game, o)) return;
   const held = game.bag.slots[game.quick[game.quickSel]], hi = game.quick[game.quickSel];
   switch (o.kind) {
     case 'campfire':
@@ -133,6 +135,7 @@ function objectsMorning(game, ended) {
 }
 
 function drawObject(ctx, o, sx, sy, P, game) {
+  if (drawBuildPiece(ctx, o, sx, sy, P, game)) return;
   const x = sx(o.x), y = sy(o.y);
   ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x, y, P * 0.55, P * 0.18, 0, 0, 6.283); ctx.fill();
   switch (o.kind) {
