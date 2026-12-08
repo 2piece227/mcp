@@ -125,7 +125,7 @@ class AnimalSystem {
   }
 
   update(dt) {
-    const g = this.g, p = g.player, night = g.hour() >= 20 || g.hour() < 5, calm = g.today === 'calm';
+    const g = this.g, p = g.inside ? { x: g.inside.out.x, y: g.inside.out.y, running: false } : g.player, night = g.hour() >= 20 || g.hour() < 5, calm = g.today === 'calm';
     const fires = g.fireSources();
     for (const a of this.list) {
       a.flash = Math.max(0, a.flash - dt); a.anim += dt;
@@ -151,7 +151,7 @@ class AnimalSystem {
         }
         else if (a.state === 'scatter') { a.t -= dt; away(6); if (a.t <= 0) a.state = 'wander'; }
         else if (nearFire || g.sleeping) { a.state = 'wander'; to(pack.x, pack.y, 2); }
-        else if (d < 2.2 && a.cool <= 0 && a.state === 'threat') { // 달려듦: 닿으면 상처, 개는 잠시 물러난다
+        else if (d < 2.2 && a.cool <= 0 && a.state === 'threat' && !g.inside) { // 달려듦: 닿으면 상처, 개는 잠시 물러난다
           a.cool = 3.5; g.hurt(CONFIG.dogBite, '들개에게 물렸다'); a.state = 'scatter'; a.t = 1.2;
         }
         else if (d < CONFIG.dogThreat || (p.running && d < det)) { a.state = 'threat'; to(p.x, p.y, p.running ? 5.4 : (a.charging ? 6 : 2.6)); if (d < 5 && Math.random() < dt * 0.6) a.charging = true; if (Math.random() < dt * 0.8) SND.play('bark', { d }); }

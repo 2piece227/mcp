@@ -72,7 +72,7 @@ function lootKind(b) {
 
 // 처음 뒤질 때 한 번만 만든다 (시드 고정이라 같은 맵이면 같은 물건)
 function rollLoot(kind, state, seed) {
-  const L = LOOT[kind], R = makeRng(seed);
+  const L = typeof kind === 'string' ? LOOT[kind] : kind, R = makeRng(seed);
   let n = R.int(L.rolls[0], L.rolls[1]);
   if (state === 'looted') n = Math.max(0, Math.round(n * 0.35) - R.int(0, 1));
   if (state === 'intact' || state === 'shuttered') n = Math.round(n * 1.3);

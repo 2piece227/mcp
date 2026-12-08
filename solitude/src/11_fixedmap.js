@@ -250,7 +250,8 @@ function buildFixedMap(seed) {
   }
 
   const start = { x: base.x + base.w / 2, y: base.y + base.d + 1.2 };
-  const map = { W, H, ground, regions, buildings, props, start, base, startRegion: regions[6], riverY, bridges, tunnels, G, fixed: true, lab: LAB };
+  const rooms = addInteriorRooms({ rect, add, G }); // 건물 안 (동쪽 숲 속 방 틀)
+  const map = { W, H, ground, regions, buildings, props, start, base, startRegion: regions[6], riverY, bridges, tunnels, G, fixed: true, lab: LAB, rooms };
   buildCollision(map);
   map.valid = validate(map);
   map.seed = seed; map.genTries = 0;

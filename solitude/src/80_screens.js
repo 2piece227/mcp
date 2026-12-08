@@ -8,14 +8,15 @@ function storeDel(k) { try { localStorage.removeItem(k); } catch (e) { /* 무시
 
 function saveRun(game) {
   const m = game.map;
+  syncInterior(game);
   const bld = [], prp = [];
-  m.buildings.forEach((b, i) => { if (b.searched || b.loot || b.state === 'opened') bld.push([i, b.searched ? 1 : 0, b.loot || null, b.state]); });
-  m.props.forEach((p, i) => { if (p.searched || p.loot) prp.push([i, p.searched ? 1 : 0, p.loot || null]); });
+  m.buildings.forEach((b, i) => { if (b.searched || b.loot || b.state === 'opened' || b.interior) bld.push([i, b.searched ? 1 : 0, b.loot || null, b.state, b.interior || null]); });
+  m.props.forEach((p, i) => { if (!p.room && (p.searched || p.loot)) prp.push([i, p.searched ? 1 : 0, p.loot || null]); });
   const trees = []; m.props.forEach((p, i) => { if (p.kind === 'tree' && (p.felled != null || p.hp != null)) trees.push([i, p.felled, p.hp]); });
   return storeSet(SAVE_KEY, {
     v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
-    pos: [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
+    pos: interiorSavePos(game) || [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
     today: game.today, history: game.history, bld, prp, trees, objects: game.objects,
   });
 }
@@ -28,7 +29,7 @@ function loadRun(game, s) {
   game.player.x = s.pos[0]; game.player.y = s.pos[1]; game.player.distance = s.dist || 0;
   game.cam.x = game.player.x; game.cam.y = game.player.y;
   game.visitedDongs = new Set(s.visited || []);
-  for (const [i, sr, loot, st] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; }
+  for (const [i, sr, loot, st, inter] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; if (inter) b.interior = inter; }
   for (const [i, sr, loot] of s.prp) { const p = m.props[i]; if (!p) continue; p.searched = !!sr; p.loot = loot; }
   for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }
   if (s.objects) { game.objects = s.objects; rebuildObjCollision(game); }

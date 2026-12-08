@@ -25,11 +25,12 @@ function findInteractable(game) {
   let best = null, bd = R;
   const consider = (o, x, y) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = o; } };
   for (const b of m.buildings) {
-    if (!b.enterable) continue;
+    if (!b.enterable || game.inside) continue;
     if (Math.abs(b.x + b.w / 2 - p.x) > 30 || Math.abs(b.y + b.d - p.y) > 4) continue;
     consider({ type: 'bldg', o: b, x: b.x + b.w / 2, y: b.y + b.d }, b.x + b.w / 2, b.y + b.d + 0.4);
   }
-  for (const pr of game.nearbyProps) if ((pr.searchable || pr.act) && !pr.gone) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
+  for (const pr of game.nearbyProps) if (pr.kind === 'furn' && pr.searchable) { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
+  else if ((pr.searchable || pr.act) && !pr.gone) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
   for (const d of game.drops) consider({ type: 'drop', o: d, x: d.x, y: d.y }, d.x, d.y);
   for (const o of game.objects) if (o.kind !== 'fence' && o.kind !== 'shelter') { const r = o.rot && objRect(o); consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, r ? r.y + r.d / 2 : o.y); }
   return best;
@@ -45,6 +46,7 @@ function interactLabel(game, t) {
   const b = t.o;
   if (b.isBase && game.canSleep()) return '잠자기';
   if (b.state === 'shuttered') return game.shutterTool() ? '셔터 열기' : '셔터가 잠겨 있다';
+  if (!b.isBase && game.map.rooms) return b.searched ? '들어가기 (다 뒤졌다)' : '들어가기';
   return b.searched ? '다시 열기' : '뒤지기';
 }
 
@@ -61,7 +63,7 @@ function containerOf(game, t) { // 대상의 물건 목록 (처음 열 때 만�
 
 function searchDuration(t) {
   if (t.type === 'drop') return 0;
-  if (t.type === 'prop') return t.o.searched ? 0 : SEARCH_SEC[LOOT[t.o.kind] ? LOOT[t.o.kind].size : 'tiny'];
+  if (t.type === 'prop') return t.o.searched ? 0 : SEARCH_SEC[LOOT[t.o.kind] ? LOOT[t.o.kind].size : (t.o.size || 'tiny')];
   if (t.o.searched) return 0;
   const kind = lootKind(t.o);
   return SEARCH_SEC[LOOT[kind].size];

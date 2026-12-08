@@ -46,7 +46,7 @@ class SolitudeGame {
     this.settings = this.settings || { outlines: true };
     this.animals = new AnimalSystem(this);
     this.toasts = []; this.swingFx = 0; this.swingCool = 0; this.fires = [];
-    this.objects = []; this.build = null; this.baseLv = 0; this.crafting = null; this.routine = { lastDay: -1, lastHour: 0, streak: 0 }; this.stargazing = null;
+    this.objects = []; this.inside = null; this.build = null; this.baseLv = 0; this.crafting = null; this.routine = { lastDay: -1, lastHour: 0, streak: 0 }; this.stargazing = null;
     this.status.cold = 0; this.status.coldH = 0; this.status.flu = 0; this.status.hot = false; this.status.infect = false; this.status.torch = 0;
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
     this.mode = 'play';
@@ -253,7 +253,7 @@ class SolitudeGame {
     const inBase = this.inBaseArea(p.x, p.y);
     const nearFire = this.fireSources().some(f => Math.hypot(f.x - p.x, f.y - p.y) < 3);
     const warm = st.warm > 0 || nearFire || this.sleeping;
-    const wet = this.today === 'rain' && !this.holding('umbrella') && !inBase;
+    const wet = this.today === 'rain' && !this.holding('umbrella') && !inBase && !this.inside;
     const coldAir = this.today === 'cold' || (season === 2 && (hr >= 18 || hr < 9)) || wet;
     if (coldAir && !warm) st.coldH += h * (this.today === 'cold' ? 1.6 : 1); else st.coldH = Math.max(0, st.coldH - h * 2);
     st.cold = st.coldH > 1;
@@ -437,7 +437,7 @@ class SolitudeGame {
       this.swingCool = 0.45; this.swingFx = 0.15; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
       const tool = this.toolInHand();
       const hitAnimal = this.animals.swing();
-      if (!hitAnimal) { swingAtTree(this, tool); continue; }
+      if (!hitAnimal) { if (!swingAtTree(this, tool)) swingAtFurniture(this, tool); continue; }
       if (tool) {
         tool.dur = (tool.dur || 1) - 1;
         if (tool.dur <= 0) { const i = this.bag.slots.indexOf(tool); this.bag.slots[i] = null; this.bag.add('scrap', 1); this.toast(`${ITEMS[tool.id].name}가 부러졌다.`); }
@@ -457,7 +457,8 @@ class SolitudeGame {
     const regenMul = (this.status.flu > 0 || this.status.hot) ? 0.5 : 1;
     if (p.running) p.stamina = Math.max(0, p.stamina - CONFIG.runStamina * dt);
     else p.stamina = Math.min(stCap, p.stamina + (p.moving ? 3 : 8) * dt * regenMul);
-    if (!inLab(this)) this.minimap.reveal(p.x, p.y);
+    interiorUpdate(this, dt);
+    if (!inLab(this) && !this.inside) this.minimap.reveal(p.x, p.y);
     this.nearbyProps = this.renderer.propsNear(p.x, p.y, 4);
 
     // 상호작용
@@ -468,7 +469,8 @@ class SolitudeGame {
         if (this.search.t >= this.search.dur) {
           const t = this.search.target; this.search = null;
           if (t.type === 'bldg' && t.o.state === 'shuttered') t.o.state = 'opened';
-          this.openContainer(t);
+          if (t.type === 'bldg' && !t.o.isBase && this.map.rooms) enterBuilding(this, t.o);
+          else this.openContainer(t);
         }
       }
     }
@@ -483,6 +485,7 @@ class SolitudeGame {
     this.dogTarget = dogNear || null;
     if (inp.hit('KeyE') && !introLock) {
       if (this.ui.open === 'container') this.ui.open = null;
+      else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomexit') exitBuilding(this);
       else if (this.target && this.target.type === 'prop' && this.target.o.act) introAct(this, this.target.o);
       else if (dogNear && !this.search) this.animals.interact(dogNear);
       else if (!this.search && this.target) {
@@ -492,6 +495,7 @@ class SolitudeGame {
         else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '이 도시에서 별이 이렇게 많이 보일 줄은 몰랐다.'); }
         else if (label === '잠자기') this.sleep();
         else if (label.startsWith('셔터가')) this.say('셔터가 내려져 있다. 쇠파이프나 망치가 있으면…');
+        else if (label.startsWith('들어가기')) enterBuilding(this, t.o);
         else {
           let dur = searchDuration(t);
           if (t.type === 'bldg' && t.o.state === 'shuttered') dur = this.shutterTool() === 'hammer' ? CONFIG.shutterHammer : CONFIG.shutterPipe;
@@ -551,7 +555,7 @@ class SolitudeGame {
     VINE_LEVEL = Math.min(0.5, (this.day - 1) * 0.025);
     const L = lightAt(this.hour());
     const dtR = Math.min(0.05, this.realTime - (this.lastRenderT || this.realTime)); this.lastRenderT = this.realTime;
-    this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
+    if (!this.inside) this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
     const m = this.map, OPEN = this.today === 'rain' || this.today === 'fog' ? new Set() : OPEN_SKY; // 흐린 날은 별이 안 보인다
     const openSky = (sx, sy) => {
       const wx = view.left + sx / view.P, wy = view.top + sy / view.P + 4; // 지붕 아래가 아닌, 하늘이 트인 땅
@@ -559,6 +563,7 @@ class SolitudeGame {
       return OPEN.has(m.ground[(wy | 0) * m.W + (wx | 0)]) && !isBlocked(m, wx, wy);
     };
     this.lightInfo = this.light.draw(g, inLab(this) ? 0 : this.hour(), lights, view, this.realTime, openSky);
+    interiorDrawWorld(this, g, view);
     introDrawWorld(this, g, view);
     buildDrawWorld(this, g, view);
     const season = seasonOf(this.day);
@@ -583,6 +588,7 @@ const TRACE_LINES = {
 const HINTS = {
   axe: '손도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 맨손이면 하루 한 번 가지를 꺾는다. 찍는 소리는 들개를 부른다.',
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 노란 원 = 거점',
+  inside: '가구마다 다가가 E로 뒤진다. 도끼·망치로 낡은 가구를 부수면 나무가 나온다. 문간으로 걸어 나가면 밖.',
   build: '울타리로 거점을 두르고 문을 달자. 지을수록 거점이 넓어진다. 큰 것은 작업대 곁에서.',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
   dusk: '자정에는 거점(노란 원) 안에 있어야 내일의 징조를 읽을 수 있다. 21시부터 거점 문에서 E로 잔다.',
