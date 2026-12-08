@@ -94,7 +94,9 @@ function buildFixedMap(seed) {
 
   // 5. 장소별 바닥 꾸밈
   rect(34, 26, 8, 5, G.WATER);                // 약수터 연못
-  rect(30, 31, 3, 53, G.LOT);                 // 등산로 (산 → 약수터 → 골목길)
+  for (let y = 31; y < 84; y++) { const cx = 31.5 + 3.2 * Math.sin((y - 31) * 0.085) * Math.min(1, (84 - y) / 10); rect(Math.round(cx - 1.5), y, 3, 1, G.LOT); } // 등산로 (구불구불)
+  for (let x = 33; x < 60; x++) rect(x, Math.round(58 + 1.5 * Math.sin(x * 0.2)), 1, 2, G.LOT); // 산자락 집으로 가는 샛길
+  rect(56, 60, 13, 5, G.FIELD);               // 산자락 텃밭
   rect(166, 48, 18, 12, G.LOT);               // 놀이터 모래
   rect(116, 64, 94, 18, G.ASPHALT);           // 아파트 주차장
   rect(266, 16, 38, 36, G.LOT);               // 학교 운동장
@@ -156,6 +158,13 @@ function buildFixedMap(seed) {
   bldg('tower', 290, 104, { w: 26, d: 10, floors: 4, noSprite: true });
   bldg('shop', 293, 138, { sprite: 'bld_gas', enter: true, facility: 'gas' });
   bldg('shop', 284, 126, { sprite: 'bld_conv', enter: true, facility: 'conv', brand: 'B' });
+  // 시작 길목: 빌라 골목 동네 슈퍼, 캠핑장 관리동·캠핑카, 큰길의 멈춘 버스, 강변공원 화장실·매점
+  bldg('shop', 70, 100, { w: 8, d: 5, floors: 1, enter: true, facility: 'conv', label: '동네 슈퍼', noSprite: true });
+  bldg('campoffice', 100, 168, { w: 8, d: 5, floors: 1, enter: true, facility: 'campoffice', label: '캠핑장 관리동', noSprite: true });
+  bldg('camper', 36, 176, { w: 6, d: 3, floors: 1, enter: true, facility: 'camper', label: '캠핑카', noSprite: true });
+  bldg('bus', 46, 154.5, { w: 12, d: 3, floors: 1, enter: true, facility: 'bus', label: '멈춘 시내버스', noSprite: true });
+  bldg('restroom', 128, 172, { w: 6, d: 4, floors: 1, enter: true, facility: 'restroom', label: '공중화장실', noSprite: true });
+  bldg('kiosk', 176, 170, { w: 5, d: 4, floors: 1, enter: true, facility: 'kiosk', label: '공원 매점', noSprite: true });
   // 물안개동: 거점 텐트 (시작)
   const base = bldg('tent', 70, 172, { w: 4, d: 3, floors: 1, enter: true, facility: 'base', label: '내 텐트', noSprite: true });
   // 철길동: 비닐하우스, 농막, 공장
@@ -173,6 +182,7 @@ function buildFixedMap(seed) {
     b.state = roll < 0.25 ? 'intact' : roll < 0.65 ? 'looted' : roll < 0.72 && b.y > 140 ? 'flooded' : roll < 0.75 ? 'looted' : 'shuttered';
   }
   base.isBase = true; base.state = 'intact';
+  for (const b of buildings.filter(b => ['campoffice', 'camper', 'bus', 'restroom', 'kiosk'].includes(b.facility) || b.label === '동네 슈퍼')) b.state = b.facility === 'bus' || b.facility === 'restroom' ? 'looted' : 'intact';
   fire.state = 'shuttered'; // 셔터를 열어야 소방도끼
   for (const b of buildings.filter(b => ['mart', 'hardware', 'pharmacy'].includes(b.facility))) b.state = b.facility === 'mart' ? 'intact' : 'shuttered';
 
@@ -223,6 +233,48 @@ function buildFixedMap(seed) {
   add({ kind: 'flashlight', x: 337.6, y: 28.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 28.9 });
   add({ kind: 'labexit', x: LAB.x0 + 12, y: LAB.y1 - 0.2, w: 3, h: 1.2, hgt: 2.4, solid: true, label: '비상구', color: '#3f6a4a', act: 'labexit', actLabel: '밖으로 나가기', iy: LAB.y1 - 0.9 });
   add({ kind: 'labdoor', x: LAB.outDoor.x, y: LAB.outDoor.y, w: LAB.outDoor.w, h: LAB.outDoor.h, hgt: 3, solid: true, label: '연구소 철문', color: '#5a5e62', act: 'labdoor', actLabel: '문을 연다' });
+  // ---- 시작 길목 꾸밈 (2026-12-08: 연구소 철문 → 산길 → 빌라 골목 → 큰길 → 캠핑장이 단조롭지 않게) ----
+  const sign = (x, y, text) => add({ kind: 'sign', x, y, w: 0.4, h: 0.3, hgt: 2.4, solid: true, act: 'read', actLabel: '읽기', text, iy: y + 0.8 });
+  // 산길
+  sign(34.6, 33.5, '이정표: ↓ 마을 · 강변 캠핑장  /  ← 산신각  /  ↑ 약수터');
+  sign(35.6, 81, '이정표: ↓ 빌라 골목 → 큰길 건너 강변 캠핑장 (텐트)  /  → 시장');
+  box('pavilion', 37, 45, 4.5, 4, '쉼터 정자', { solid: false, hgt: 2.6, color: '#7a5a3a' });
+  box('exercise', 38.5, 51, 2.2, 0.8, '운동기구', { hgt: 1.4, color: '#5a7a8a' });
+  add({ kind: 'bench', x: 36.4, y: 50, w: 1.6, h: 0.6, hgt: 0.6, solid: true });
+  box('hikerbag', 25.5, 45, 0.9, 0.6, '버려진 등산 배낭', { search: true, hgt: 0.6, color: '#6a7a5a' });
+  box('deadwood', 43, 37, 4.2, 0.8, '쓰러진 나무', { search: true, hgt: 0.6, color: '#5a4a36' });
+  box('deadwood', 22, 69, 3.6, 0.8, '쓰러진 나무', { search: true, hgt: 0.6, color: '#5a4a36' });
+  box('deadwood', 76, 30, 4, 0.8, '쓰러진 나무', { search: true, hgt: 0.6, color: '#5a4a36' });
+  box('jars', 69.5, 53, 2.6, 1.2, '장독대', { search: true, hgt: 0.8, color: '#6a4a3a' });
+  box('scarecrow', 62, 61, 1, 1, '허수아비', { hgt: 2, color: '#a08a5a' });
+  box('beehive', 92, 64, 1, 0.8, '빈 벌통', { hgt: 0.9, color: '#a08a50' }); box('beehive', 94, 64, 1, 0.8, '빈 벌통', { hgt: 0.9, color: '#a08a50' });
+  for (const [x, y, w] of [[48, 66, 1.4], [26, 58, 2], [82, 42, 1.6], [56, 24, 1.2], [18, 52, 1.8]]) add({ kind: 'rock', x, y, w, h: w * 0.6, hgt: 0.8, solid: true });
+  // 빌라 골목 (넓은 마당을 사는 동네로)
+  box('playground', 82, 92, 10, 6, '작은 놀이터', { solid: false, hgt: 1.8, color: '#a08a5a' });
+  box('pyeongsang', 24, 102.5, 2.6, 1.6, '평상', { solid: false, hgt: 0.5, color: '#8a6a44' });
+  box('pyeongsang', 66, 123, 2.6, 1.6, '평상', { solid: false, hgt: 0.5, color: '#8a6a44' });
+  box('jars', 44, 102, 2.4, 1.2, '장독대', { search: true, hgt: 0.8, color: '#6a4a3a' });
+  rect(84, 125, 12, 5, G.FIELD); box('scarecrow', 89, 126, 0.8, 0.8, '허수아비', { hgt: 1.8, color: '#a08a5a' });
+  for (const [x, y] of [[16, 124], [30, 132], [70, 132], [96, 134], [40, 126]]) add({ kind: 'car', x, y, w: 4.2, h: 1.9, hgt: 1.4, solid: true, color: R.pick(['#6f6a5e', '#4f5a5c', '#7a5a4a', '#8a8576']), dir: 'h', searchable: true });
+  box('scooter', 52, 128, 1.6, 0.6, '스쿠터', { search: true, hgt: 0.9, color: '#8a4a3a' });
+  box('scooter', 62, 108, 1.6, 0.6, '스쿠터', { search: true, hgt: 0.9, color: '#4a6a8a' });
+  for (let x = 15; x < 54; x += 3.5) add({ kind: 'pot', x, y: 100.4, w: 0.6, h: 0.5, hgt: 0.6, solid: false });
+  box('recyclebin', 74, 121.6, 1.2, 0.8, null, { search: true });
+  // 캠핑장
+  sign(66.5, 168.5, '강변 캠핑장 안내도: → 관리동 (매점 · 낚시 대여) / ↓ 강 건너는 막힌 다리, 낚시 데크는 관리동 아래 / ↑ 큰길 건너 빌라 골목');
+  box('firewood', 60, 166, 2, 1, '장작 더미', { search: true, hgt: 0.9, color: '#7a5a3a' });
+  box('washstand', 84, 164.5, 3, 1, '개수대', { search: true, hgt: 1, color: '#8a9090' });
+  box('firepit', 74, 166.5, 1.2, 1, '화로대', { solid: false, hgt: 0.4, color: '#3a3430' });
+  box('table', 44, 173, 2.4, 1.2, '피크닉 테이블', { hgt: 0.8, color: '#7a6a5a' });
+  box('table', 94, 172, 2.4, 1.2, '피크닉 테이블', { hgt: 0.8, color: '#7a6a5a' });
+  rect(99, 173, 3, 19, G.BRIDGE); // 관리동 아래 낚시 데크 (강까지 걸어 나간다)
+  sign(102.6, 174, '낚시 데크: 낚싯대는 관리동 대여함에. 찌가 잠기면 당겨라.');
+  // 강변공원
+  box('pavilion', 150, 165, 4.5, 4, '정자', { solid: false, hgt: 2.6, color: '#7a5a3a' });
+  box('exercise', 160, 172, 2.2, 0.8, '운동기구', { hgt: 1.4, color: '#5a7a8a' }); box('exercise', 164, 172, 2.2, 0.8, '운동기구', { hgt: 1.4, color: '#5a7a8a' });
+  for (let i = 0; i < 5; i++) add({ kind: 'bike', x: 184 + i * 1.2, y: 172 + (i % 2) * 0.2, w: 1.6, h: 0.5, hgt: 0.9, solid: false });
+  box('bikerack', 183.5, 173, 6.5, 0.4, '자전거 대여소', { hgt: 0.8, color: '#6a6a66' });
+  rect(150, 186, 4, 4, G.BRIDGE); // 나루터는 올라설 수 있다
   // 사람의 흔적: 집 앞
   const TRACE = ['trace_table', 'trace_laundry', 'trace_toy', 'trace_photo'];
   const traceAt = [[50, 83], [30, 101], [70, 118], [36, 149], [228, 83], [130, 59.5], [180, 158.5], [60, 57]];
@@ -242,7 +294,8 @@ function buildFixedMap(seed) {
     const g = getG(x, y), r = hash2(x, y, 4242);
     if (g === G.SIDEWALK) { if (r < 0.08 && !occupied(x, y, 1, 1)) add({ kind: 'tree', x: x + 0.25, y: y + 0.25, w: 0.5, h: 0.5, hgt: 5, solid: true }); else if (r < 0.12 && !occupied(x, y, 1, 1)) add({ kind: 'pole', x: x + 0.35, y: y + 0.35, w: 0.3, h: 0.3, hgt: 7, solid: true }); }
     else if (g === G.GRASS || g === G.PARK) {
-      const dense = y < 84 && x < 104 ? 0.11 : 0.04; // 산자락은 숲처럼
+      const hill = y < 84 && x < 104, grove = hash2(x >> 3, y >> 3, 77); // 산자락: 숲과 빈터가 뭉쳐 있다
+      const dense = hill ? (grove > 0.62 ? 0.32 : grove < 0.3 ? 0.015 : 0.08) : 0.04;
       if (r < dense && !occupied(x, y, 1, 1)) add({ kind: 'tree', x: x + 0.25, y: y + 0.25, w: 0.5, h: 0.5, hgt: 5, solid: true });
       else if (r < dense + 0.1) add({ kind: 'weeds', x, y, w: 1.4, h: 0.8, hgt: 0.7, solid: false });
       else if (g === G.PARK && r > 0.985 && !occupied(x, y, 2, 1)) add({ kind: 'bench', x, y, w: 1.6, h: 0.6, hgt: 0.6, solid: true });

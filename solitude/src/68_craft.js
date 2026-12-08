@@ -52,6 +52,7 @@ function makeObject(kind, x, y) {
   if (kind === 'collector') o.water = 0;
   if (kind === 'pot' || kind === 'plot') { o.crop = null; }
   if (kind === 'storage') o.items = [];
+  lifeMake(o);
   return o;
 }
 

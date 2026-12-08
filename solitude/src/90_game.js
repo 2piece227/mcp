@@ -99,6 +99,7 @@ class SolitudeGame {
     objectsMorning(this, ended);
     this.animals.morning();
     gatherMorning(this);
+    lifeMorning(this);
     if (this.today === 'dogs') this.spawnDogDisaster();
     const st = this.mind.stage();
     if (raid) this.say(raid);
@@ -140,6 +141,7 @@ class SolitudeGame {
   // 강가: 빈 병으로 더러운 물을 뜬다 / 밤하늘: 불 꺼진 열린 곳에서 별 보기
   envTarget() {
     const p = this.player, m = this.map;
+    if (rodInHand(this) && !this.inside && waterAhead(this)) return { type: 'river', x: p.x, y: p.y - 0.5, icy: this.today === 'cold' };
     for (const [dx, dy] of [[0, 1.2], [0, -1.2], [1.2, 0], [-1.2, 0], [0, 0]]) {
       const g = m.ground[((p.y + dy) | 0) * m.W + ((p.x + dx) | 0)];
       if (g === G.WATER) return { type: 'river', x: p.x, y: p.y - 0.5, icy: this.today === 'cold' };
@@ -491,6 +493,10 @@ class SolitudeGame {
     this.dogTarget = dogNear || null;
     if (inp.hit('KeyE') && !introLock) {
       if (this.ui.open === 'container') this.ui.open = null;
+      else if (this.fishing) fishingPress(this);
+      else if (this.sitting && !(this.target && this.target.type === 'obj' && this.target.o === this.sitting.o)) standUp(this);
+      else if (this.target && this.target.type === 'river' && rodInHand(this) && !this.target.icy) startFishing(this);
+      else if (this.target && this.target.type === 'prop' && this.target.o.act === 'read') this.say(this.target.o.text);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomexit') exitBuilding(this);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'pitch') pitchTent(this, this.target.o);
       else if (this.target && this.target.type === 'prop' && this.target.o.act) introAct(this, this.target.o);
@@ -515,6 +521,7 @@ class SolitudeGame {
     if (this.drops.length) this.drops = this.drops.filter(d => d.items.length || (this.ui.container && this.ui.container.target.o === d));
 
     gatherUpdate(this, dt);
+    lifeUpdate(this, dt);
     this.animals.update(dt); this.player.swingFx = this.swingFx;
     p.action = this.search ? 'search' : null; p.actT = this.search ? (p.actT || 0) + dt : 0;
     if (this.hitFlash > 0) this.hitFlash -= dt;
@@ -574,6 +581,7 @@ class SolitudeGame {
     interiorDrawWorld(this, g, view);
     introDrawWorld(this, g, view);
     buildDrawWorld(this, g, view);
+    lifeDrawWorld(this, g, view);
     const season = seasonOf(this.day);
     if (season === 1) { g.fillStyle = 'rgba(170,110,50,0.07)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); }
     if (season === 2) { g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.25)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(150,170,200,0.08)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); }
@@ -594,6 +602,7 @@ const TRACE_LINES = {
   trace_photo: ['사진 속 사람들은 아직 웃고 있다.', '시계가 멈춰 있다. 그날 그 시간에.'],
 };
 const HINTS = {
+  fish: '찌가 잠기고 ! 가 뜨면 바로 E. 기다리는 동안 움직이면 줄을 걷는다. 날생선은 하루가 지나면 상한다 — 굽거나(모닥불) 건조대에 말리자.',
   dogs: '들개가 노려본다. 뛰면 등을 보이게 되고 — 끝까지 쫓아온다. 마주 본 채 천천히 물러나면 물러선다. 다가오면 휘둘러 쫓아낸다.',
   axe: '도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 손도끼는 닳는다. 찍는 소리는 들개를 부른다.',
   axecraft: '맨손으로는 하루 한 번 가지만 꺾인다. 나무 2 + 고철 2로 손도끼를 만들 수 있다 (Tab → 제작). 소방서에는 부러지지 않는 소방도끼가 있다는데…',

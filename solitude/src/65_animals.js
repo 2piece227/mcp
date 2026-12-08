@@ -300,6 +300,11 @@ function nightRaid(game, ended) {
   if (baseEnclosed(game)) { game.mind.add(3); return '울타리 밖에 발자국이 어지럽다. 울타리가 버텼다.'; }
   const fire = game.objects.some(o => game.inBaseArea(o.x, o.y) && ((o.kind === 'torchpost' && o.fuel > 0) || (o.kind === 'campfire' && o.lit && o.fuel > 0)));
   if (fire) return '불 둘레를 맴돈 발자국이 있다. 불이 꺼지지 않아 다행이다.';
+  if (alarmNearBase(game)) { // 깡통 소리에 깨서 쫓아냈다: 조금만 잃는다
+    for (const items of piles) { const e = items.find(e => ITEMS[e.id].cat === 'food'); if (e) { e.n--; if (e.n <= 0) items.splice(items.indexOf(e), 1); break; } }
+    game.drops = game.drops.filter(d => d.items.length); game.mind.add(-1);
+    return '한밤중 깡통 소리에 벌떡 일어나 들개들을 쫓아냈다. 음식 하나만 잃었다.';
+  }
   let n = 2 + disasterLevel(game), eaten = 0;
   for (const items of piles) for (const e of items) { if (ITEMS[e.id].cat !== 'food') continue; const k = Math.min(e.n, n - eaten); e.n -= k; eaten += k; }
   for (const items of piles) for (let i = items.length - 1; i >= 0; i--) if (items[i].n <= 0) items.splice(i, 1);

@@ -2,7 +2,7 @@
 // 방은 맵 동쪽 숲 속에 미리 지어 둔 '방 틀'이고, 건물마다 가구 안의 물건·뒤진 흔적·부순 가구를 따로 기억한다.
 // 같은 종류 건물은 같은 방 틀을 쓴다 (배치는 같아도 물건은 건물마다 다르다).
 
-const ROOM_X = 324, ROOM_Y0 = 42; // 방 틀을 쌓는 자리 (숲 속, 마을에서는 보이지 않는다)
+const ROOM_X = 324, ROOM_X2 = 344, ROOM_Y0 = 42; // 둘째 줄(작은 방)은 x=344부터 // 방 틀을 쌓는 자리 (숲 속, 마을에서는 보이지 않는다)
 // 가구: [열쇠, 이름, x, y, w, h, 높이, 성질]  성질: s = 뒤질 수 있음, fac = 가게 물건 표, b = 부술 수 있음(나무 n)
 const ROOM_TYPES = {
   home: { w: 12, h: 8, floor: 'ALLEY', name: '집 안', furn: [
@@ -44,44 +44,63 @@ const ROOM_TYPES = {
   firestation: { w: 16, h: 10, floor: 'ASPHALT', name: '소방서 안', furn: [
     ['truck', '멈춘 소방차', 1, 1.5, 7, 3.2, 2.2, ''], ['axerack', '도끼 걸이', 10.2, 0.2, 1.6, 0.5, 1.8, 's'], ['locker', '방화복 사물함', 12.2, 0.2, 3.4, 0.7, 2, 's'],
     ['medcab', '구급함', 13.6, 4, 2, 0.8, 1.6, 's'], ['fridge', '대기실 냉장고', 0.3, 7.6, 1.4, 0.9, 2, 's'], ['desk', '상황실 책상', 10, 6.5, 2.2, 1, 0.9, 's'], ['hose', '호스 릴', 3, 7.8, 1.6, 1, 1, ''] ] },
+  campoffice: { col: 2, w: 10, h: 7, floor: 'ALLEY', name: '캠핑장 관리동 안', furn: [
+    ['shelf', '매점 진열대', 1.2, 1.6, 1.2, 3.4, 1.6, 'sfac'], ['counter', '관리 데스크', 6.8, 4.4, 2.4, 1.1, 1, 's'], ['rental', '낚시 대여함', 8.2, 0.2, 1.5, 0.8, 1.4, 's'],
+    ['lostbox', '분실물 상자', 4.2, 0.2, 1.6, 1, 1, 's'], ['woodrack', '장작 선반', 0.3, 5.4, 2.4, 1, 1.2, 's'], ['chair', '의자', 4.4, 3.6, 0.6, 0.6, 0.8, 'b1'] ] },
+  camper: { col: 2, w: 8, h: 4, floor: 'ALLEY', name: '캠핑카 안', furn: [
+    ['bunk', '침상', 0.3, 0.2, 2.6, 1.4, 0.7, ''], ['cupboard', '수납장', 3.2, 0.2, 1.8, 0.6, 1.4, 's'], ['fridge', '작은 냉장고', 5.3, 0.2, 0.9, 0.7, 1.4, 's'], ['glovebox', '운전석 서랍', 6.6, 0.2, 1.1, 0.8, 1, 's'] ] },
+  restroom: { col: 2, w: 8, h: 6, floor: 'PLAZA', name: '공중화장실 안', furn: [
+    ['washcab', '세면대 수납장', 0.3, 0.2, 2.4, 0.7, 1, 's'], ['janitor', '청소도구함', 6.4, 0.2, 1.3, 0.8, 1.8, 's'], ['stallw', '칸막이', 3.2, 0.2, 0.2, 2.6, 2, ''], ['stallw', '칸막이', 5.0, 0.2, 0.2, 2.6, 2, ''] ] },
+  bus: { col: 2, w: 12, h: 4, floor: 'ASPHALT', name: '시내버스 안', furn: [
+    ['glovebox', '운전석', 0.3, 0.2, 1.2, 1, 1, 's'], ['busrack', '짐칸 선반', 2.4, 0.2, 9, 0.5, 1.8, 's'],
+    ['seat', '좌석', 2.4, 1.0, 1.4, 0.6, 0.8, 'b1'], ['seat', '좌석', 4.6, 1.0, 1.4, 0.6, 0.8, 'b1'], ['seat', '좌석', 6.8, 1.0, 1.4, 0.6, 0.8, 'b1'], ['seat', '좌석', 9.0, 1.0, 1.4, 0.6, 0.8, 'b1'] ] },
   greenhouse: { w: 10, h: 6, floor: 'FIELD', name: '비닐하우스 안', furn: [
     ['seedbox', '씨앗 상자', 0.3, 0.2, 1.4, 0.9, 0.8, 's'], ['crate', '농기구 상자', 8.2, 0.2, 1.5, 1, 1, 's'], ['bed', '모종 틀', 2.6, 2, 5, 1, 0.5, 'b2'] ] },
 };
 // 가구 안 물건 (fac = 그 가게의 물건 표를 1~3번 뽑는다)
 const FURN_LOOT = {
   fridge: { size: 'tiny', rolls: [0, 2], table: [['spoiled', 4], ['water', 2], ['sausage', 1], ['coffee', 1], ['canned', 1], ['rice', 1]] },
-  cupboard: { size: 'small', rolls: [1, 3], table: [['rice', 3], ['ramen', 3], ['cupramen', 2], ['instantrice', 2], ['canned', 2], ['snack', 2], ['coffee', 1], ['bottle', 1]] },
+  cupboard: { size: 'small', rolls: [1, 3], table: [['can', 0.5], ['rice', 3], ['ramen', 3], ['cupramen', 2], ['instantrice', 2], ['canned', 2], ['snack', 2], ['coffee', 1], ['bottle', 1]] },
   sink: { size: 'tiny', rolls: [0, 2], table: [['bottle', 3], ['digestive', 1], ['dirty', 1]] },
-  wardrobe: { size: 'small', rolls: [1, 3], table: [['cloth', 5], ['hotpack', 1], ['umbrella', 1]] },
-  drawer: { size: 'tiny', rolls: [0, 2], table: [['battery', 2], ['lighter', 1], ['painkiller', 1], ['coldmed', 1], ['cloth', 1], ['bandage', 1]] },
+  wardrobe: { size: 'small', rolls: [1, 3], table: [['backpack', 0.3], ['cloth', 5], ['hotpack', 1], ['umbrella', 1]] },
+  drawer: { size: 'tiny', rolls: [0, 2], table: [['tape', 1], ['fishkit', 0.5], ['radio_broken', 0.4], ['battery', 2], ['lighter', 1], ['painkiller', 1], ['coldmed', 1], ['cloth', 1], ['bandage', 1]] },
   bath: { size: 'tiny', rolls: [0, 2], table: [['bandage', 2], ['antiseptic', 1], ['digestive', 1], ['painkiller', 1], ['cloth', 1]] },
   counter: { size: 'tiny', rolls: [1, 2], table: [['lighter', 2], ['battery', 2], ['chocolate', 1], ['snack', 1], ['hotpack', 1]] },
   drinkfridge: { size: 'small', rolls: [1, 3], table: [['water', 5], ['coffee', 2], ['energy', 2]] },
-  toolbox: { size: 'small', rolls: [1, 2], table: [['scrap', 4], ['hammer', 1], ['pipe', 1], ['axe', 1], ['battery', 1]] },
-  crate: { size: 'small', rolls: [1, 3], table: [['scrap', 3], ['wood', 3], ['plastic', 2]] },
-  locker: { size: 'tiny', rolls: [0, 2], table: [['cloth', 2], ['snack', 2], ['water', 1], ['umbrella', 1]] },
-  desk: { size: 'tiny', rolls: [0, 2], table: [['battery', 2], ['snack', 1], ['plastic', 1], ['lighter', 1]] },
+  toolbox: { size: 'small', rolls: [1, 2], table: [['nails', 3], ['tape', 1], ['scrap', 4], ['hammer', 1], ['pipe', 1], ['axe', 1], ['battery', 1]] },
+  crate: { size: 'small', rolls: [1, 3], table: [['nails', 1], ['rope', 1], ['scrap', 3], ['wood', 3], ['plastic', 2]] },
+  locker: { size: 'tiny', rolls: [0, 2], table: [['rope', 0.5], ['backpack', 0.3], ['cloth', 2], ['snack', 2], ['water', 1], ['umbrella', 1]] },
+  desk: { size: 'tiny', rolls: [0, 2], table: [['tape', 0.5], ['battery', 2], ['snack', 1], ['plastic', 1], ['lighter', 1]] },
   podium: { size: 'tiny', rolls: [0, 2], table: [['battery', 1], ['snack', 1], ['plastic', 1]] },
   medcab: { size: 'small', rolls: [1, 3], table: [['bandage', 3], ['antiseptic', 2], ['coldmed', 1], ['digestive', 1], ['firstaid', 1]] },
-  cabinet: { size: 'tiny', rolls: [1, 2], table: [['plastic', 2], ['battery', 1], ['scrap', 1]] },
+  cabinet: { size: 'tiny', rolls: [1, 2], table: [['tape', 1], ['radio_broken', 0.5], ['plastic', 2], ['battery', 1], ['scrap', 1]] },
   axerack: { size: 'small', fixed: [['fireaxe', 1]] },
   seedbox: { size: 'small', rolls: [1, 3], table: [['seed', 3], ['potato', 2]] },
   clothbox: { size: 'small', rolls: [1, 3], table: [['cloth', 4], ['hotpack', 1]] },
+  rental: { size: 'small', fixed: [['fishkit', 2]] },
+  lostbox: { size: 'small', rolls: [1, 3], table: [['cloth', 2], ['umbrella', 1], ['backpack', 1], ['battery', 1], ['radio_broken', 1], ['hotpack', 1]] },
+  woodrack: { size: 'small', fixed: [['wood', 4]] },
+  glovebox: { size: 'tiny', rolls: [1, 2], table: [['battery', 2], ['lighter', 1], ['tape', 1], ['radio_broken', 1], ['rope', 1], ['coffee', 1]] },
+  washcab: { size: 'tiny', rolls: [0, 2], table: [['bandage', 1], ['cloth', 2], ['antiseptic', 1], ['bottle', 1]] },
+  janitor: { size: 'small', rolls: [1, 3], table: [['rope', 2], ['tape', 2], ['plastic', 2], ['bottle', 1], ['cloth', 1]] },
+  busrack: { size: 'small', rolls: [1, 3], table: [['backpack', 0.6], ['cloth', 2], ['snack', 2], ['water', 2], ['umbrella', 1], ['radio_broken', 0.5]] },
   backroom: { size: 'small', rolls: [1, 3], table: [['canned', 1], ['water', 1], ['cloth', 1], ['wood', 1]] },
 };
 // 건물 → 방 종류
 function roomTypeOf(b) {
   const k = lootKind(b);
   return { conv: 'store', gas: 'store', shop: 'shop', pharmacy: 'pharmacy', hardware: 'hardware', mart: 'mart', school: 'school', church: 'church',
-    office: 'office', tower: 'office', firestation: 'firestation', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse' }[k] || 'home';
+    office: 'office', tower: 'office', firestation: 'firestation', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse',
+    campoffice: 'campoffice', camper: 'camper', restroom: 'restroom', bus: 'bus', kiosk: 'shop' }[k] || 'home';
 }
 
 // ---- 맵을 만들 때: 숲 속에 방 틀을 짓는다 ----
 function addInteriorRooms(ctx) {
   const { rect, add, G } = ctx, rooms = {};
-  let y = ROOM_Y0;
+  const yc = { 1: ROOM_Y0, 2: ROOM_Y0 };
   for (const [type, T] of Object.entries(ROOM_TYPES)) {
-    const x0 = ROOM_X, y0 = y, x1 = x0 + T.w, y1 = y0 + T.h, dx = x0 + T.w / 2;
+    const col = T.col || 1, y = yc[col];
+    const x0 = col === 2 ? ROOM_X2 : ROOM_X, y0 = y, x1 = x0 + T.w, y1 = y0 + T.h, dx = x0 + T.w / 2;
     rect(x0, y0, T.w, T.h, G[T.floor]);
     rect(dx - 1, y1, 2, 2, G[T.floor]); // 문간
     const wall = (x, yy, w, h, hgt) => add({ kind: 'labwall', x, y: yy, w, h, hgt: hgt || 3, solid: true, room: type, wallTone: T.floor });
@@ -96,13 +115,14 @@ function addInteriorRooms(ctx) {
     });
     add({ kind: 'roomexit', x: dx - 1, y: y1 + 0.4, w: 2, h: 0.6, hgt: 0.1, solid: false, room: type, act: 'roomexit', actLabel: '밖으로 나가기', iy: y1 - 0.3 });
     rooms[type] = room;
-    y = y1 + 2 + 3.2;
+    yc[col] = y1 + 2 + 3.2;
   }
   return rooms;
 }
 const FURN_COLOR = { fridge: '#8a9498', drinkfridge: '#7a9aa8', cupboard: '#7a6248', sink: '#9aa0a0', wardrobe: '#6a5038', drawer: '#7a5e44', bath: '#a0a8a8', table: '#8a6a48', bedf: '#7a7a8a',
   sofa: '#6a5a6a', chair: '#7a6040', shelf: '#8a8070', counter: '#7a6a5a', backroom: '#6a6050', box: '#9a8060', medcab: '#c0c4c0', toolbox: '#9a4a3a', crate: '#8a7048', pallet: '#9a7a50',
-  locker: '#5a6a7a', desk: '#8a7050', podium: '#7a6040', cabinet: '#6a7078', seedbox: '#7a6a40', clothbox: '#7a8a6a', pew: '#6a4a30', altar: '#8a7a60', machine: '#5a5e60', truck: '#a04a3a', axerack: '#b05040', hose: '#8a4a3a', cart: '#8a8a86', bed: '#6a5a40' };
+  locker: '#5a6a7a', desk: '#8a7050', podium: '#7a6040', cabinet: '#6a7078', seedbox: '#7a6a40', clothbox: '#7a8a6a', pew: '#6a4a30', altar: '#8a7a60', machine: '#5a5e60', truck: '#a04a3a', axerack: '#b05040', hose: '#8a4a3a', cart: '#8a8a86', bed: '#6a5a40',
+  rental: '#4a7a8a', lostbox: '#8a7a5a', woodrack: '#7a5a3a', bunk: '#6a6a7a', glovebox: '#4a4a48', washcab: '#a0a8a8', janitor: '#6a7a6a', stallw: '#9a9a94', busrack: '#5a5a58', seat: '#4a5a7a' };
 
 // ---- 들어가기·나오기 ----
 function interiorOf(game, b) {

@@ -33,14 +33,14 @@ function findInteractable(game) {
   else if (pr.act === 'pitch' && !game.bag.has('tent') && !game.map.base.packed) continue;
   else if ((pr.searchable || pr.act) && !pr.gone) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
   for (const d of game.drops) consider({ type: 'drop', o: d, x: d.x, y: d.y }, d.x, d.y);
-  for (const o of game.objects) if (o.kind !== 'fence' && o.kind !== 'shelter') { const r = o.rot && objRect(o); consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, r ? r.y + r.d / 2 : o.y); }
+  for (const o of game.objects) if (o.kind !== 'fence' && o.kind !== 'shelter' && o.kind !== 'alarm') { const r = o.rot && objRect(o); consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, r ? r.y + r.d / 2 : o.y); }
   return best;
 }
 
 function interactLabel(game, t) {
   if (t.type === 'drop') return '줍기';
   if (t.type === 'obj') return objectLabel(game, t.o);
-  if (t.type === 'river') return t.icy ? '강이 얼었다' : '강물 뜨기';
+  if (t.type === 'river') return t.icy ? '강이 얼었다' : rodInHand(game) ? (game.fishing ? (game.fishing.phase === 'bite' ? '당기기!' : '줄 걷기') : '낚시하기') : '강물 뜨기';
   if (t.type === 'sky') return '하늘 보기';
   if (t.type === 'prop' && t.o.act === 'pitch') return game.bag.has('tent') ? '여기에 텐트 치기' : (game.map.base.packed ? '텐트 자리 (텐트가 없다)' : '텐트 자리');
   if (t.type === 'prop' && t.o.act) return t.o.actLabel;
@@ -76,6 +76,7 @@ function searchDuration(t) {
 function useItem(game, slot) {
   const s = game.bag.slots[slot]; if (!s) return false;
   const it = ITEMS[s.id], u = it.use; if (!u) { game.say(it.cat === 'food' ? '그냥은 먹을 수 없다.' : '지금은 쓸 수 없다.'); return false; }
+  if (u.backpack) { if (!wearBackpack(game)) return false; game.bag.take(slot, 1); SND.play('craft'); return true; }
   const st = game.stats, sick = game.status.sick > 0;
   if (u.hunger) st.hunger = clamp(st.hunger + u.hunger * (sick ? 0.5 : 1), 0, 100);
   if (u.thirst) st.thirst = clamp(st.thirst + u.thirst, 0, 100);

@@ -40,7 +40,7 @@ const CONFIG = {
   mindPet: 3, mindDogLeft: 20, mindDogScared: 10,
   toolPower: { fireaxe: 2 },            // 한 번 휘두를 때 들어가는 힘 (없으면 1)
   treeHits: 4, treeWood: [2, 3], treeRegrowDays: 3, chopNoise: 22, branchChance: 0.7,
-  toolDurability: { axe: 40, pipe: 40, hammer: 30, shovel: 50, umbrella: 15 },
+  toolDurability: { rod: 30, axe: 40, pipe: 40, hammer: 30, shovel: 50, umbrella: 15 },
 
   // 가방과 시작 소지품 (C2 미결정: 임시값)
   bagSlots: 12,

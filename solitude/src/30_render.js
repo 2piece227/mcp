@@ -388,6 +388,7 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
       break;
     }
     case 'pole': ctx.fillStyle = '#5a5650'; ctx.fillRect(x, y - P * 6.5, Math.max(2, w), P * 6.7); ctx.fillStyle = '#2a2a2a'; ctx.fillRect(x - P * 0.6, y - P * 6.2, P * 1.5, 2); break;
+    case 'rock': ctx.fillStyle = '#6a665e'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2 - P * 0.2, w / 2, h / 2 + P * 0.2, 0, 0, 6.283); ctx.fill(); ctx.fillStyle = '#7c776d'; ctx.beginPath(); ctx.ellipse(x + w / 2 - w * 0.1, y + h / 2 - P * 0.35, w / 3, h / 3, 0, 0, 6.283); ctx.fill(); break;
     case 'bench': ctx.fillStyle = '#6a5440'; ctx.fillRect(x, y - P * 0.5, w, h * 0.6); ctx.fillStyle = '#4a3a2c'; ctx.fillRect(x, y - P * 0.8, w, 3); break;
     case 'sign': ctx.fillStyle = '#6a6a66'; ctx.fillRect(x, y - P * 2.4, 2, P * 2.5); ctx.fillStyle = '#4f6a7a'; ctx.fillRect(x - P * 0.4, y - P * 2.6, P * 0.9, P * 0.6); break;
     case 'weeds': ctx.fillStyle = '#56653b'; ctx.fillRect(x, y, w * 0.8, h * 0.7); ctx.fillStyle = '#62713f'; ctx.fillRect(x + w * 0.2, y - 3, w * 0.4, 4); break;

@@ -75,7 +75,8 @@ function buildToggle(game) {
 function buildUpdate(game, inp) {
   const S = game.build; if (!S) return false;
   if (!game.inBaseArea(game.player.x, game.player.y, true)) { game.build = null; game.toast('거점을 벗어나 짓기를 멈췄다.'); return false; }
-  for (let i = 0; i < 9; i++) if (inp.hit('Digit' + (i + 1)) && BUILD[i]) S.sel = i;
+  for (let i = 0; i < 10; i++) if (inp.hit('Digit' + ((i + 1) % 10)) && BUILD[i]) S.sel = i;
+  { const L = buildCardLayout(); for (const c of inp.clicks) if (c.button === 0) for (let i = 0; i < BUILD.length; i++) { const q = buildCardPos(L, i); if (inp.mouse.x >= q.x && inp.mouse.x <= q.x + L.cw && inp.mouse.y >= q.y && inp.mouse.y <= q.y + L.ch) { S.sel = i; c.card = true; } } }
   if (inp.wheel) S.sel = (S.sel + (inp.wheel > 0 ? 1 : -1) + BUILD.length) % BUILD.length;
   if (inp.hit('KeyR')) S.rot = !S.rot;
   if (inp.hit('Escape')) { game.build = null; return true; }
@@ -92,6 +93,7 @@ function buildUpdate(game, inp) {
   let used = false;
   for (const c of inp.clicks) {
     if (c.button === 2) { game.build = null; return true; }
+    if (c.card) { used = true; continue; }
     if (c.button !== 0 || c.ui) continue;
     used = true;
     if (S.why) { game.say(S.why); SND.play('boop'); continue; }
@@ -133,6 +135,8 @@ function placeObject(game, o) {
 
 function demolish(game, o) {
   if (o.kind === 'storage' && o.items && o.items.length) { game.say('보관함을 먼저 비워야 한다.'); return; }
+  if ((o.kind === 'woodpile' && o.wood) || (o.kind === 'rack' && (o.fish.length || o.dried))) { game.say('안에 든 것부터 꺼내야 한다.'); return; }
+  if (game.sitting && game.sitting.o === o) standUp(game);
   if (objSolid(o)) applyObjCollision(game, o, false);
   game.objects = game.objects.filter(q => q !== o);
   const B = BUILD_BY[o.kind];
@@ -143,11 +147,13 @@ function demolish(game, o) {
 
 // 문·횃대 상호작용
 function buildObjectLabel(game, o) {
+  const ll = lifeObjectLabel(game, o); if (ll) return ll;
   if (o.kind === 'gate') return o.open ? '문 닫기' : '문 열기';
   if (o.kind === 'torchpost') return game.bag.has('wood') ? `나무 넣기 (${Math.round(o.fuel)}시간)` : `횃대 (${Math.round(o.fuel)}시간)`;
   return null;
 }
 function buildUseObject(game, o) {
+  if (lifeUseObject(game, o)) return true;
   if (o.kind === 'gate') {
     if (o.open) { // 문 자리에 누가 서 있으면 닫히지 않는다
       const r = objRect(o), p = game.player;
@@ -165,7 +171,7 @@ function buildUseObject(game, o) {
 }
 function torchLit(game, o) { const h = game.hour(); return o.kind === 'torchpost' && o.fuel > 0 && (h >= 18.5 || h < 6); }
 // 게임 시간 흐름 (gh = 지난 게임 시간)
-function buildTick(game, gh) { for (const o of game.objects) if (torchLit(game, o)) o.fuel = Math.max(0, o.fuel - gh); }
+function buildTick(game, gh) { for (const o of game.objects) if (torchLit(game, o)) o.fuel = Math.max(0, o.fuel - gh); lifeTick(game, gh); }
 // 비가림 천막 아래인가
 function underShelter(game, x, y) { return game.objects.some(o => o.kind === 'shelter' && (r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.d + 0.3)(objRect(o))); }
 
@@ -208,7 +214,7 @@ function drawBuildPiece(ctx, o, sx, sy, P, game) {
       return false; // 작물은 원래 그림에 맡긴다
     }
   }
-  return false;
+  return drawLifePiece(ctx, o, sx, sy, P, game);
 }
 
 // 짓기 모드: 놓을 자리 미리 보기 (월드 위)
@@ -225,31 +231,33 @@ function buildDrawWorld(game, g, view) {
   g.restore();
 }
 
-// 짓기 모드: 아래쪽 목록 (UI)
+// 짓기 모드: 아래쪽 목록 (UI) — 두 줄
+function buildCardLayout() { const per = Math.ceil(BUILD.length / 2), cw = 146, ch = 88, gap = 8, W = per * (cw + gap) - gap, H = ch * 2 + gap; return { per, cw, ch, gap, W, H, x0: (1920 - W) / 2, y0: 74 }; } // 화면 위쪽 (놓을 자리는 플레이어 둘레라 가리지 않게)
+function buildCardPos(L, i) { return { x: L.x0 + (i % L.per) * (L.cw + L.gap), y: L.y0 + Math.floor(i / L.per) * (L.ch + L.gap) }; }
 function buildDrawUI(game, g) {
   const S = game.build; if (!S) return;
-  const n = BUILD.length, cw = 150, ch = 96, gap = 8, W = n * (cw + gap) - gap, x0 = (1920 - W) / 2, y0 = 1080 - 140 - ch - 60;
+  const L = buildCardLayout(), { cw, ch, W, x0 } = L, y0 = L.y0;
   g.save();
-  g.fillStyle = 'rgba(16,15,13,0.82)'; roundRect(g, x0 - 16, y0 - 50, W + 32, ch + 100, 10); g.fill();
+  g.fillStyle = 'rgba(16,15,13,0.82)'; roundRect(g, x0 - 16, y0 - 50, W + 32, L.H + 100, 10); g.fill();
   g.font = `600 20px ${UI_FONT_BODY}`; g.fillStyle = UI.accent; g.textBaseline = 'top'; g.textAlign = 'left';
   g.fillText('짓기 · 텐트 곁 (점선 원 안)', x0, y0 - 38);
   g.font = `400 15px ${UI_FONT_BODY}`; g.fillStyle = UI.dim; g.textAlign = 'right';
-  g.fillText('숫자·휠 고르기 · R 돌리기 · 왼쪽 클릭 짓기 · X 허물기 · B/오른쪽 클릭 닫기', x0 + W, y0 - 34); g.textAlign = 'left';
+  g.fillText('숫자·휠·클릭 고르기 · R 돌리기 · 왼쪽 클릭 짓기 · X 허물기 · B/오른쪽 클릭 닫기', x0 + W, y0 - 34); g.textAlign = 'left';
   BUILD.forEach((B, i) => {
-    const x = x0 + i * (cw + gap), ok = buildCanAfford(game, B), sel = i === S.sel;
+    const { x, y: cy } = buildCardPos(L, i), ok = buildCanAfford(game, B), sel = i === S.sel, y0 = cy;
     g.fillStyle = sel ? 'rgba(216,181,106,0.22)' : 'rgba(255,255,255,0.04)'; roundRect(g, x, y0, cw, ch, 6); g.fill();
     if (sel) { g.strokeStyle = UI.accent; g.lineWidth = 2; roundRect(g, x, y0, cw, ch, 6); g.stroke(); }
     g.globalAlpha = ok ? 1 : 0.45;
-    g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; g.fillText(String(i + 1), x + 8, y0 + 6);
+    g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; if (i < 10) g.fillText(String((i + 1) % 10), x + 8, y0 + 6);
     g.fillStyle = UI.text; g.font = `600 18px ${UI_FONT_BODY}`; g.fillText(B.name, x + 24, y0 + 6);
     g.font = `400 14px ${UI_FONT_BODY}`; let ny = y0 + 34;
     for (const [id, k] of Object.entries(B.need)) { const have = game.bag.count(id); g.fillStyle = have >= k ? UI.text : UI.danger; g.fillText(`${ITEMS[id].name} ${have}/${k}`, x + 10, ny); ny += 18; }
-    if (B.bench) { g.fillStyle = UI.dim; g.fillText('작업대 곁', x + 10, y0 + ch - 20); }
+    if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('작업대', x + cw - 6, y0 + 8); g.textAlign = 'left'; }
     g.globalAlpha = 1;
   });
   const B = BUILD[S.sel];
   g.font = `400 17px ${UI_FONT_BODY}`; g.fillStyle = S.why ? UI.danger : UI.text;
-  g.fillText(S.why ? `${B.name}: ${S.why}` : `${B.name} — ${B.desc}`, x0, y0 + ch + 14);
-  if (S.hover) { g.textAlign = 'right'; g.fillStyle = UI.dim; g.fillText(`X: ${OBJ_NAME[S.hover.kind] || ''} 허물기`, x0 + W, y0 + ch + 14); }
+  g.fillText(S.why ? `${B.name}: ${S.why}` : `${B.name} — ${B.desc}`, x0, y0 + L.H + 14);
+  if (S.hover) { g.textAlign = 'right'; g.fillStyle = UI.dim; g.fillText(`X: ${OBJ_NAME[S.hover.kind] || ''} 허물기`, x0 + W, y0 + L.H + 14); }
   g.restore();
 }
