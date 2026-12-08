@@ -111,6 +111,7 @@ class Hud {
     // 아래 오른쪽: 랜턴과 건전지 잔량
     {
       const lx = 1920 - 24 - 150, ly = 1080 - 24 - 64, L = game.lantern;
+      if (L.have) {
       panel(g, lx, ly, 150, 64);
       g.fillStyle = L.on ? UI.accent : UI.dim; g.fillRect(lx + 18, ly + 18, 18, 26); g.fillStyle = '#2a2a26'; g.fillRect(lx + 22, ly + 12, 10, 6);
       if (L.on) { g.fillStyle = 'rgba(216,181,106,0.25)'; g.beginPath(); g.arc(lx + 27, ly + 31, 20, 0, 6.283); g.fill(); }
@@ -118,6 +119,7 @@ class Hud {
       g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(lx + 50, ly + 22, 84, 8);
       g.fillStyle = frac < 0.1 ? UI.danger : UI.accent; g.fillRect(lx + 50, ly + 22, 84 * clamp(frac, 0, 1), 8);
       g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(`F  여분 ${L.spare}`, lx + 50, ly + 36);
+      }
     }
     // 위 가운데: 동 진입 배너
     if (this.banner) {
@@ -149,8 +151,8 @@ class Hud {
       }
     }
     // 안내 문구 (아래 가운데, 약 7초)
-    if (game.hint && game.realTime - game.hint.t0 < 7) {
-      const a = Math.min(1, (7 - (game.realTime - game.hint.t0)) / 0.8);
+    if (game.hint && (game.hint.sticky || game.realTime - game.hint.t0 < 7)) {
+      const a = game.hint.sticky ? 1 : Math.min(1, (7 - (game.realTime - game.hint.t0)) / 0.8);
       g.globalAlpha = a; g.font = `400 18px ${UI_FONT_BODY}`;
       const w = g.measureText(game.hint.text).width + 40;
       panel(g, 960 - w / 2, 1080 - 24 - 64 - 56, w, 40);

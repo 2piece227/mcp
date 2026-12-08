@@ -29,7 +29,7 @@ function findInteractable(game) {
     if (Math.abs(b.x + b.w / 2 - p.x) > 30 || Math.abs(b.y + b.d - p.y) > 4) continue;
     consider({ type: 'bldg', o: b, x: b.x + b.w / 2, y: b.y + b.d }, b.x + b.w / 2, b.y + b.d + 0.4);
   }
-  for (const pr of game.nearbyProps) if (pr.searchable) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.y + pr.h + 0.3);
+  for (const pr of game.nearbyProps) if ((pr.searchable || pr.act) && !pr.gone) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
   for (const d of game.drops) consider({ type: 'drop', o: d, x: d.x, y: d.y }, d.x, d.y);
   for (const o of game.objects) consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, o.y);
   return best;
@@ -40,6 +40,7 @@ function interactLabel(game, t) {
   if (t.type === 'obj') return objectLabel(game, t.o);
   if (t.type === 'river') return t.icy ? '강이 얼었다' : '강물 뜨기';
   if (t.type === 'sky') return '하늘 보기';
+  if (t.type === 'prop' && t.o.act) return t.o.actLabel;
   if (t.type === 'prop') return t.o.searched ? '다시 열기' : '뒤지기';
   const b = t.o;
   if (b.isBase && game.canSleep()) return '잠자기';

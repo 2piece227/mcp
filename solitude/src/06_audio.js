@@ -81,6 +81,13 @@ class SoundEngine {
       case 'craft': for (let i = 0; i < 3; i++) this.burst({ freq: 1200 + i * 300, q: 3, dur: 0.06, gain: 0.06, delay: i * 0.12 }); break;
       case 'fire': this.burst({ freq: 2000, q: 0.5, dur: 0.4, gain: 0.05, attack: 0.1 }); break;
       case 'hurt': this.burst({ type: 'lowpass', freq: 400, dur: 0.25, gain: 0.2, buf: 'brown' }); break;
+      // 연구소 철문: 쾅 닫힘 / 잠긴 손잡이 / 타이틀
+      case 'slam':
+        this.burst({ type: 'lowpass', freq: 160, dur: 0.6, gain: 0.5, buf: 'brown' }); this.burst({ type: 'lowpass', freq: 420, dur: 0.25, gain: 0.25, buf: 'brown' });
+        this.tone({ freq: 196, to: 180, dur: 1.4, gain: 0.05, type: 'triangle', delay: 0.02 }); this.tone({ freq: 523, to: 500, dur: 0.9, gain: 0.02, delay: 0.03 });
+        for (let i = 0; i < 4; i++) this.burst({ freq: 2400 + i * 300, q: 6, dur: 0.05, gain: 0.03, delay: 0.25 + i * 0.07 }); break;
+      case 'rattle': for (let i = 0; i < 5; i++) this.burst({ freq: 1600 + Math.random() * 600, q: 5, dur: 0.04, gain: 0.05, delay: i * 0.08 }); this.burst({ type: 'lowpass', freq: 250, dur: 0.15, gain: 0.1, buf: 'brown', delay: 0.42 }); break;
+      case 'title': [[220, 0], [330, 0.4], [440, 0.9], [554, 1.5], [659, 2.2]].forEach(([f, d]) => this.tone({ freq: f, dur: 5 - d, gain: 0.04, delay: d })); this.tone({ freq: 110, dur: 6, gain: 0.05, delay: 0 }); break;
       // 환청: 먼 발소리, 라디오 잡음 (느낌만)
       case 'phantomSteps': { const pan = Math.random() < 0.5 ? -0.8 : 0.8; for (let i = 0; i < 4; i++) this.burst({ freq: 1300, q: 1.2, dur: 0.05, gain: 0.025, pan, delay: i * 0.45 }); break; }
       case 'phantomRadio': this.burst({ freq: 1800, q: 0.6, dur: 0.9, gain: 0.03, attack: 0.15, pan: Math.random() * 1.6 - 0.8 }); break;

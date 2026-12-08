@@ -1,0 +1,150 @@
+// 시작 튜토리얼 (2026-12-08): 꺼진 연구소에서 눈을 뜬다 → 빛나는 손전등 → 비상구 → 철문이 쾅 닫힘
+// → 산 중턱을 내려가다 도시가 내려다보이는 곳에서 타이틀 「Solitude」.
+// phase: lab(시간 멈춤) → outside → title(입력 잠김, 카메라가 도시를 비춘다) → done
+const INTRO_HINTS = {
+  lab: '빛나는 손전등에 다가가 E',
+  lab2: 'F 손전등 켜기·끄기 · 비상구를 찾아 밖으로',
+  done: 'WASD 이동 · Shift 달리기 · E 상호작용 · Tab 가방 · Q 혼잣말 · 강변 캠핑장의 노란 원 = 내 텐트(거점)',
+};
+const INTRO_TITLE_SEC = 7.5;   // 타이틀 연출 길이(실제 초)
+const INTRO_VIEW = { x: 128, y: 138 }; const INTRO_ZOOM = 0.3; // 타이틀 때 카메라가 내려다보는 곳 (도시 가운데)
+
+function introStart(game) {
+  const L = game.map.lab;
+  game.intro = { phase: 'lab', t: 0, fadeIn: 2.2 };
+  game.player.x = L.start.x; game.player.y = L.start.y; game.player.dir = 'south';
+  game.cam.x = game.player.x; game.cam.y = game.player.y - 0.9;
+  game.lantern.have = false; game.lantern.on = false;
+  game.gameMinutes = CONFIG.dayStartHour * 60;
+  game.hint = null; game.speech = null;
+  game.hintsShown.add('start'); // 일반 시작 안내는 타이틀 뒤에
+}
+function introActive(game) { return !!game.intro && game.intro.phase !== 'done'; }
+function inLab(game) { const L = game.map.lab, p = game.player; return !!L && p.x >= L.x0 - 1 && p.x <= L.x1 + 1 && p.y >= L.y0 - 1 && p.y <= L.y1 + 1; }
+function introTimeFrozen(game) { return !!game.intro && (game.intro.phase === 'lab' || game.intro.phase === 'title'); }
+
+// 연구소·철문 소품의 상호작용 (E)
+function introAct(game, o) {
+  switch (o.act) {
+    case 'flashlight': {
+      o.gone = true;
+      game.lantern.have = true; game.lantern.on = true; game.lantern.charge = CONFIG.lanternHours;
+      SND.play('pickup'); SND.play('lantern');
+      game.say('손전등이다. 아직 불이 들어온다.');
+      game.hint = { text: INTRO_HINTS.lab2, t0: game.realTime, sticky: true };
+      return;
+    }
+    case 'elevator': game.say(game.lantern.have ? '버튼을 눌러도 아무 반응이 없다. 전기가 끊겼다.' : '어두워서 잘 보이지 않는다.'); SND.play('click'); return;
+    case 'labexit':
+      if (!game.lantern.have) { game.say('너무 어둡다. 저기 빛나는 것부터…'); return; }
+      game.intro.exitT = 0; SND.play('open'); return; // 페이드 후 밖으로 (introUpdate)
+    case 'labdoor':
+      SND.play('rattle');
+      game.say(game.intro && game.intro.slamSaid ? '꿈쩍도 하지 않는다.' : '열리지 않는다.');
+      return;
+  }
+}
+
+// 매 프레임 (game.update 안에서 이동 처리 뒤에 부른다). true를 돌려주면 이동 입력을 막는다
+function introUpdate(game, dt) {
+  const I = game.intro; if (!I || I.phase === 'done') return false;
+  I.t += dt;
+  if (I.fadeIn > 0) I.fadeIn = Math.max(0, I.fadeIn - dt);
+  if (I.phase === 'lab') {
+    if (!I.saidWake && I.t > 1.2) { I.saidWake = true; game.say('…여기가 어디지.'); }
+    if (!I.hinted && I.t > 2.6) { I.hinted = true; game.hint = { text: INTRO_HINTS.lab, t0: game.realTime, sticky: true }; }
+    if (I.exitT != null) { // 비상구: 어두워졌다가 밖에서 밝아진다
+      I.exitT += dt; game.fade = Math.min(1, I.exitT / 0.7);
+      if (I.exitT >= 0.8) {
+        const L = game.map.lab; game.player.x = L.exitTo.x; game.player.y = L.exitTo.y; game.player.dir = 'south';
+        game.cam.x = game.player.x; game.cam.y = game.player.y - 0.9;
+        game.gameMinutes = CONFIG.dayStartHour * 60 + 30; // 새벽 06:30
+        I.phase = 'outside'; I.t = 0; I.exitT = null; I.slamT = 0.9; game.hint = null;
+      }
+      return true;
+    }
+    return false;
+  }
+  if (I.phase === 'outside') {
+    game.fade = Math.max(0, game.fade - dt * 1.5);
+    if (I.slamT != null) {
+      I.slamT -= dt;
+      if (I.slamT <= 0) { I.slamT = null; SND.play('slam'); game.shake = 0.5; I.slamSaid = true; game.say('…!'); I.sayLater = 1.6; }
+    }
+    if (I.sayLater != null) { I.sayLater -= dt; if (I.sayLater <= 0) { I.sayLater = null; game.say('문이 닫혔다. …돌아갈 수 없다.'); } }
+    // 등산로를 조금 내려와 도시가 내려다보이는 곳: 타이틀
+    if (game.player.y > 27 && I.slamT == null) { I.phase = 'title'; I.t = 0; I.from = { x: game.cam.x, y: game.cam.y }; game.player.moving = false; SND.play('title'); }
+    return false;
+  }
+  if (I.phase === 'title') {
+    game.player.moving = false;
+    const skip = I.t > 2 && (game.input.hit('Enter') || game.input.hit('Escape') || game.input.hit('Space'));
+    if (I.t >= INTRO_TITLE_SEC || skip) {
+      I.phase = 'done'; game.cam.zoom = CONFIG.zoomDefault;
+      game.hint = { text: INTRO_HINTS.done, t0: game.realTime };
+      game.say('일단 내려가 보자.');
+      game.currentPlace = null; game.hud.lastBannerAt = -999;
+    }
+    return true;
+  }
+  return false;
+}
+
+// 카메라 (game.update의 카메라 계산 뒤에 덮어쓴다)
+function introCamera(game) {
+  const I = game.intro; if (!I || I.phase !== 'title') return;
+  const t = I.t, k = t < 2.5 ? smooth(t / 2.5) : t < INTRO_TITLE_SEC - 1.6 ? 1 : 1 - smooth((t - (INTRO_TITLE_SEC - 1.6)) / 1.6);
+  game.cam.zoom = lerp(1, INTRO_ZOOM, k);
+  const p = game.player, tx = lerp(p.x, INTRO_VIEW.x, k), ty = lerp(p.y - 0.9, INTRO_VIEW.y, k);
+  const P = CONFIG.ppm * game.cam.zoom, hw = CONFIG.viewW / 2 / P, hh = CONFIG.viewH / 2 / P;
+  game.cam.x = clamp(tx, hw, FIXED.townW - hw); game.cam.y = clamp(ty, hh, game.map.H - hh);
+}
+function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
+// 연구소 안의 빛: 붉은 비상등과 바닥에서 빛나는 손전등
+function introLights(game, lights) {
+  if (!inLab(game)) return;
+  const fl = game.map.props.find(p => p.act === 'flashlight' && !p.gone);
+  if (fl) lights.push({ x: fl.x + 0.4, y: fl.y + 0.2, r: 1.6 + Math.sin(game.realTime * 3) * 0.25 });
+  lights.push({ x: 340, y: 14.8, r: Math.sin(game.realTime * 2.2) > 0.2 ? 3.2 : 1.2 });
+}
+function introDrawWorld(game, g, view) {
+  if (!inLab(game)) return;
+  const on = Math.sin(game.realTime * 2.2) > 0.2;
+  if (on) { // 비상등 붉은 빛
+    const x = (340 - view.left) * view.P, y = (14.8 - view.top) * view.P, r = 4 * view.P;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r); grd.addColorStop(0, 'rgba(200,30,20,0.35)'); grd.addColorStop(1, 'rgba(200,30,20,0)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = grd; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#ff5040'; g.fillRect(Math.round(x - 4), Math.round(y - view.P * 2.6), 8, 4);
+  }
+  const fl = game.map.props.find(p => p.act === 'flashlight' && !p.gone);
+  if (fl) { // 손전등에서 나오는 빛줄기
+    const x = (fl.x + 0.8 - view.left) * view.P, y = (fl.y + 0.25 - view.top) * view.P, a = 0.35 + Math.sin(game.realTime * 3) * 0.1;
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,235,170,${a})`;
+    g.beginPath(); g.moveTo(x, y - 2); g.lineTo(x + view.P * 2.6, y - view.P * 0.7); g.lineTo(x + view.P * 2.6, y + view.P * 0.7); g.closePath(); g.fill();
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+// UI: 처음 깨어날 때 검은 화면에서 밝아짐, 타이틀 글자
+function introDrawUI(game, g) {
+  const I = game.intro; if (!I) return;
+  if (I.fadeIn > 0) { g.fillStyle = `rgba(0,0,0,${clamp(I.fadeIn / 2.2, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
+  if (I.phase !== 'title') return;
+  const t = I.t, T = INTRO_TITLE_SEC;
+  const a = t < 2.2 ? 0 : t < 3.8 ? (t - 2.2) / 1.6 : t < T - 1.4 ? 1 : Math.max(0, (T - t) / 1.4);
+  // 위아래 영화 띠
+  const bar = 110 * smooth(Math.min(t / 1.2, (T - t) / 1.2));
+  g.fillStyle = '#000'; g.fillRect(0, 0, 1920, bar); g.fillRect(0, 1080 - bar, 1920, bar);
+  if (a <= 0) return;
+  g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = 18;
+  g.fillStyle = '#efe8d6'; g.font = `300 148px ${UI_FONT_TITLE}`;
+  if ('letterSpacing' in g) g.letterSpacing = '18px';
+  g.fillText('Solitude', 960, 470);
+  if ('letterSpacing' in g) g.letterSpacing = '6px';
+  g.font = `400 30px ${UI_FONT_TITLE}`; g.fillStyle = 'rgba(239,232,214,0.85)';
+  g.fillText('하나시 · 인구 0명', 960, 590);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  g.restore();
+}

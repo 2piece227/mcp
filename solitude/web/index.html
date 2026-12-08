@@ -11,7 +11,7 @@
 <script src="../dist/solitude.js"></script>
 <script>
   const q = new URLSearchParams(location.search);
-  const game = new SolitudeGame({ seed: q.has('seed') ? +q.get('seed') : undefined, debug: q.has('debug') });
+  const game = new SolitudeGame({ seed: q.has('seed') ? +q.get('seed') : undefined, debug: q.has('debug'), intro: q.has('intro') ? true : undefined });
   game.input.viewRect = () => { const r = document.getElementById("stage").getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
   window.game = game;
   game.worldCanvas.className = 'world';

@@ -13,6 +13,7 @@ class SolitudeGame {
     this.debug = !!opts.debug;
     this.realTime = 0; this.fps = 60;
     this.light = new LightLayer(CONFIG.viewW, CONFIG.viewH);
+    this.introEnabled = opts.intro != null ? !!opts.intro : opts.seed == null; // 개발용 시드 시작은 튜토리얼을 건너뛴다
     this.weather = new Weather(CONFIG.viewW, CONFIG.viewH);
     this.newRun(opts.seed != null ? opts.seed : randomSeed());
     this.title = new TitleScreen(this);
@@ -30,7 +31,7 @@ class SolitudeGame {
     this.day = 1; this.gameMinutes = CONFIG.dayStartHour * 60; this.timeScale = 1;
     this.stats = { ...CONFIG.startStats };
     this.status = { sick: 0, wound: 0, warm: 0, tired: false }; // 남은 게임시간
-    this.lantern = { on: false, charge: CONFIG.lanternHours, spare: 0 };
+    this.lantern = { on: false, charge: CONFIG.lanternHours, spare: 0, have: true };
     this.bag = new Bag(CONFIG.bagSlots);
     for (const [id, n] of CONFIG.startItems) this.bag.add(id, n);
     this.quick = [0, 1, null, null, null]; this.quickSel = 0;   // 퀵슬롯 = 가방 칸 번호
@@ -50,7 +51,9 @@ class SolitudeGame {
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
     this.mode = 'play';
     this.hint = null; this.hintsShown = new Set();
+    this.intro = null; this.shake = 0;
     if (!loading) { this.say('또 하루가 시작됐다.'); this.showHint('start'); }
+    if (!loading && this.introEnabled && this.map.lab) introStart(this);
   }
 
   showHint(key) {
@@ -350,7 +353,7 @@ class SolitudeGame {
     this.cam.zoom = zl[zi];
 
     // 시간 (창이 열려 있어도 흐른다)
-    const gh = dt * this.timeScale / CONFIG.secPerGameHour;
+    const gh = introTimeFrozen(this) ? 0 : dt * this.timeScale / CONFIG.secPerGameHour;
     const before = this.gameMinutes;
     this.gameMinutes += gh * 60;
     if (before < 24 * 60 && this.gameMinutes >= 24 * 60 && this.cardsDay !== this.day) { this.gameMinutes = 24 * 60; this.openCards(); }
@@ -385,7 +388,8 @@ class SolitudeGame {
     if (this.day === 1 && hr >= 8 && !this.hintsShown.has('search')) this.showHint('search');
 
     // 랜턴 (F): 건전지 1개로 16게임시간
-    if (inp.hit('KeyF')) {
+    if (inp.hit('KeyF') && !this.lantern.have) this.say('손전등이 없다.');
+    else if (inp.hit('KeyF')) {
       SND.play('lantern');
       if (this.lantern.on) this.lantern.on = false;
       else if (this.lantern.charge > 0 || this.lantern.spare > 0) this.lantern.on = true;
@@ -429,13 +433,14 @@ class SolitudeGame {
 
     // 이동 (창을 열어도 움직일 수 있다. 뒤지는 중에 움직이면 취소)
     const p = this.player;
-    p.update(dt, inp, this.map);
+    const introLock = introUpdate(this, dt);
+    if (introLock) p.moving = false; else p.update(dt, inp, this.map);
     const stCap = this.status.tired ? 60 : this.status.infect === true ? 70 : 100;
     p.stamina = Math.min(p.stamina, stCap);
     const regenMul = (this.status.flu > 0 || this.status.hot) ? 0.5 : 1;
     if (p.running) p.stamina = Math.max(0, p.stamina - CONFIG.runStamina * dt);
     else p.stamina = Math.min(stCap, p.stamina + (p.moving ? 3 : 8) * dt * regenMul);
-    this.minimap.reveal(p.x, p.y);
+    if (!inLab(this)) this.minimap.reveal(p.x, p.y);
     this.nearbyProps = this.renderer.propsNear(p.x, p.y, 4);
 
     // 상호작용
@@ -459,8 +464,9 @@ class SolitudeGame {
     }
     const dogNear = this.animals.list.find(a => (a.kind === 'lone' || a.kind === 'friend') && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < (a.kind === 'lone' ? 6 : 2.4));
     this.dogTarget = dogNear || null;
-    if (inp.hit('KeyE')) {
+    if (inp.hit('KeyE') && !introLock) {
       if (this.ui.open === 'container') this.ui.open = null;
+      else if (this.target && this.target.type === 'prop' && this.target.o.act) introAct(this, this.target.o);
       else if (dogNear && !this.search) this.animals.interact(dogNear);
       else if (!this.search && this.target) {
         const t = this.target, label = interactLabel(this, t);
@@ -490,10 +496,12 @@ class SolitudeGame {
     this.cam.x = lerp(this.cam.x, p.x, k); this.cam.y = lerp(this.cam.y, p.y - 0.9, k);
     const P = CONFIG.ppm * this.cam.zoom, hw = CONFIG.viewW / 2 / P, hh = CONFIG.viewH / 2 / P;
     this.cam.x = clamp(this.cam.x, hw, this.map.W - hw); this.cam.y = clamp(this.cam.y, hh, this.map.H - hh);
+    introCamera(this);
+    if (this.shake > 0) { this.shake -= dt; this.cam.x += (Math.random() - 0.5) * 0.35 * this.shake / 0.5; this.cam.y += (Math.random() - 0.5) * 0.35 * this.shake / 0.5; }
 
     // 동 진입 배너 (경계에서 왔다 갔다 해도 연달아 뜨지 않게)
     const place = this.placeAt(p.x, p.y);
-    if (place && (!this.currentPlace || place.key !== this.currentPlace.key)) {
+    if (place && !introActive(this) && (!this.currentPlace || place.key !== this.currentPlace.key)) {
       const first = !this.currentPlace;
       this.currentPlace = place;
       if (first || this.realTime - this.hud.lastBannerAt >= CONFIG.bannerMinGap) {
@@ -520,6 +528,7 @@ class SolitudeGame {
     { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 거점 촛불
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
     if (this.status.torch > 0) lights.push({ x: this.player.x + 0.4, y: this.player.y - 1.2, r: CONFIG.torchRadius, flicker: true });
+    introLights(this, lights);
     VINE_LEVEL = Math.min(0.5, (this.day - 1) * 0.025);
     const L = lightAt(this.hour());
     const dtR = Math.min(0.05, this.realTime - (this.lastRenderT || this.realTime)); this.lastRenderT = this.realTime;
@@ -530,13 +539,16 @@ class SolitudeGame {
       if (wx < 0 || wy < 0 || wx >= m.W || wy >= m.H) return false;
       return OPEN.has(m.ground[(wy | 0) * m.W + (wx | 0)]) && !isBlocked(m, wx, wy);
     };
-    this.lightInfo = this.light.draw(g, this.hour(), lights, view, this.realTime, openSky);
+    this.lightInfo = this.light.draw(g, inLab(this) ? 0 : this.hour(), lights, view, this.realTime, openSky);
+    introDrawWorld(this, g, view);
     const season = seasonOf(this.day);
     if (season === 1) { g.fillStyle = 'rgba(170,110,50,0.07)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); }
     if (season === 2) { g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.25)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(150,170,200,0.08)'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); }
     this.mind.drawWorld(g, view, this.realTime, dtR);
     this.view = view;
-    this.hud.draw(this.uctx);
+    if (!(this.intro && this.intro.phase === 'title')) this.hud.draw(this.uctx);
+    else { this.uctx.clearRect(0, 0, this.uiCanvas.width, this.uiCanvas.height); this.ui.regions = []; }
+    this.uctx.save(); this.uctx.scale(this.uiCanvas.width / 1920, this.uiCanvas.height / 1080); introDrawUI(this, this.uctx); this.uctx.restore();
   }
 }
 

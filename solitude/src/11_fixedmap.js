@@ -10,10 +10,12 @@
 //     186 ├══ 강 (막힌 다리 x=60, 건널 수 있는 다리 x=217) ══════════════════════┤
 //     206 ├ 철길동: 주말농장·비닐하우스 · 공장 · 철길                               ┤
 //     228 └────────────────────────────────────────────────────────────────────┘
-const FIXED = { W: 320, H: 240, M: 12, riverC: 196, riverHalf: 7 };
+const FIXED = { W: 360, H: 240, M: 12, townW: 320, riverC: 196, riverHalf: 7 };
+// 연구소 내부(시작 방): 도시 동쪽 숲 너머 따로 막힌 방. 출구로 나가면 별빛동 산 중턱 철문 앞으로 옮겨진다
+const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 333, y: 22 }, exitTo: { x: 31, y: 17.6 }, outDoor: { x: 29, y: 13, w: 4, h: 2 } };
 
 function buildFixedMap(seed) {
-  const { W, H, M } = FIXED, R = makeRng(20261208); // 배치는 늘 같다 (물건 내용만 판마다 seed로 바뀐다)
+  const { W, H, M } = FIXED, TW = FIXED.townW, R = makeRng(20261208); // 배치는 늘 같다 (물건 내용만 판마다 seed로 바뀐다)
   const ground = new Uint8Array(W * H);
   const idx = (x, y) => y * W + x;
   const setG = (x, y, g) => { if (x >= 0 && y >= 0 && x < W && y < H) ground[idx(x, y)] = g; };
@@ -30,13 +32,13 @@ function buildFixedMap(seed) {
   const edge = (i, k) => Math.round(Math.sin(i * 0.09 + k) * 2 + Math.sin(i * 0.031 + k * 3) * 2);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const m = M + edge(x + y, 5);
-    if (x < m || y < m || x >= W - m || y >= H - m) setG(x, y, G.FOREST);
+    if (x < m || y < m || x >= TW - m || y >= H - m) setG(x, y, G.FOREST);
   }
 
   // 2. 강
   const RC = FIXED.riverC, RH = FIXED.riverHalf;
   const riverY = x => RC + 2.5 * Math.sin(x * 0.021 + 1.2);
-  for (let x = 0; x < W; x++) {
+  for (let x = 0; x < TW; x++) {
     const c = riverY(x);
     for (let y = Math.floor(c - RH - 10); y <= Math.ceil(c + RH + 4); y++) {
       const ad = Math.abs(y - c), north = y < c;
@@ -72,13 +74,13 @@ function buildFixedMap(seed) {
   rect(12, 206, 296, 22, G.GRASS, g => g !== G.FOREST && notWater(g) && g !== G.BANK); // 철길동
 
   // 4. 길: 큰길(동서) · 골목길(동서) · 세로길 둘
-  rect(0, 150, W - M, 8, G.ASPHALT, notWater);              // 큰길 (서쪽 끝은 터널)
-  rect(12, 84, W - 24, 6, G.ASPHALT, notWater);              // 골목길
+  rect(0, 150, TW - M, 8, G.ASPHALT, notWater);              // 큰길 (서쪽 끝은 터널)
+  rect(12, 84, TW - 24, 6, G.ASPHALT, notWater);              // 골목길
   rect(104, 0, 8, 158, G.ASPHALT);                           // 세로 큰길 (북쪽 끝은 터널)
   rect(214, 12, 6, 174, G.ASPHALT, notWater);                // 세로길 → 다리
   rect(214, 204, 6, 18, G.ASPHALT, g => g !== G.FOREST);     // 다리 건너 농장길
   // 보도: 큰길 양쪽
-  rect(12, 148, W - 24, 2, G.SIDEWALK, g => g !== G.ASPHALT); rect(12, 158, W - 24, 2, G.SIDEWALK, g => g !== G.ASPHALT && g !== G.FOREST);
+  rect(12, 148, TW - 24, 2, G.SIDEWALK, g => g !== G.ASPHALT); rect(12, 158, TW - 24, 2, G.SIDEWALK, g => g !== G.ASPHALT && g !== G.FOREST);
 
   // 다리 2개
   const bridges = [];
@@ -103,6 +105,11 @@ function buildFixedMap(seed) {
   rect(28, 160, 78, 18, G.GRASS);             // 캠핑장 잔디
   rect(150, 208, 60, 12, G.FIELD);            // 주말농장 밭
   rect(150, 222, 158, 3, G.RAIL);             // 철길
+
+  // 연구소 안 (바닥만, 벽은 소품) · 산 중턱 철문 앞 길
+  rect(LAB.x0, LAB.y0, LAB.x1 - LAB.x0, LAB.y1 - LAB.y0, G.SIDEWALK);
+  rect(29, 9, 5, 22, G.LOT);                  // 철문 → 등산로
+  rect(27, 15, 9, 4, G.LOT);                  // 철문 앞 작은 마당
 
   // 6. 건물
   const buildings = [], props = [];
@@ -201,6 +208,19 @@ function buildFixedMap(seed) {
   // 철길동
   box('scarecrow', 178, 212, 1, 1, '허수아비', { hgt: 2, color: '#a08a5a' });
   box('tank', 248, 208, 4, 4, '물탱크', { hgt: 3, color: '#6a7a8a' });
+  // 연구소: 벽, 캡슐, 비상등, 손전등, 비상구 / 바깥 철문
+  const wall = (x, y, w, h, hgt) => add({ kind: 'labwall', x, y, w, h, hgt: hgt || 3, solid: true });
+  wall(LAB.x0 - 1, LAB.y0 - 1, LAB.x1 - LAB.x0 + 2, 1.2, 3.2);
+  wall(LAB.x0 - 1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1); wall(LAB.x1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1);
+  wall(LAB.x0 - 1, LAB.y1, 13, 1, 2); wall(LAB.x0 + 15, LAB.y1, LAB.x1 - LAB.x0 - 14, 1, 2);
+  box('capsule_open', 330, 17, 2.4, 3.4, '깨진 캡슐', { color: '#5f7078', hgt: 1.2 });
+  box('capsule', 336, 17, 2.4, 3.4, '빈 캡슐', { color: '#4a5258', hgt: 1.2 });
+  box('capsule', 342, 17, 2.4, 3.4, '빈 캡슐', { color: '#4a5258', hgt: 1.2 });
+  box('desk', 347, 26, 4, 1.6, '책상', { color: '#5a5048', hgt: 1 });
+  add({ kind: 'elevator', x: 349, y: 14.2, w: 4.5, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
+  add({ kind: 'flashlight', x: 337.6, y: 28.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 28.9 });
+  add({ kind: 'labexit', x: LAB.x0 + 12, y: LAB.y1 - 0.2, w: 3, h: 1.2, hgt: 2.4, solid: true, label: '비상구', color: '#3f6a4a', act: 'labexit', actLabel: '밖으로 나가기', iy: LAB.y1 - 0.9 });
+  add({ kind: 'labdoor', x: LAB.outDoor.x, y: LAB.outDoor.y, w: LAB.outDoor.w, h: LAB.outDoor.h, hgt: 3, solid: true, label: '연구소 철문', color: '#5a5e62', act: 'labdoor', actLabel: '문을 연다' });
   // 사람의 흔적: 집 앞
   const TRACE = ['trace_table', 'trace_laundry', 'trace_toy', 'trace_photo'];
   const traceAt = [[50, 83], [30, 101], [70, 118], [36, 149], [228, 83], [130, 59.5], [180, 158.5], [60, 57]];
@@ -216,6 +236,7 @@ function buildFixedMap(seed) {
   // 흩뿌림: 나무·전봇대·벤치·잡초 (건물·소품과 겹치지 않게)
   const occupied = (x, y, w, h) => buildings.some(b => x < b.x + b.w + 0.5 && b.x - 0.5 < x + w && y < b.y + b.d + 1.5 && b.y - 0.5 < y + h) || props.some(p => p.solid && x < p.x + p.w + 0.5 && p.x - 0.5 < x + w && y < p.y + p.h + 0.5 && p.y - 0.5 < y + h);
   for (let y = M; y < H - M; y += 2) for (let x = M; x < W - M; x += 2) {
+    if (x >= TW) continue;
     const g = getG(x, y), r = hash2(x, y, 4242);
     if (g === G.SIDEWALK) { if (r < 0.08 && !occupied(x, y, 1, 1)) add({ kind: 'tree', x: x + 0.25, y: y + 0.25, w: 0.5, h: 0.5, hgt: 5, solid: true }); else if (r < 0.12 && !occupied(x, y, 1, 1)) add({ kind: 'pole', x: x + 0.35, y: y + 0.35, w: 0.3, h: 0.3, hgt: 7, solid: true }); }
     else if (g === G.GRASS || g === G.PARK) {
@@ -229,7 +250,7 @@ function buildFixedMap(seed) {
   }
 
   const start = { x: base.x + base.w / 2, y: base.y + base.d + 1.2 };
-  const map = { W, H, ground, regions, buildings, props, start, base, startRegion: regions[6], riverY, bridges, tunnels, G, fixed: true };
+  const map = { W, H, ground, regions, buildings, props, start, base, startRegion: regions[6], riverY, bridges, tunnels, G, fixed: true, lab: LAB };
   buildCollision(map);
   map.valid = validate(map);
   map.seed = seed; map.genTries = 0;

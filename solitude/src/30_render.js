@@ -345,6 +345,7 @@ function propSprite(p) {
 }
 
 function drawProp(ctx, p, sx, sy, P, alpha) {
+  if (p.gone) return;
   ctx.globalAlpha = alpha;
   const spr = propSprite(p);
   if (spr) { // 발(아래 가운데)을 바닥 면적 아래 가운데에 맞춘다
@@ -366,6 +367,13 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
       break;
     }
     case 'wreck': ctx.fillStyle = '#2b2725'; ctx.fillRect(x, y - P * 0.4, w, h); ctx.fillStyle = '#4a3a30'; ctx.fillRect(x + 3, y, w - 6, 3); break;
+    case 'labwall': { // 연구소 벽: 짙은 콘크리트, 윗면은 조금 밝게
+      const hh = P * (p.hgt || 3);
+      ctx.fillStyle = '#23262a'; ctx.fillRect(x, y - hh, w, h + hh);
+      ctx.fillStyle = '#34383d'; ctx.fillRect(x, y - hh, w, Math.min(h, P * 0.6));
+      ctx.fillStyle = '#1a1c1f'; ctx.fillRect(x, y + h - 3, w, 3);
+      break;
+    }
     case 'tree': {
       ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x, y - P * 2.2, w, P * 2.4);
       ctx.fillStyle = '#3c4a30'; ctx.beginPath(); ctx.arc(x + w / 2, y - P * 3.2, P * 1.6, 0, 6.283); ctx.fill();
