@@ -251,7 +251,11 @@ function buildFixedMap(seed) {
 
   const start = { x: base.x + base.w / 2, y: base.y + base.d + 1.2 };
   const rooms = addInteriorRooms({ rect, add, G }); // 건물 안 (동쪽 숲 속 방 틀)
-  const map = { W, H, ground, regions, buildings, props, start, base, startRegion: regions[6], riverY, bridges, tunnels, G, fixed: true, lab: LAB, rooms };
+  // 텐트를 칠 수 있는 자리 (고정). 0번은 처음 텐트가 있는 강변 캠핑장. x = 가운데, y = 텐트 앞면
+  const campSpots = [[70, 172, '강변 캠핑장'], [288, 28, '학교 운동장'], [150, 40, '솔밭 광장'], [46, 30, '약수터 언덕'], [230, 213, '철길 농막 옆'], [260, 140, '마트 주차장'], [200, 168, '강변공원 동쪽']]
+    .map(([x, y, name], i) => ({ x, y, name, i }));
+  for (const s of campSpots) add({ kind: 'campspot', x: s.x - 2.5, y: s.y - 3.5, w: 5, h: 4, hgt: 0.05, solid: false, spot: s.i, act: 'pitch', actLabel: '텐트 자리', iy: s.y + 0.6 });
+  const map = { W, H, ground, regions, buildings, props, start, base, startRegion: regions[6], riverY, bridges, tunnels, G, fixed: true, lab: LAB, rooms, campSpots };
   buildCollision(map);
   map.valid = validate(map);
   map.seed = seed; map.genTries = 0;

@@ -30,7 +30,7 @@ const SP = process.argv[2] || '.';
   await p.keyboard.press('Digit3'); await clickWorld(base.cx + 3, base.fy + 2);  // 작업대
   await p.keyboard.press('Digit5'); await clickWorld(base.cx - 3, base.fy + 1.5); // 횃대
   await p.keyboard.press('Digit4'); await clickWorld(base.cx + 1.5, base.fy + 3); // 모닥불
-  const st = await p.evaluate(() => ({ objs: game.objects.map(o => o.kind + (o.rot ? 'R' : '')).join(','), lv: game.baseLv, score: baseScore(game), r: game.map.baseR, why: game.build && game.build.why, wood: game.bag.count('wood') }));
+  const st = await p.evaluate(() => ({ objs: game.objects.map(o => o.kind + (o.rot ? 'R' : '')).join(','), why: game.build && game.build.why, wood: game.bag.count('wood') }));
   console.log('placed', JSON.stringify(st));
   await p.screenshot({ path: SP + '/build1.png' });
   const coll = await p.evaluate(() => { const f = game.objects.find(o => o.kind === 'fence'); const g = game.objects.find(o => o.kind === 'gate');
@@ -45,6 +45,17 @@ const SP = process.argv[2] || '.';
   await p.screenshot({ path: SP + '/build2_night.png' });
   const r5 = await p.evaluate(() => { saveRun(game); const s = storeGet(SAVE_KEY); return s.objects.length; });
   console.log('saved objects', r5);
+  // 텐트 걷기 → 학교 운동장에 치기
+  const tent = await p.evaluate(() => {
+    packTent(game); const packed = game.map.base.packed && game.bag.has('tent') && !game.inBaseArea(game.player.x, game.player.y);
+    const s = game.map.campSpots[1]; const pr = game.map.props.find(q => q.act === 'pitch' && q.spot === 1);
+    game.player.x = s.x; game.player.y = s.y + 0.6; pitchTent(game, pr);
+    const b = game.map.base; return { packed, now: [b.x + b.w / 2, b.y + b.d], inBase: game.inBaseArea(game.player.x, game.player.y), blocked: isBlocked(game.map, b.x + 1, b.y + 1), oldFree: !isBlocked(game.map, 70, 170.5), bag: game.bag.has('tent') };
+  });
+  console.log('tent move', JSON.stringify(tent));
+  await p.waitForTimeout(300); await p.screenshot({ path: SP + '/tent_moved.png' });
+  const re = await p.evaluate(() => { saveRun(game); const s = storeGet(SAVE_KEY); loadRun(game, s); const b = game.map.base; return [b.x + b.w / 2, b.y + b.d, b.packed, isBlocked(game.map, b.x + 1, b.y + 1)]; });
+  console.log('after load', JSON.stringify(re));
   console.log('errors', errs.length ? errs : 'none');
   await b.close();
 })();

@@ -203,8 +203,8 @@ class WorldRenderer {
     for (const e of flat) drawProp(ctx, e.o, sx, sy, P, 1);
     // 거점 영역: 바닥의 옅은 노란 테두리 (반경 8m)
     const base = this.map.base;
-    if (base) {
-      const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d), r = (this.map.baseR || CONFIG.baseRadius) * P;
+    if (base && this.map.showBaseR && !base.packed) {
+      const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d), r = CONFIG.baseRadius * P;
       ctx.fillStyle = 'rgba(216,181,106,0.06)'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.fill();
       ctx.strokeStyle = 'rgba(216,181,106,0.45)'; ctx.lineWidth = Math.max(1, P / 16); ctx.setLineDash([P * 0.5, P * 0.35]);
       ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
@@ -241,6 +241,7 @@ function bldgHeight(b) { // 화면상 높이(m): 고층도 3~4층까지만 (높�
 }
 
 function drawBuilding(ctx, b, sx, sy, P, alpha) {
+  if (b.packed) return;
   const sprName = b.sprite && b.facility === 'conv' && b.brand !== 'A' && SPRITES[b.sprite + '_' + b.brand] ? b.sprite + '_' + b.brand : b.sprite;
   const spr = sprName && SPRITES[sprName];
   if (spr && spr.ready) { // 그림: 아래 가운데를 정면 바닥선 가운데에 맞춘다
@@ -358,6 +359,11 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
   if (p.label) { drawPlaceholder(ctx, p.x, p.y, p.w, p.h, p.hgt || 1, p.label, p.color || '#7a7468', sx, sy, P, alpha, p.kind === 'camptent', p.searched); ctx.globalAlpha = 1; return; }
   const x = sx(p.x), y = sy(p.y), w = Math.max(1, p.w * P), h = Math.max(1, p.h * P);
   switch (p.kind) {
+    case 'campspot': { // 텐트 자리: 다져진 흙과 작은 말뚝
+      ctx.fillStyle = 'rgba(120,96,64,0.22)'; ctx.fillRect(x + P * 0.3, y + P * 0.3, w - P * 0.6, h - P * 0.6);
+      ctx.fillStyle = '#6a5038'; for (const [cx, cy] of [[0.4, 0.4], [p.w - 0.55, 0.4], [0.4, p.h - 0.55], [p.w - 0.55, p.h - 0.55]]) ctx.fillRect(Math.round(x + cx * P), Math.round(y + cy * P - 3), 3, 5);
+      break;
+    }
     case 'car': {
       const lift = P * 0.55;
       ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + 2, y + 3, w, h);

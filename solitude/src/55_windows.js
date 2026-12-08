@@ -115,7 +115,7 @@ function drawCraftTab(game, g, x0, y0, W, H) {
     y += 56;
   }
   if (game.crafting) { const f = game.crafting.t / game.crafting.dur; g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x0 + 32, y0 + H - 30, W - 64, 6); g.fillStyle = UI.accent; g.fillRect(x0 + 32, y0 + H - 30, (W - 64) * f, 6); }
-  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('작업대·모닥불·울타리 같은 설치물은 거점(노란 원) 안에서 B 짓기로 만든다', x0 + 32, y0 + H - 54);
+  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('작업대·모닥불·울타리 같은 설치물은 텐트 곁에서 B 짓기로 만든다', x0 + 32, y0 + H - 54);
 }
 
 function drawContainerWindow(game, g) {
@@ -135,7 +135,8 @@ function drawContainerWindow(game, g) {
   if (!items.length) { g.fillStyle = UI.dim; g.font = `400 18px ${UI_FONT_BODY}`; g.fillText(c.emptyText || '쓸 만한 건 남아 있지 않다.', x0 + 40, y0 + 400); }
   button(game, g, x0 + 32, y0 + H - 70, 200, 44, '모두 가져가기', () => { for (let i = items.length - 1; i >= 0; i--) game.takeFromContainer(i); }, items.length > 0);
   const tb = c.target && c.target.type === 'bldg' ? c.target.o : null;
-  if (tb && !tb.isBase && BASE_KINDS.includes(tb.kind)) {
+  if (tb && tb.isBase) button(game, g, x0 + 250, y0 + H - 70, 200, 44, '텐트 걷기', () => packTent(game), true);
+  if (tb && !tb.isBase && BASE_KINDS.includes(tb.kind) && !game.map.rooms) {
     if (c.confirmBase) { g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('이전 거점에 둔 물건과 설치물은 그 자리에 남는다', x0 + 250, y0 + H - 92); }
     button(game, g, x0 + 250, y0 + H - 70, 260, 44, c.confirmBase ? '정말 여기로 옮긴다' : '여기를 거점으로 삼는다', () => { if (c.confirmBase) game.moveBase(tb); else c.confirmBase = true; });
   }

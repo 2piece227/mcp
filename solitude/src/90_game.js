@@ -66,7 +66,7 @@ class SolitudeGame {
   }
 
   absHours() { return (this.day - 1) * 24 + this.gameMinutes / 60 - CONFIG.dayStartHour; }
-  inBaseArea(x, y, margin) { const b = this.map.base; return Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.d)) <= baseRadius(this) + (margin ? 2 : 0); }
+  inBaseArea(x, y, margin) { const b = this.map.base; if (!b || b.packed) return false; return Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.d)) <= baseRadius(this) + (margin ? 2 : 0); }
   isDarkOutside() { return !!this.lightInfo && this.lightInfo.dark > 0.6 && !this.lantern.on && !this.sleeping && !this.inBaseArea(this.player.x, this.player.y); }
 
   // 자정: 시간이 멈추고 내일의 징조 3장
@@ -375,7 +375,7 @@ class SolitudeGame {
     this.decay(gh, false);
     this.mind.tick(gh); this.mind.update(dt);
     this.bodyTick(gh);
-    buildTick(this, gh); this.map.baseR = baseRadius(this);
+    buildTick(this, gh); this.map.showBaseR = !!this.build;
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit) {
       o.fuel -= gh; if (o.fuel <= 0) { o.fuel = 0; o.lit = false; }
       if (o.boil > 0 && o.lit) { o.boilT = (o.boilT || 0) + gh; if (o.boilT >= CONFIG.boilHours) { o.boilT = 0; o.boil--; if (!this.bag.add('water', 1)) this.dropItem('water', 1); this.toast('물이 다 끓었다. 깨끗한 물 1병.'); } }
@@ -486,6 +486,7 @@ class SolitudeGame {
     if (inp.hit('KeyE') && !introLock) {
       if (this.ui.open === 'container') this.ui.open = null;
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomexit') exitBuilding(this);
+      else if (this.target && this.target.type === 'prop' && this.target.o.act === 'pitch') pitchTent(this, this.target.o);
       else if (this.target && this.target.type === 'prop' && this.target.o.act) introAct(this, this.target.o);
       else if (dogNear && !this.search) this.animals.interact(dogNear);
       else if (!this.search && this.target) {
@@ -494,6 +495,7 @@ class SolitudeGame {
         else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('빈 병이 있어야 한다.'); }
         else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '이 도시에서 별이 이렇게 많이 보일 줄은 몰랐다.'); }
         else if (label === '잠자기') this.sleep();
+        else if (t.type === 'bldg' && t.o.isBase && !t.o.searched) { this.openContainer(t); this.showHint('tent'); }
         else if (label.startsWith('셔터가')) this.say('셔터가 내려져 있다. 쇠파이프나 망치가 있으면…');
         else if (label.startsWith('들어가기')) enterBuilding(this, t.o);
         else {
@@ -547,7 +549,7 @@ class SolitudeGame {
     const view = this.renderer.draw(g, this.cam, this.player, extras);
     const lights = [];
     if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
-    { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 거점 촛불
+    if (!this.map.base.packed) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 거점 촛불
     for (const o of this.objects) if (torchLit(this, o)) lights.push({ x: o.x, y: o.y - 1.9, r: 4.5, flicker: true });
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
     if (this.status.torch > 0) lights.push({ x: this.player.x + 0.4, y: this.player.y - 1.2, r: CONFIG.torchRadius, flicker: true });
@@ -587,11 +589,12 @@ const TRACE_LINES = {
 };
 const HINTS = {
   axe: '손도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 맨손이면 하루 한 번 가지를 꺾는다. 찍는 소리는 들개를 부른다.',
-  start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 노란 원 = 거점',
+  start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 지도의 집 모양 = 내 텐트',
+  tent: '텐트는 걷어서 들고 다닐 수 있다. 말뚝이 박힌 텐트 자리(M 지도의 ▲)에서만 다시 칠 수 있다.',
   inside: '가구마다 다가가 E로 뒤진다. 도끼·망치로 낡은 가구를 부수면 나무가 나온다. 문간으로 걸어 나가면 밖.',
   build: '울타리로 거점을 두르고 문을 달자. 지을수록 거점이 넓어진다. 큰 것은 작업대 곁에서.',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
-  dusk: '자정에는 거점(노란 원) 안에 있어야 내일의 징조를 읽을 수 있다. 21시부터 거점 문에서 E로 잔다.',
+  dusk: '자정에는 텐트 곁에 있어야 내일의 징조를 읽을 수 있다. 21시부터 거점 문에서 E로 잔다.',
 };
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
 const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '텐트' };

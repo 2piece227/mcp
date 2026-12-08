@@ -48,6 +48,10 @@ class Minimap {
     g.drawImage(this.base, sx0, sy0, vw, vh, dx, dy, dw, dh);
     g.drawImage(this.fog, sx0, sy0, vw, vh, dx, dy, dw, dh);
     const tx = (wx) => dx + (wx / s - sx0) * zoom, ty = (wy) => dy + (wy / s - sy0) * zoom;
+    for (const c of this.map.campSpots || []) { // 텐트 자리: 작은 세모 (안개 밖도 표시 — 처음부터 아는 곳)
+      const cx = tx(c.x), cy = ty(c.y - 1.5); if (cx < dx || cy < dy || cx > dx + dw || cy > dy + dh) continue;
+      g.strokeStyle = 'rgba(216,181,106,0.85)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx + 4, cy + 3); g.lineTo(cx - 4, cy + 3); g.closePath(); g.stroke();
+    }
     if (base) { // 거점: 집 모양
       const hx = tx(base.x + base.w / 2), hy = ty(base.y + base.d / 2);
       g.fillStyle = UI.accent; g.beginPath(); g.moveTo(hx, hy - 8); g.lineTo(hx + 7, hy - 1); g.lineTo(hx - 7, hy - 1); g.fill(); g.fillRect(hx - 5, hy - 1, 10, 7);
@@ -94,7 +98,7 @@ class Hud {
     // 오른쪽 위: 미니맵과 현재 동
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
-    game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base, 3);
+    game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base.packed ? null : game.map.base, 3);
     if (game.today === 'fog') { g.fillStyle = 'rgba(160,162,158,0.75)'; g.fillRect(mx, my, mmW, mmH); }
     g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_TITLE}`; g.textAlign = 'center';
     g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
@@ -137,7 +141,7 @@ class Hud {
     }
     // 저녁 이후, 거점이 화면 밖이면 가장자리에 방향과 거리
     const hr = game.hour();
-    if (game.view && (hr >= 17 || hr < 6) && !game.cards) {
+    if (game.view && (hr >= 17 || hr < 6) && !game.cards && !game.map.base.packed && !game.inside) {
       const b = game.map.base, v = game.view, k2 = 1920 / CONFIG.viewW;
       const bx = (b.x + b.w / 2 - v.left) * v.P * k2, by = (b.y + b.d - v.top) * v.P * k2;
       if (bx < 40 || bx > 1880 || by < 40 || by > 1040) {
