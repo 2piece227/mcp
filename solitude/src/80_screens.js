@@ -11,11 +11,12 @@ function saveRun(game) {
   const bld = [], prp = [];
   m.buildings.forEach((b, i) => { if (b.searched || b.loot || b.state === 'opened') bld.push([i, b.searched ? 1 : 0, b.loot || null, b.state]); });
   m.props.forEach((p, i) => { if (p.searched || p.loot) prp.push([i, p.searched ? 1 : 0, p.loot || null]); });
+  const trees = []; m.props.forEach((p, i) => { if (p.kind === 'tree' && (p.felled != null || p.hp != null)) trees.push([i, p.felled, p.hp]); });
   return storeSet(SAVE_KEY, {
     v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
     pos: [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
-    today: game.today, history: game.history, bld, prp,
+    today: game.today, history: game.history, bld, prp, trees, objects: game.objects,
   });
 }
 function loadRun(game, s) {
@@ -29,6 +30,8 @@ function loadRun(game, s) {
   game.visitedDongs = new Set(s.visited || []);
   for (const [i, sr, loot, st] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; }
   for (const [i, sr, loot] of s.prp) { const p = m.props[i]; if (!p) continue; p.searched = !!sr; p.loot = loot; }
+  for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }
+  if (s.objects) game.objects = s.objects;
   game.say('또 하루가 시작됐다.');
 }
 function bestRecord() { const m = storeGet(META_KEY); return m && m.best ? m.best : 0; }

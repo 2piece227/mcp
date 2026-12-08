@@ -346,6 +346,7 @@ function propSprite(p) {
 
 function drawProp(ctx, p, sx, sy, P, alpha) {
   if (p.gone) return;
+  if (p.kind === 'tree' && (p.felled != null || p.shakeT > 0) && !p._inner) return drawTreeState(ctx, p, sx, sy, P, alpha);
   ctx.globalAlpha = alpha;
   const spr = propSprite(p);
   if (spr) { // 발(아래 가운데)을 바닥 면적 아래 가운데에 맞춘다
@@ -442,4 +443,28 @@ function drawPlaceholder(ctx, x, y, w, d, hgt, label, color, sx, sy, P, alpha, t
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(tx - tw / 2), ty - Math.max(8, Math.round(P * 0.32)) - 2, Math.round(tw), Math.max(8, Math.round(P * 0.32)) + 3);
   ctx.fillStyle = '#f0e8d0'; ctx.fillText(label, tx, ty);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+
+// 나무 베기: 흔들림, 쓰러지는 순간, 그루터기
+function drawStump(ctx, p, sx, sy, P) {
+  const cx = sx(p.x + p.w / 2), y = sy(p.y + p.h);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(cx, y, P * 0.45, P * 0.15, 0, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#5a4430'; ctx.fillRect(Math.round(cx - P * 0.3), Math.round(y - P * 0.4), Math.round(P * 0.6), Math.round(P * 0.4));
+  ctx.fillStyle = '#b8945e'; ctx.beginPath(); ctx.ellipse(cx, y - P * 0.4, P * 0.3, P * 0.12, 0, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = '#8a6a40'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(cx, y - P * 0.4, P * 0.15, P * 0.06, 0, 0, 6.283); ctx.stroke();
+}
+function drawTreeState(ctx, p, sx, sy, P, alpha) {
+  p._inner = true;
+  if (p.felled != null) {
+    drawStump(ctx, p, sx, sy, P);
+    if (p.fallT > 0) { // 옆으로 넘어가며 사라진다
+      const k = 1 - p.fallT / 0.9, fx = sx(p.x + p.w / 2), fy = sy(p.y + p.h);
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(k * k * 1.45); ctx.translate(-fx, -fy);
+      drawProp(ctx, p, sx, sy, P, alpha * Math.min(1, p.fallT / 0.3)); ctx.restore();
+    }
+  } else {
+    const off = Math.sin(p.shakeT * 70) * P * 0.08 * (p.shakeT / 0.3);
+    drawProp(ctx, p, v => sx(v) + off, sy, P, alpha);
+  }
+  p._inner = false; ctx.globalAlpha = 1;
 }

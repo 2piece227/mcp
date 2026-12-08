@@ -52,7 +52,11 @@ class SolitudeGame {
     this.mode = 'play';
     this.hint = null; this.hintsShown = new Set();
     this.intro = null; this.shake = 0;
-    if (!loading) { this.say('또 하루가 시작됐다.'); this.showHint('start'); }
+    if (!loading) {
+      this.say('또 하루가 시작됐다.'); this.showHint('start');
+      const b = this.map.base; // 텐트 옆 그루터기에 꽂힌 손도끼
+      if (b) this.drops.push({ x: b.x + b.w + 2.2, y: b.y + b.d + 0.6, items: [{ id: 'axe', n: 1 }], label: '그루터기에 꽂힌 손도끼' });
+    }
     if (!loading && this.introEnabled && this.map.lab) introStart(this);
   }
 
@@ -95,6 +99,7 @@ class SolitudeGame {
     applyDayStart(this);
     objectsMorning(this, ended);
     this.animals.morning();
+    gatherMorning(this);
     if (this.today === 'dogs') this.spawnDogDisaster();
     const st = this.mind.stage();
     if (lost > 0) this.say('밤새 쥐들이 식량을 갉아먹었다.');
@@ -118,6 +123,11 @@ class SolitudeGame {
     if (!this.saidWound) { this.saidWound = true; this.say(this.mind.stage() === 'low' || this.mind.stage() === 'verylow' ? '아픈데, 아픈 것 같지가 않다.' : '윽, 조심했어야 했는데.'); }
   }
   noise(x, y, r) { for (const a of this.animals.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - x, a.y - y) < r && a.state === 'wander') { a.tx = x; a.ty = y; a.wanderT = 6; a.pause = false; } }
+  nearbyTrees(r) {
+    const m = this.map, p = this.player;
+    if (!m.trees) m.trees = m.props.filter(o => o.kind === 'tree');
+    return m.trees.filter(t => Math.abs(t.x - p.x) < r && Math.abs(t.y - p.y) < r);
+  }
   toolInHand() { const s = this.bag.slots[this.quick[this.quickSel]]; return s && ITEMS[s.id].cat === 'tool' ? s : null; }
   fireSources() {
     const out = this.objects.filter(o => o.kind === 'campfire' && o.lit && o.fuel > 0).map(o => ({ x: o.x, y: o.y, r: CONFIG.fireRadius }));
@@ -178,6 +188,7 @@ class SolitudeGame {
     const k = this.bag.add(e.id, e.n);
     if (k === 0) { this.say('더 들 수 없다.'); return; }
     if (c.first && ITEMS[e.id].cat === 'food' && e.id !== 'spoiled' && !this.saidFood) { this.saidFood = true; this.say(e.id === 'canned' ? '통조림이다. 오늘은 버틸 수 있겠다.' : '유통기한… 아직 괜찮겠지.'); }
+    if (e.id === 'axe') this.showHint('axe');
     if (e.id === 'potato' && !this.saidPotato) { this.saidPotato = true; this.say('너도 혼자 버티고 있었구나.'); }
     e.n -= k; if (e.n <= 0) c.items.splice(i, 1); SND.play('pickup');
     this.collected[e.id] = (this.collected[e.id] || 0) + k;
@@ -421,7 +432,9 @@ class SolitudeGame {
       if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 무겁다.'); break; }
       this.swingCool = 0.45; this.swingFx = 0.15; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
       const tool = this.toolInHand();
-      if (this.animals.swing() && tool) {
+      const hitAnimal = this.animals.swing();
+      if (!hitAnimal) { swingAtTree(this, tool); continue; }
+      if (tool) {
         tool.dur = (tool.dur || 1) - 1;
         if (tool.dur <= 0) { const i = this.bag.slots.indexOf(tool); this.bag.slots[i] = null; this.bag.add('scrap', 1); this.toast(`${ITEMS[tool.id].name}가 부러졌다.`); }
       }
@@ -485,6 +498,7 @@ class SolitudeGame {
     }
     if (this.drops.length) this.drops = this.drops.filter(d => d.items.length || (this.ui.container && this.ui.container.target.o === d));
 
+    gatherUpdate(this, dt);
     this.animals.update(dt); this.player.swingFx = this.swingFx;
     p.action = this.search ? 'search' : null; p.actT = this.search ? (p.actT || 0) + dt : 0;
     if (this.hitFlash > 0) this.hitFlash -= dt;
@@ -561,6 +575,7 @@ const TRACE_LINES = {
   trace_photo: ['사진 속 사람들은 아직 웃고 있다.', '시계가 멈춰 있다. 그날 그 시간에.'],
 };
 const HINTS = {
+  axe: '손도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 맨손이면 하루 한 번 가지를 꺾는다. 찍는 소리는 들개를 부른다.',
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · F 랜턴 · Q 혼잣말 · 노란 원 = 거점',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
   dusk: '자정에는 거점(노란 원) 안에 있어야 내일의 징조를 읽을 수 있다. 21시부터 거점 문에서 E로 잔다.',

@@ -37,7 +37,8 @@ const CONFIG = {
   dogHitsToFlee: 2, swingRange: 1.6, swingStamina: 8, friendWarn: 20, tameFeedDays: 3, dogLeaveDays: 2,
   boarNotice: 8, boarCharge: 9, boarHit: 35,
   mindPet: 3, mindDogLeft: 20, mindDogScared: 10,
-  toolDurability: { pipe: 40, hammer: 30, shovel: 50, umbrella: 15 },
+  treeHits: 4, treeWood: [2, 3], treeRegrowDays: 3, chopNoise: 22, branchChance: 0.7,
+  toolDurability: { axe: 60, pipe: 40, hammer: 30, shovel: 50, umbrella: 15 },
 
   // 가방과 시작 소지품 (C2 미결정: 임시값)
   bagSlots: 12,

@@ -1,0 +1,87 @@
+// 채집 (2026-12-08): 나무 베기 · 나뭇가지 꺾기
+// 손도끼로 나무를 몇 번 찍으면 쓰러지고 장작이 나온다. 그루터기는 며칠 뒤 다시 자란다.
+// 맨손이면 하루 한 번 나뭇가지를 꺾을 수 있다. 찍는 소리는 멀리 퍼져 들개를 부른다.
+
+// 손에 든 것을 휘둘렀는데 동물을 맞히지 못했을 때 앞의 나무를 찾는다
+function treeInFront(game) {
+  const p = game.player, f = DIR_VEC[p.dir] || [0, 1], m = game.map;
+  let best = null, bd = 1.9;
+  for (const t of game.nearbyTrees(4)) {
+    if (t.felled != null) continue;
+    const cx = t.x + t.w / 2, cy = t.y + t.h / 2, dx = cx - p.x, dy = cy - (p.y - 0.2), d = Math.hypot(dx, dy);
+    if (d > bd) continue;
+    if (d > 0.7 && (dx * f[0] + dy * f[1]) / d < 0.1) continue;
+    bd = d; best = t;
+  }
+  return best;
+}
+
+// 휘두르기에서 부른다. 나무를 건드렸으면 true
+function swingAtTree(game, tool) {
+  const t = treeInFront(game); if (!t) return false;
+  t.shakeT = 0.3;
+  if (tool && tool.id === 'axe') {
+    t.hp = (t.hp == null ? CONFIG.treeHits : t.hp) - 1;
+    SND.play('chop'); game.shake = Math.max(game.shake || 0, 0.08);
+    game.noise(t.x, t.y, CONFIG.chopNoise);
+    tool.dur = (tool.dur || 1) - 1;
+    if (tool.dur <= 0) { const i = game.bag.slots.indexOf(tool); game.bag.slots[i] = null; game.bag.add('scrap', 1); game.toast('손도끼 날이 빠졌다.'); }
+    if (t.hp <= 0) fellTree(game, t);
+    else if (!game.saidChop) { game.saidChop = true; game.say('한 번 더.'); }
+    return true;
+  }
+  if (tool) { SND.play('boop'); game.say('이걸로는 안 된다. 도끼가 있어야 해.'); return true; }
+  // 맨손: 하루 한 번 가지를 꺾는다
+  if (t.branchDay === game.day) { game.say('꺾을 만한 가지가 더 없다.'); return true; }
+  t.branchDay = game.day;
+  if (Math.random() < CONFIG.branchChance) {
+    SND.play('snap'); giveOrDrop(game, 'wood', 1);
+    game.toast('나뭇가지를 꺾었다. (나무 +1)');
+  } else { SND.play('snap'); game.say('가지가 너무 굵다.'); }
+  return true;
+}
+
+function fellTree(game, t) {
+  t.felled = game.day; t.hp = null; t.solid = false; t.fallT = 0.9;
+  setCollision(game.map, t.x, t.y, t.w, t.h, 0);
+  SND.play('timber'); game.noise(t.x, t.y, CONFIG.chopNoise * 1.5);
+  const R = CONFIG.treeWood, n = R[0] + Math.floor(Math.random() * (R[1] - R[0] + 1));
+  giveOrDrop(game, 'wood', n);
+  game.toast(`나무가 쓰러졌다. (나무 +${n})`);
+  game.stats.chopped = (game.stats.chopped || 0) + 1;
+  if (!game.saidFell) { game.saidFell = true; game.say('…소리가 너무 컸나.'); }
+}
+
+function giveOrDrop(game, id, n) {
+  const k = game.bag.add(id, n);
+  if (k < n) { game.dropItem(id, n - k); game.toast('가방이 꽉 찼다. 발밑에 두었다.'); }
+}
+
+// 충돌 격자의 한 칸 영역을 비우거나 막는다
+function setCollision(map, x, y, w, h, v) {
+  const S = map.colS;
+  for (let cy = Math.floor(y * S); cy < Math.ceil((y + h) * S); cy++) for (let cx = Math.floor(x * S); cx < Math.ceil((x + w) * S); cx++)
+    if (cx >= 0 && cy >= 0 && cx < map.colW && cy < map.colH) {
+      if (v === 0 && G_SOLID.has(map.ground[Math.floor(cy / S) * map.W + Math.floor(cx / S)])) continue;
+      map.col[cy * map.colW + cx] = v;
+    }
+}
+
+// 아침: 쓰러진 지 며칠 지난 나무는 어린 나무로 돌아온다
+function gatherMorning(game) {
+  const p = game.player;
+  for (const t of game.map.props) {
+    if (t.kind !== 'tree' || t.felled == null) continue;
+    if (game.day - t.felled < CONFIG.treeRegrowDays) continue;
+    if (Math.hypot(t.x - p.x, t.y - p.y) < 2) continue;
+    t.felled = null; t.solid = true; t.young = 1;
+    setCollision(game.map, t.x, t.y, t.w, t.h, 1);
+  }
+}
+
+function gatherUpdate(game, dt) {
+  for (const t of game.nearbyTrees(30)) {
+    if (t.shakeT > 0) t.shakeT -= dt;
+    if (t.fallT > 0) t.fallT -= dt;
+  }
+}

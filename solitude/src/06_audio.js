@@ -86,6 +86,9 @@ class SoundEngine {
         this.burst({ type: 'lowpass', freq: 160, dur: 0.6, gain: 0.5, buf: 'brown' }); this.burst({ type: 'lowpass', freq: 420, dur: 0.25, gain: 0.25, buf: 'brown' });
         this.tone({ freq: 196, to: 180, dur: 1.4, gain: 0.05, type: 'triangle', delay: 0.02 }); this.tone({ freq: 523, to: 500, dur: 0.9, gain: 0.02, delay: 0.03 });
         for (let i = 0; i < 4; i++) this.burst({ freq: 2400 + i * 300, q: 6, dur: 0.05, gain: 0.03, delay: 0.25 + i * 0.07 }); break;
+      case 'chop': this.burst({ type: 'lowpass', freq: 520, dur: 0.12, gain: 0.32, buf: 'brown' }); this.burst({ freq: 1300, q: 3, dur: 0.05, gain: 0.08 }); this.tone({ freq: 150, to: 110, dur: 0.1, gain: 0.08, type: 'triangle' }); break;
+      case 'timber': for (let i = 0; i < 6; i++) this.burst({ freq: 900 - i * 80, q: 4, dur: 0.06, gain: 0.05, delay: i * 0.09 }); this.burst({ type: 'lowpass', freq: 140, dur: 0.7, gain: 0.45, buf: 'brown', delay: 0.6 }); break;
+      case 'snap': this.burst({ freq: 2200, q: 2, dur: 0.04, gain: 0.1 }); this.burst({ freq: 1500, q: 3, dur: 0.05, gain: 0.06, delay: 0.05 }); break;
       case 'rattle': for (let i = 0; i < 5; i++) this.burst({ freq: 1600 + Math.random() * 600, q: 5, dur: 0.04, gain: 0.05, delay: i * 0.08 }); this.burst({ type: 'lowpass', freq: 250, dur: 0.15, gain: 0.1, buf: 'brown', delay: 0.42 }); break;
       case 'title': [[220, 0], [330, 0.4], [440, 0.9], [554, 1.5], [659, 2.2]].forEach(([f, d]) => this.tone({ freq: f, dur: 5 - d, gain: 0.04, delay: d })); this.tone({ freq: 110, dur: 6, gain: 0.05, delay: 0 }); break;
       // 환청: 먼 발소리, 라디오 잡음 (느낌만)
