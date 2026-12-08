@@ -78,7 +78,7 @@ class AnimalSystem {
       if (a.hits >= CONFIG.dogHitsToFlee) this.flee(a, '들개가 도망쳤다.');
     }
     if (hitAny) { // 무리 전체가 잠시 흩어진다
-      for (const a of this.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < 14) { a.state = 'scatter'; a.t = CONFIG.dogScatterSec; }
+      for (const a of this.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < 14) { a.state = 'scatter'; a.t = CONFIG.dogScatterSec; a.chase = false; }
       this.g.noise(p.x, p.y, 40);
     }
     return hitAny;
@@ -154,10 +154,24 @@ class AnimalSystem {
         else if (d < 2.2 && a.cool <= 0 && a.state === 'threat' && !g.inside) { // 달려듦: 닿으면 상처, 개는 잠시 물러난다
           a.cool = 3.5; g.hurt(CONFIG.dogBite, '들개에게 물렸다'); a.state = 'scatter'; a.t = 1.2;
         }
-        else if (d < CONFIG.dogThreat || (p.running && d < det)) { a.state = 'threat'; to(p.x, p.y, p.running ? 5.4 : (a.charging ? 6 : 2.6)); if (d < 5 && Math.random() < dt * 0.6) a.charging = true; if (Math.random() < dt * 0.8) SND.play('bark', { d }); }
-        else if (d < det) { a.state = 'alert'; a.charging = false; a.dir = dir8From(dx, dy); if (Math.random() < dt * 0.3) SND.play('growl', { d }); }
-        else { a.state = 'wander'; a.charging = false; this.wander(a, pack.x, pack.y, night ? 40 : 22, 1.3, dt); speed = a.ws; mx = a.wx; my = a.wy; }
-        if (a.state === 'alert' && !p.running) { /* 천천히 물러나면 경계가 풀린다 */ }
+        else {
+          if (a.ignoreT > 0) a.ignoreT -= dt;
+          if (p.running && d < det && !a.chase) { a.chase = true; a.chaseT = 0; if (!g.saidChase) { g.saidChase = true; g.say('…뛰면 안 됐는데!'); } } // 등을 보이고 뛰었다: 쫓는다
+          if (a.chase) { a.chaseT = (a.chaseT || 0) + dt; if (d > det * 1.8 || a.chaseT > 25 || g.inside) a.chase = false; } // 멀어지거나 지치면 포기
+          if (a.chase || d < CONFIG.dogThreat - (a.ignoreT > 0 ? 3 : 0)) {
+            a.state = 'threat'; a.calm = 0;
+            to(p.x, p.y, a.chase ? CONFIG.dogChaseSpeed : (a.charging ? 6 : 2.6));
+            if (d < 5 && Math.random() < dt * 0.6) a.charging = true;
+            if (Math.random() < dt * 0.8) SND.play('bark', { d });
+          } else if (d < det && !(a.ignoreT > 0)) { // 경계: 마주 본 채 물러나면 서서히 풀린다
+            a.state = 'alert'; a.charging = false; a.dir = dir8From(dx, dy);
+            const backing = !p.moving || (a.lastD != null && d > a.lastD + 0.001);
+            a.calm = (a.calm || 0) + (backing ? dt : -dt * 0.5);
+            if (a.calm > CONFIG.dogCalmSec) { a.state = 'wander'; a.ignoreT = CONFIG.dogIgnoreSec; a.calm = 0; }
+            if (Math.random() < dt * 0.3) SND.play('growl', { d });
+          } else { a.state = 'wander'; a.charging = false; a.calm = 0; this.wander(a, pack.x, pack.y, night ? 40 : 22, 1.3, dt); speed = a.ws; mx = a.wx; my = a.wy; }
+          a.lastD = d;
+        }
       } else if (a.kind === 'lone') {
         if (a.state === 'waitBowl' && a.bowl) { // 주인공이 물러난 뒤에 먹는다
           if (Math.hypot(p.x - a.bowl.x, p.y - a.bowl.y) > 4) { to(a.bowl.x, a.bowl.y, 2.5); if (Math.hypot(a.x - a.bowl.x, a.y - a.bowl.y) < 0.6) { a.bowl = null; a.state = 'wander'; } }
@@ -255,4 +269,43 @@ function drawAnimal(ctx, a, sx, sy, P, game) {
     ctx.fillText(icon, x, y - P * (a.kind === 'boar' ? 1.9 : 1.6)); ctx.textAlign = 'left';
   }
   ctx.globalAlpha = 1;
+}
+
+// ---- 밤의 습격 (2026-12-08): 텐트 주변에 둔 음식 냄새를 맡고 들개가 온다 ----
+// 텐트 안(보관함 아님)·바닥에 둔 음식이 있으면 확률로 습격. 울타리로 둘러쳤거나 밤새 불이 타면 막는다.
+function baseEnclosed(game) {
+  const m = game.map, b = m.base, S = m.colS, R = 13;
+  const cx = b.x + b.w / 2, cy = b.y + b.d + 0.6, seen = new Set(), q = [[Math.floor(cx * S), Math.floor(cy * S)]];
+  while (q.length) {
+    const [x, y] = q.pop(), k = y * m.colW + x;
+    if (seen.has(k) || m.col[k]) continue;
+    if (Math.hypot(x / S - cx, y / S - cy) > R) return false; // 울타리 밖으로 새어 나갔다
+    seen.add(k);
+    q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  return true;
+}
+function exposedFood(game) {
+  const b = game.map.base, cx = b.x + b.w / 2, cy = b.y + b.d, out = [];
+  if (b.loot) out.push(b.loot);
+  for (const d of game.drops) if (Math.hypot(d.x - cx, d.y - cy) < 12) out.push(d.items);
+  return out.filter(items => items.some(e => ITEMS[e.id].cat === 'food'));
+}
+function nightRaid(game, ended) {
+  const b = game.map.base;
+  if (b.packed || game.day < 2) return null;
+  const piles = exposedFood(game); if (!piles.length) return null;
+  const chance = ended === 'dogs' ? CONFIG.raidChanceDogs : CONFIG.raidChance;
+  if (Math.random() >= chance) return null;
+  if (baseEnclosed(game)) { game.mind.add(3); return '울타리 밖에 발자국이 어지럽다. 울타리가 버텼다.'; }
+  const fire = game.objects.some(o => game.inBaseArea(o.x, o.y) && ((o.kind === 'torchpost' && o.fuel > 0) || (o.kind === 'campfire' && o.lit && o.fuel > 0)));
+  if (fire) return '불 둘레를 맴돈 발자국이 있다. 불이 꺼지지 않아 다행이다.';
+  let n = 2 + disasterLevel(game), eaten = 0;
+  for (const items of piles) for (const e of items) { if (ITEMS[e.id].cat !== 'food') continue; const k = Math.min(e.n, n - eaten); e.n -= k; eaten += k; }
+  for (const items of piles) for (let i = items.length - 1; i >= 0; i--) if (items[i].n <= 0) items.splice(i, 1);
+  game.drops = game.drops.filter(d => d.items.length);
+  game.mind.add(-4);
+  if (Math.random() < 0.35) { game.hurt(CONFIG.raidBite, '자다가 들개에게 물렸다'); }
+  game.raids = (game.raids || 0) + 1;
+  return `밤새 들개들이 텐트를 헤집어 놓았다. 음식 ${eaten}개를 잃었다. 보관함이나 울타리가 있었다면…`;
 }

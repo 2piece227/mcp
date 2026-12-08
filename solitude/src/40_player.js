@@ -40,11 +40,14 @@ class Player {
     if (input.isDown('KeyS') || input.isDown('ArrowDown')) dy += 1;
     this.moving = dx !== 0 || dy !== 0;
     this.running = this.moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && this.stamina > 0;
-    if (!this.moving) return;
+    if (!this.moving) { if (this.faceTo) this.dir = dir8From(this.faceTo.x - this.x, this.faceTo.y - this.y); return; }
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; } // 대각선 속도 보정
     if (Math.abs(dx) > Math.abs(dy)) this.face = dx < 0 ? 'left' : 'right'; else this.face = dy < 0 ? 'up' : 'down';
     this.dir = dir8From(dx, dy);
-    const sp = (this.running ? CONFIG.runSpeed : CONFIG.walkSpeed) * dt;
+    // 경계 자세: 들개를 마주 본 채 천천히 걷는다 (뛰면 등을 보인다)
+    const stance = this.faceTo && !this.running;
+    if (stance) this.dir = dir8From(this.faceTo.x - this.x, this.faceTo.y - this.y);
+    const sp = (this.running ? CONFIG.runSpeed : CONFIG.walkSpeed * (stance ? CONFIG.stanceSpeed : 1)) * dt;
     this.anim += dt;
     // X, Y 따로 충돌 검사 → 벽을 따라 미끄러짐
     const ox = this.x, oy = this.y;

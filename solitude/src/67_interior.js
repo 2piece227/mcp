@@ -178,7 +178,7 @@ function swingAtFurniture(game, tool) {
   }
   if (!best) return false;
   if (!tool || (!isAxe(tool) && tool.id !== 'hammer')) { SND.play('boop'); game.say(tool ? '이걸로는 부수기 어렵다.' : '맨손으로는 무리다. 도끼나 망치가 있으면…'); return true; }
-  best.hp -= toolPower(tool); SND.play('chop'); game.shake = Math.max(game.shake || 0, 0.08);
+  best.hp -= toolPower(tool); SND.play('chop'); game.noise(S.out.x, S.out.y, 25); // 부수는 소리는 밖까지 들린다 game.shake = Math.max(game.shake || 0, 0.08);
   wearTool(game, tool);
   if (best.hp <= 0) {
     best.gone = true; setCollision(game.map, best.x, best.y, best.w, best.h, 0);

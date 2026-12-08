@@ -87,6 +87,7 @@ class SolitudeGame {
   // 아침 06:00: 밤이 남긴 것, 정신력, 오늘의 재해, 자동 저장
   morning(skipped) {
     const ended = this.today;
+    const raid = nightRaid(this, this.today);
     const lost = applyNight(this, this.today, disasterLevel(this));
     this.mind.add(-CONFIG.mindAloneNight);
     if (skipped) { this.mind.add(-CONFIG.mindSkipSleep); this.status.tired = true; }
@@ -100,7 +101,8 @@ class SolitudeGame {
     gatherMorning(this);
     if (this.today === 'dogs') this.spawnDogDisaster();
     const st = this.mind.stage();
-    if (lost > 0) this.say('밤새 쥐들이 식량을 갉아먹었다.');
+    if (raid) this.say(raid);
+    else if (lost > 0) this.say('밤새 쥐들이 식량을 갉아먹었다.');
     else if (skipped) this.say('밤을 새웠다. 다리가 무겁다.');
     else this.say(st === 'low' || st === 'verylow' ? '일어나야 할 이유를 하나만 찾자.' : '또 하루가 시작됐다.');
     saveRun(this);
@@ -448,6 +450,10 @@ class SolitudeGame {
     // 이동 (창을 열어도 움직일 수 있다. 뒤지는 중에 움직이면 취소)
     const p = this.player;
     const introLock = introUpdate(this, dt);
+    // 경계 자세: 가까이서 노려보는 들개가 있으면 그쪽을 본 채 천천히 걷는다
+    const watcher = this.inside ? null : this.animals.list.find(a => a.kind === 'pack' && !a.gone && a.alpha > 0.5 && (a.state === 'alert' || a.state === 'threat') && Math.hypot(a.x - p.x, a.y - p.y) < CONFIG.dogDetect * 1.3);
+    p.faceTo = watcher || null;
+    if (watcher) this.showHint('dogs');
     if (introLock) p.moving = false; else p.update(dt, inp, this.map);
     const stCap = this.status.tired ? 60 : this.status.infect === true ? 70 : 100;
     p.stamina = Math.min(p.stamina, stCap);
@@ -465,7 +471,7 @@ class SolitudeGame {
         this.search.t += dt;
         if (this.search.t >= this.search.dur) {
           const t = this.search.target; this.search = null;
-          if (t.type === 'bldg' && t.o.state === 'shuttered') t.o.state = 'opened';
+          if (t.type === 'bldg' && t.o.state === 'shuttered') { t.o.state = 'opened'; this.noise(p.x, p.y, 35); SND.play('slam'); this.say('…소리가 너무 컸다.'); }
           if (t.type === 'bldg' && !t.o.isBase && this.map.rooms) enterBuilding(this, t.o);
           else this.openContainer(t);
         }
@@ -585,6 +591,7 @@ const TRACE_LINES = {
   trace_photo: ['사진 속 사람들은 아직 웃고 있다.', '시계가 멈춰 있다. 그날 그 시간에.'],
 };
 const HINTS = {
+  dogs: '들개가 노려본다. 뛰면 등을 보이게 되고 — 끝까지 쫓아온다. 마주 본 채 천천히 물러나면 물러선다. 다가오면 휘둘러 쫓아낸다.',
   axe: '도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 손도끼는 닳는다. 찍는 소리는 들개를 부른다.',
   axecraft: '맨손으로는 하루 한 번 가지만 꺾인다. 나무 2 + 고철 2로 손도끼를 만들 수 있다 (Tab → 제작). 소방서에는 부러지지 않는 소방도끼가 있다는데…',
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 지도의 집 모양 = 내 텐트',
@@ -592,7 +599,7 @@ const HINTS = {
   inside: '가구마다 다가가 E로 뒤진다. 도끼·망치로 낡은 가구를 부수면 나무가 나온다. 문간으로 걸어 나가면 밖.',
   build: '울타리로 거점을 두르고 문을 달자. 지을수록 거점이 넓어진다. 큰 것은 작업대 곁에서.',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
-  dusk: '자정에는 텐트 곁에 있어야 내일의 징조를 읽을 수 있다. 21시부터 거점 문에서 E로 잔다.',
+  dusk: '자정에는 텐트 곁에 있어야 내일의 징조를 읽을 수 있다. 21시부터 텐트에서 E로 잔다. 텐트에 그냥 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
 };
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
 const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '텐트' };
