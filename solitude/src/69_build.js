@@ -231,14 +231,27 @@ function buildDrawWorld(game, g, view) {
   g.restore();
 }
 
+// 카드 위 미리보기: 실제 그림 함수로 작게 그린다
+const PREVIEW_H = { tower: 6.8, shelter: 2.2, torchpost: 2.6, rack: 1.7, woodpile: 1.4, chair: 1.5, workbench: 1.2, storage: 1.2, filter: 1.6, bed: 0.8, gate: 1.3, fence: 1.3 };
+function buildPreview(g, game, B, x, y, w, h) {
+  const o = makeObject(B.id, 0, 0); o.rot = false; if (B.id === 'torchpost') o.fuel = 6; if (B.id === 'woodpile') o.wood = 12; if (B.id === 'campfire') { o.lit = true; o.fuel = 5; }
+  const hw = Math.max(B.w, 1), hh = (PREVIEW_H[B.id] || 1.2) + B.d;
+  const P = Math.min(48, (w - 20) / hw, (h - 10) / hh);
+  const cx = x + w / 2, by = y + h - 4 - B.d * P * 0.5;
+  g.save(); g.beginPath(); g.rect(x + 2, y + 2, w - 4, h); g.clip();
+  g.fillStyle = 'rgba(90,110,60,0.18)'; g.beginPath(); g.ellipse(cx, by, Math.min(w / 2 - 6, hw * P * 0.7), 6, 0, 0, 6.283); g.fill();
+  try { drawObject(g, o, wx => cx + wx * P, wy => by + wy * P, P, game); } catch (e) { /* 그림이 없으면 비워 둔다 */ }
+  g.restore();
+}
+
 // 짓기 모드: 아래쪽 목록 (UI) — 두 줄
-function buildCardLayout() { const per = Math.ceil(BUILD.length / 2), cw = 130, ch = 88, gap = 8, W = per * (cw + gap) - gap, H = ch * 2 + gap; return { per, cw, ch, gap, W, H, x0: Math.max(350, (1920 - W) / 2), y0: 74 }; } // 화면 위쪽 (놓을 자리는 플레이어 둘레라 가리지 않게)
+function buildCardLayout() { const per = Math.ceil(BUILD.length / 2), cw = 130, ch = 136, gap = 8, W = per * (cw + gap) - gap, H = ch * 2 + gap; return { per, cw, ch, gap, W, H, x0: Math.max(350, (1920 - W) / 2), y0: 74 }; } // 화면 위쪽 (놓을 자리는 플레이어 둘레라 가리지 않게)
 function buildCardPos(L, i) { return { x: L.x0 + (i % L.per) * (L.cw + L.gap), y: L.y0 + Math.floor(i / L.per) * (L.ch + L.gap) }; }
 function buildDrawUI(game, g) {
   const S = game.build; if (!S) return;
   const L = buildCardLayout(), { cw, ch, W, x0 } = L, y0 = L.y0;
   g.save();
-  g.fillStyle = 'rgba(16,15,13,0.82)'; roundRect(g, x0 - 16, y0 - 50, W + 32, L.H + 100, 10); g.fill();
+  g.fillStyle = 'rgba(16,15,13,0.94)'; roundRect(g, x0 - 16, y0 - 50, W + 32, L.H + 100, 10); g.fill();
   g.font = `600 20px ${UI_FONT_BODY}`; g.fillStyle = UI.accent; g.textBaseline = 'top'; g.textAlign = 'left';
   g.fillText('짓기 · 텐트 곁 (점선 원 안)', x0, y0 - 38);
   g.font = `400 15px ${UI_FONT_BODY}`; g.fillStyle = UI.dim; g.textAlign = 'right';
@@ -248,11 +261,13 @@ function buildDrawUI(game, g) {
     g.fillStyle = sel ? 'rgba(216,181,106,0.22)' : 'rgba(255,255,255,0.04)'; roundRect(g, x, y0, cw, ch, 6); g.fill();
     if (sel) { g.strokeStyle = UI.accent; g.lineWidth = 2; roundRect(g, x, y0, cw, ch, 6); g.stroke(); }
     g.globalAlpha = ok ? 1 : 0.45;
-    g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; if (i < 10) g.fillText(String((i + 1) % 10), x + 8, y0 + 6);
-    g.fillStyle = UI.text; g.font = `600 18px ${UI_FONT_BODY}`; g.fillText(B.name, x + 24, y0 + 6);
-    g.font = `400 14px ${UI_FONT_BODY}`; let ny = y0 + 34;
-    for (const [id, k] of Object.entries(B.need)) { const have = game.bag.count(id); g.fillStyle = have >= k ? UI.text : UI.danger; g.fillText(`${ITEMS[id].name} ${have}/${k}`, x + 10, ny); ny += 18; }
-    if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('작업대', x + cw - 6, y0 + ch - 18); g.textAlign = 'left'; }
+    buildPreview(g, game, B, x, y0, cw, 74);
+    g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; if (i < 10) g.fillText(String((i + 1) % 10), x + 7, y0 + 5);
+    g.fillStyle = UI.text; g.font = `600 16px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText(B.name, x + cw / 2, y0 + 76); g.textAlign = 'left';
+    const need = Object.entries(B.need), iw = 26, step = Math.min(42, (cw - 8) / need.length);
+    need.forEach(([id, k], j) => { const ix = x + (cw - step * need.length) / 2 + j * step, have = game.bag.count(id);
+      drawItemIcon(g, id, ix - 2, y0 + 98, iw); g.fillStyle = have >= k ? UI.text : UI.danger; g.font = `600 12px ${UI_FONT_BODY}`; g.fillText(String(k), ix + iw - 6, y0 + 114); });
+    if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('작업대', x + cw - 6, y0 + 5); g.textAlign = 'left'; }
     g.globalAlpha = 1;
   });
   const B = BUILD[S.sel];
