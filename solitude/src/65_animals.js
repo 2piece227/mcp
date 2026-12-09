@@ -68,7 +68,8 @@ class AnimalSystem {
     for (const a of this.list) {
       if (a.gone) continue;
       const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
-      if (d > CONFIG.swingRange || (d > 0.3 && (dx * f[0] + dy * f[1]) / d < 0.2)) continue;
+      const tl = this.g.toolInHand(), reach = (tl && CONFIG.toolReach[tl.id]) || CONFIG.swingRange;
+      if (d > reach || (d > 0.3 && (dx * f[0] + dy * f[1]) / d < 0.2)) continue;
       hitAny = true;
       a.flash = 0.18; a.vx = dx / (d || 1) * 7; a.vy = dy / (d || 1) * 7; a.state = 'knock'; a.t = 0.25;
       SND.play('boop');

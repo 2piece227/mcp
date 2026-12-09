@@ -367,6 +367,7 @@ class SolitudeGame {
       if (inp.wheel < 0 || inp.hit('BracketRight')) zi = Math.min(zl.length - 1, zi + 1);
     }
     this.cam.zoom = zl[zi];
+    if (this.onTower) this.cam.zoom = 0.3; // 망루: 멀리 본다
 
     // 시간 (창이 열려 있어도 흐른다)
     const gh = introTimeFrozen(this) ? 0 : dt * this.timeScale / CONFIG.secPerGameHour;
@@ -494,7 +495,8 @@ class SolitudeGame {
     if (inp.hit('KeyE') && !introLock) {
       if (this.ui.open === 'container') this.ui.open = null;
       else if (this.fishing) fishingPress(this);
-      else if (this.sitting && !(this.target && this.target.type === 'obj' && this.target.o === this.sitting.o)) standUp(this);
+      else if (this.onTower && !(this.target && this.target.type === 'obj' && this.target.o === this.onTower.o)) leaveTower(this);
+    else if (this.sitting && !(this.target && this.target.type === 'obj' && this.target.o === this.sitting.o)) standUp(this);
       else if (this.target && this.target.type === 'river' && rodInHand(this) && !this.target.icy) startFishing(this);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'read') this.say(this.target.o.text);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomexit') exitBuilding(this);
@@ -565,6 +567,7 @@ class SolitudeGame {
     if (!this.map.base.packed) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 거점 촛불
     for (const o of this.objects) if (torchLit(this, o)) lights.push({ x: o.x, y: o.y - 1.9, r: 4.5, flicker: true });
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
+    if (this.status.candle > 0) lights.push({ x: this.player.x + 0.3, y: this.player.y - 1, r: 2.4, flicker: true });
     if (this.status.torch > 0) lights.push({ x: this.player.x + 0.4, y: this.player.y - 1.2, r: CONFIG.torchRadius, flicker: true });
     introLights(this, lights);
     VINE_LEVEL = Math.min(0.5, (this.day - 1) * 0.025);

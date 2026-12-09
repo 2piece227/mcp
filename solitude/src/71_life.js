@@ -27,13 +27,13 @@ const RADIO_LINES = [
   '(옛날 가요. 따라 부를 뻔했다)',
 ];
 
-function lifeMake(o) {
+let lifeMake = function (o) {
   if (o.kind === 'rack') { o.fish = []; o.dried = 0; }
   if (o.kind === 'woodpile') o.wood = 0;
   if (o.kind === 'radio') { o.on = false; o.power = RADIO_HOURS; o.lineT = 0; o.noiseT = 0; }
-}
+};
 
-function lifeObjectLabel(game, o) {
+let lifeObjectLabel = function (game, o) {
   const held = game.bag.slots[game.quick[game.quickSel]];
   switch (o.kind) {
     case 'rack':
@@ -46,9 +46,9 @@ function lifeObjectLabel(game, o) {
     case 'radio': return o.on ? '라디오 끄기' : o.power > 0 ? '라디오 켜기' : game.bag.has('battery') ? '건전지 넣기' : '건전지가 다 됐다';
   }
   return null;
-}
+};
 
-function lifeUseObject(game, o) {
+let lifeUseObject = function (game, o) {
   switch (o.kind) {
     case 'rack': {
       if (o.dried > 0) { const k = game.bag.add('fish_dried', o.dried); if (k < o.dried) game.dropItem('fish_dried', o.dried - k); o.dried = 0; SND.play('pickup'); game.toast('말린 생선을 걷었다.'); return true; }
@@ -71,7 +71,7 @@ function lifeUseObject(game, o) {
     }
   }
   return false;
-}
+};
 
 // ---- 흔들의자 ----
 function sitDown(game, o) {
@@ -134,7 +134,7 @@ function fishingUpdate(game, dt) {
 }
 
 // ---- 매 프레임 ----
-function lifeUpdate(game, dt) {
+let lifeUpdate = function (game, dt) {
   fishingUpdate(game, dt);
   if (game.sitting) {
     const p = game.player;
@@ -153,10 +153,10 @@ function lifeUpdate(game, dt) {
     for (const a of game.animals.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - o.x, a.y - o.y) < 10) { a.state = 'scatter'; a.t = CONFIG.dogScatterSec; a.chase = false; }
     if (Math.hypot(o.x - game.player.x, o.y - game.player.y) < 45) game.say('깡통이 울렸다!');
   }
-}
+};
 
 // ---- 게임 시간 (gh = 지난 게임 시간) ----
-function lifeTick(game, gh) {
+let lifeTick = function (game, gh) {
   const p = game.player;
   for (const o of game.objects) {
     if (o.kind === 'rack' && o.fish.length) {
@@ -185,7 +185,7 @@ function lifeTick(game, gh) {
     const fire = game.objects.some(q => q.kind === 'campfire' && q.lit && q.fuel > 0 && Math.hypot(q.x - p.x, q.y - p.y) < 4);
     game.mind.add(gh * (fire ? 2.5 : 1.2));
   }
-}
+};
 
 // ---- 아침: 생선은 하루가 지나면 상한다 ----
 function lifeMorning(game) {
@@ -216,6 +216,22 @@ function wearBackpack(game) {
 function drawLifePiece(ctx, o, sx, sy, P, game) {
   const r = objRect(o); const x0 = sx(r.x), y0 = sy(r.y), w = r.w * P, d = r.d * P, cx = sx(o.x), fy = sy(o.y);
   switch (o.kind) {
+    case 'filter': {
+      ctx.fillStyle = '#5a4230'; ctx.fillRect(x0 + P * 0.05, fy - P * 0.6, P * 0.1, P * 0.6); ctx.fillRect(x0 + w - P * 0.15, fy - P * 0.6, P * 0.1, P * 0.6);
+      ctx.fillStyle = '#8aa0a8'; ctx.fillRect(x0 + P * 0.15, fy - P * 1.5, w - P * 0.3, P * 0.7); ctx.fillStyle = '#2a2a28'; ctx.fillRect(x0 + P * 0.2, fy - P * 1.1, w - P * 0.4, P * 0.15);
+      ctx.fillStyle = '#c0d0d8'; ctx.fillRect(x0 + P * 0.25, fy - P * 0.55, w - P * 0.5, P * 0.4);
+      if (o.dirty > 0 && Math.sin(game.realTime * 6) > 0.6) { ctx.fillStyle = '#a0c0d0'; ctx.fillRect(cx - 1, fy - P * 0.75, 2, 3); }
+      return true;
+    }
+    case 'tower': {
+      const hh = P * 4.2;
+      ctx.fillStyle = '#5a4230'; for (const px of [x0, x0 + w - P * 0.18]) ctx.fillRect(px, fy - hh, P * 0.18, hh);
+      ctx.fillStyle = '#6a5034'; for (let i = 1; i < 5; i++) ctx.fillRect(x0, fy - hh * i / 5, w, P * 0.08);
+      ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x0 - P * 0.3, fy - hh - P * 0.2, w + P * 0.6, P * 0.3);
+      ctx.fillStyle = '#4a6a7a'; ctx.beginPath(); ctx.moveTo(x0 - P * 0.5, fy - hh - P * 1.4); ctx.lineTo(x0 + w + P * 0.5, fy - hh - P * 1.4); ctx.lineTo(cx, fy - hh - P * 2.4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5a4230'; ctx.fillRect(x0 - P * 0.3, fy - hh - P * 1.4, P * 0.12, P * 1.3); ctx.fillRect(x0 + w + P * 0.18, fy - hh - P * 1.4, P * 0.12, P * 1.3);
+      return true;
+    }
     case 'rack': {
       ctx.fillStyle = '#5a4230'; ctx.fillRect(x0, fy - P * 1.5, P * 0.12, P * 1.5); ctx.fillRect(x0 + w - P * 0.12, fy - P * 1.5, P * 0.12, P * 1.5);
       ctx.fillRect(x0, fy - P * 1.5, w, P * 0.1);
@@ -267,4 +283,102 @@ function lifeDrawWorld(game, g, view) {
   g.fillStyle = '#e04a3a'; g.fillRect(bx - 2, by - 3, 4, 3); g.fillStyle = '#f0f0e8'; g.fillRect(bx - 2, by, 4, 2);
   if (F.phase === 'bite') { g.fillStyle = '#f0d060'; g.font = `800 ${Math.max(22, Math.round(P * 1.6))}px sans-serif`; g.textAlign = 'center'; g.strokeStyle = '#2a2418'; g.lineWidth = 3; g.strokeText('!', sx(p.x), sy(p.y) - P * 2.3); g.fillText('!', sx(p.x), sy(p.y) - P * 2.3); }
   g.restore();
+}
+
+// ==== 2026-12-09: 나무 창 · 정수 필터 · 망루, 가게별 세부 물건(참치·스팸·황도, 부탄가스·버너, 양초, 공책, 톱, 철사, 숯) ====
+BUILD.push(
+  { id: 'filter', name: '정수 필터', need: { plastic: 2, cloth: 2, charcoal: 2 }, w: 0.8, d: 0.6, solid: true, bench: true, score: 2, desc: '더러운 물을 불 없이 걸러 낸다 (1병에 1시간 반). 12병마다 숯을 갈아야 한다' },
+  { id: 'tower', name: '망루', need: { wood: 8, nails: 6, wire: 2 }, w: 2, d: 2, solid: true, bench: true, score: 4, desc: '올라가면 멀리까지 보인다. 들개 무리가 어디 있는지 안다' },
+);
+for (const B of BUILD) BUILD_BY[B.id] = B;
+Object.assign(OBJ_NAME, { filter: '정수 필터', tower: '망루' });
+RECIPES.splice(4, 0, { id: 'spear', name: '나무 창', where: 'bag', need: { wood: 3, rope: 1 }, give: 'spear', desc: '멀리서 찔러 들개를 쫓는다. 나무는 못 벤다' });
+const FILTER_HOURS = 1.5, FILTER_USES = 12, FILTER_CAP = 4;
+const _lifeMake0 = lifeMake;
+lifeMake = function (o) { _lifeMake0(o); if (o.kind === 'filter') { o.dirty = 0; o.clean = 0; o.t = 0; o.uses = FILTER_USES; } };
+const _lifeLabel0 = lifeObjectLabel;
+lifeObjectLabel = function (game, o) {
+  if (o.kind === 'filter') {
+    if (o.clean > 0) return `깨끗한 물 받기 (${o.clean})`;
+    if (o.uses <= 0) return game.bag.has('charcoal') ? '숯 갈기' : '숯이 다 됐다 (숯이 필요하다)';
+    if (game.bag.has('dirty') && o.dirty < FILTER_CAP) return `더러운 물 붓기 (${o.dirty}/${FILTER_CAP})`;
+    return o.dirty ? `거르는 중 (${o.dirty})` : '정수 필터 (더러운 물이 필요하다)';
+  }
+  if (o.kind === 'tower') return game.onTower ? '내려가기' : '망루 오르기';
+  return _lifeLabel0(game, o);
+};
+const _lifeUse0 = lifeUseObject;
+lifeUseObject = function (game, o) {
+  if (o.kind === 'filter') {
+    if (o.clean > 0) { let k = 0; while (o.clean > 0 && game.bag.add('water', 1)) { o.clean--; k++; } game.toast(k ? `깨끗한 물 ${k}병.` : '가방에 자리가 없다.'); if (k) SND.play('drink'); return true; }
+    if (o.uses <= 0) { if (game.bag.takeId('charcoal', 1)) { o.uses = FILTER_USES; SND.play('craft'); game.toast('숯을 갈았다.'); } else game.say('숯이 있어야 한다. 모닥불이 다 타면 숯이 남는다.'); return true; }
+    let n = 0; while (o.dirty < FILTER_CAP && game.bag.takeId('dirty', 1)) { o.dirty++; n++; game.bag.add('bottle', 1); }
+    if (n) { SND.play('drink'); game.toast(`더러운 물 ${n}병을 부었다. 천천히 걸러진다.`); } else game.say('부을 더러운 물이 없다.');
+    return true;
+  }
+  if (o.kind === 'tower') { if (game.onTower) leaveTower(game); else climbTower(game, o); return true; }
+  return _lifeUse0(game, o);
+};
+const _lifeTick0 = lifeTick;
+lifeTick = function (game, gh) {
+  _lifeTick0(game, gh);
+  for (const o of game.objects) if (o.kind === 'filter' && o.dirty > 0 && o.uses > 0) {
+    o.t += gh; while (o.t >= FILTER_HOURS && o.dirty > 0 && o.uses > 0) { o.t -= FILTER_HOURS; o.dirty--; o.clean++; o.uses--; }
+    if (o.dirty === 0) o.t = 0;
+  }
+  // 양초
+  const S = game.status;
+  if (S.candle > 0) { S.candle -= gh; if (game.today === 'wind' && !game.inside) { S.candle = 0; game.toast('바람에 촛불이 꺼졌다.'); } }
+  // 모닥불이 다 타면 숯이 남는다
+  for (const o of game.objects) if (o.kind === 'campfire') { if (o.lit && o.fuel > 0) o.burned = (o.burned || 0) + gh; if (!o.lit && o.burned >= 4) { o.burned = 0; o.ash = Math.min(5, (o.ash || 0) + 1); } }
+};
+const _lifeUpdate0 = lifeUpdate;
+lifeUpdate = function (game, dt) {
+  _lifeUpdate0(game, dt);
+  if (game.onTower) {
+    const p = game.player, T = game.onTower;
+    if (p.moving || !game.objects.includes(T.o)) leaveTower(game);
+    else { p.x = T.x; p.y = T.y; game.minimap.reveal(p.x, p.y, 90); }
+  }
+};
+
+// ---- 망루 ----
+function climbTower(game, o) {
+  const p = game.player;
+  game.onTower = { o, x: o.x, y: o.y + 0.3 };
+  p.x = o.x; p.y = o.y + 0.3; SND.play('open');
+  const packs = game.animals.list.filter(a => a.kind === 'pack' && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < 90);
+  const dirName = a => { const dx = a.x - p.x, dy = a.y - p.y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '동쪽' : '서쪽') : (dy > 0 ? '남쪽' : '북쪽'); };
+  game.say(packs.length ? `들개 무리가 보인다: ${[...new Set(packs.map(dirName))].join(', ')}.` : '멀리까지 조용하다. 움직이는 건 없다.');
+  if (!game.saidTower) { game.saidTower = true; game.mind.add(3); }
+}
+function leaveTower(game) { game.onTower = null; game.cam.zoom = CONFIG.zoomDefault; }
+
+// ---- 휴대용 버너: 불 없이 조리 (부탄가스 1개 = 한 번) ----
+function useBurner(game) {
+  if (!game.bag.has('butane')) { game.say('부탄가스가 있어야 한다.'); return false; }
+  const held = game.bag.slots.find(s => s && COOK[s.id]);
+  if (held) {
+    const c = COOK[held.id];
+    if (c.water && !game.bag.takeId('water', 1) && !game.bag.takeId('dirty', 1)) { game.say('물이 있어야 한다.'); return false; }
+    if (c.water) game.bag.add('bottle', 1);
+    game.bag.takeId(held.id, 1); game.bag.takeId('butane', 1); giveOrDrop(game, c.out, 1);
+    SND.play('fire'); game.toast(`버너로 ${ITEMS[c.out].name}을(를) 만들었다.`); return true;
+  }
+  if (game.bag.takeId('dirty', 1)) { game.bag.takeId('butane', 1); game.bag.add('water', 1); SND.play('fire'); game.toast('물을 끓였다. 깨끗한 물 1병.'); return true; }
+  game.say('끓이거나 익힐 게 없다.'); return false;
+}
+
+// ---- 공책: 하루 한 번 일기 ----
+function writeDiary(game) {
+  if (game.diaryDay === game.day) { game.say('오늘 일기는 이미 썼다.'); return false; }
+  game.diaryDay = game.day; game.mind.add(6); SND.play('search');
+  const st = game.stats, lines = [
+    `${game.day}일째. 아직 살아 있다.`,
+    st.hunger < 30 ? `${game.day}일째. 배가 고프다. 내일은 마트까지 가 봐야겠다.` : `${game.day}일째. 오늘은 배불리 먹었다. 그것만으로 됐다.`,
+    game.stats.fish ? `${game.day}일째. 물고기를 ${game.stats.fish}마리 잡았다. 아버지가 보셨으면 웃으셨을 거다.` : `${game.day}일째. 강가에 가면 뭐라도 잡히지 않을까.`,
+    game.raids ? `${game.day}일째. 들개들이 또 왔었다. 울타리를 더 쳐야 한다.` : `${game.day}일째. 밤이 조용했다. 그게 더 무섭다.`,
+  ];
+  game.say(lines[game.day % lines.length]);
+  return false; // 공책은 닳지 않는다
 }

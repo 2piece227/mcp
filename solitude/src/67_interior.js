@@ -60,18 +60,18 @@ const ROOM_TYPES = {
 // 가구 안 물건 (fac = 그 가게의 물건 표를 1~3번 뽑는다)
 const FURN_LOOT = {
   fridge: { size: 'tiny', rolls: [0, 2], table: [['spoiled', 4], ['water', 2], ['sausage', 1], ['coffee', 1], ['canned', 1], ['rice', 1]] },
-  cupboard: { size: 'small', rolls: [1, 3], table: [['can', 0.5], ['rice', 3], ['ramen', 3], ['cupramen', 2], ['instantrice', 2], ['canned', 2], ['snack', 2], ['coffee', 1], ['bottle', 1]] },
+  cupboard: { size: 'small', rolls: [1, 3], table: [['tuna', 1], ['spam', 1], ['peach', 1], ['can', 0.5], ['rice', 3], ['ramen', 3], ['cupramen', 2], ['instantrice', 2], ['canned', 2], ['snack', 2], ['coffee', 1], ['bottle', 1]] },
   sink: { size: 'tiny', rolls: [0, 2], table: [['bottle', 3], ['digestive', 1], ['dirty', 1]] },
   wardrobe: { size: 'small', rolls: [1, 3], table: [['backpack', 0.3], ['cloth', 5], ['hotpack', 1], ['umbrella', 1]] },
-  drawer: { size: 'tiny', rolls: [0, 2], table: [['tape', 1], ['fishkit', 0.5], ['radio_broken', 0.4], ['battery', 2], ['lighter', 1], ['painkiller', 1], ['coldmed', 1], ['cloth', 1], ['bandage', 1]] },
+  drawer: { size: 'tiny', rolls: [0, 2], table: [['candle', 1], ['tape', 1], ['fishkit', 0.5], ['radio_broken', 0.4], ['battery', 2], ['lighter', 1], ['painkiller', 1], ['coldmed', 1], ['cloth', 1], ['bandage', 1]] },
   bath: { size: 'tiny', rolls: [0, 2], table: [['bandage', 2], ['antiseptic', 1], ['digestive', 1], ['painkiller', 1], ['cloth', 1]] },
   counter: { size: 'tiny', rolls: [1, 2], table: [['lighter', 2], ['battery', 2], ['chocolate', 1], ['snack', 1], ['hotpack', 1]] },
   drinkfridge: { size: 'small', rolls: [1, 3], table: [['water', 5], ['coffee', 2], ['energy', 2]] },
-  toolbox: { size: 'small', rolls: [1, 2], table: [['nails', 3], ['tape', 1], ['scrap', 4], ['hammer', 1], ['pipe', 1], ['axe', 1], ['battery', 1]] },
-  crate: { size: 'small', rolls: [1, 3], table: [['nails', 1], ['rope', 1], ['scrap', 3], ['wood', 3], ['plastic', 2]] },
+  toolbox: { size: 'small', rolls: [1, 2], table: [['wire', 1], ['saw', 0.5], ['nails', 3], ['tape', 1], ['scrap', 4], ['hammer', 1], ['pipe', 1], ['axe', 1], ['battery', 1]] },
+  crate: { size: 'small', rolls: [1, 3], table: [['wire', 1], ['nails', 1], ['rope', 1], ['scrap', 3], ['wood', 3], ['plastic', 2]] },
   locker: { size: 'tiny', rolls: [0, 2], table: [['rope', 0.5], ['backpack', 0.3], ['cloth', 2], ['snack', 2], ['water', 1], ['umbrella', 1]] },
-  desk: { size: 'tiny', rolls: [0, 2], table: [['tape', 0.5], ['battery', 2], ['snack', 1], ['plastic', 1], ['lighter', 1]] },
-  podium: { size: 'tiny', rolls: [0, 2], table: [['battery', 1], ['snack', 1], ['plastic', 1]] },
+  desk: { size: 'tiny', rolls: [0, 2], table: [['notebook', 0.5], ['tape', 0.5], ['battery', 2], ['snack', 1], ['plastic', 1], ['lighter', 1]] },
+  podium: { size: 'tiny', rolls: [0, 2], table: [['notebook', 1], ['battery', 1], ['snack', 1], ['plastic', 1]] },
   medcab: { size: 'small', rolls: [1, 3], table: [['bandage', 3], ['antiseptic', 2], ['coldmed', 1], ['digestive', 1], ['firstaid', 1]] },
   cabinet: { size: 'tiny', rolls: [1, 2], table: [['tape', 1], ['radio_broken', 0.5], ['plastic', 2], ['battery', 1], ['scrap', 1]] },
   axerack: { size: 'small', fixed: [['fireaxe', 1]] },
@@ -84,7 +84,7 @@ const FURN_LOOT = {
   washcab: { size: 'tiny', rolls: [0, 2], table: [['bandage', 1], ['cloth', 2], ['antiseptic', 1], ['bottle', 1]] },
   janitor: { size: 'small', rolls: [1, 3], table: [['rope', 2], ['tape', 2], ['plastic', 2], ['bottle', 1], ['cloth', 1]] },
   busrack: { size: 'small', rolls: [1, 3], table: [['backpack', 0.6], ['cloth', 2], ['snack', 2], ['water', 2], ['umbrella', 1], ['radio_broken', 0.5]] },
-  backroom: { size: 'small', rolls: [1, 3], table: [['canned', 1], ['water', 1], ['cloth', 1], ['wood', 1]] },
+  backroom: { size: 'small', rolls: [1, 3], table: [['candle', 1], ['butane', 0.5], ['canned', 1], ['water', 1], ['cloth', 1], ['wood', 1]] },
 };
 // 건물 → 방 종류
 function roomTypeOf(b) {
@@ -197,14 +197,14 @@ function swingAtFurniture(game, tool) {
     bd = d; best = q;
   }
   if (!best) return false;
-  if (!tool || (!isAxe(tool) && tool.id !== 'hammer')) { SND.play('boop'); game.say(tool ? '이걸로는 부수기 어렵다.' : '맨손으로는 무리다. 도끼나 망치가 있으면…'); return true; }
+  if (!tool || (!isAxe(tool) && tool.id !== 'hammer' && tool.id !== 'saw')) { SND.play('boop'); game.say(tool ? '이걸로는 부수기 어렵다.' : '맨손으로는 무리다. 도끼나 망치가 있으면…'); return true; }
   best.hp -= toolPower(tool); SND.play('chop'); game.noise(S.out.x, S.out.y, 25); // 부수는 소리는 밖까지 들린다 game.shake = Math.max(game.shake || 0, 0.08);
   wearTool(game, tool);
   if (best.hp <= 0) {
     best.gone = true; setCollision(game.map, best.x, best.y, best.w, best.h, 0);
     interiorOf(game, S.b).broken[best.fi] = true;
-    SND.play('timber'); giveOrDrop(game, 'wood', best.breakable);
-    game.toast(`${best.label}을(를) 부쉈다. (나무 +${best.breakable})`);
+    const wn = best.breakable + (tool.id === 'saw' ? 1 : 0); SND.play('timber'); giveOrDrop(game, 'wood', wn);
+    game.toast(`${best.label}을(를) ${tool.id === 'saw' ? '썰었다' : '부쉈다'}. (나무 +${wn})`);
   }
   return true;
 }

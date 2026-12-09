@@ -76,6 +76,9 @@ function searchDuration(t) {
 function useItem(game, slot) {
   const s = game.bag.slots[slot]; if (!s) return false;
   const it = ITEMS[s.id], u = it.use; if (!u) { game.say(it.cat === 'food' ? '그냥은 먹을 수 없다.' : '지금은 쓸 수 없다.'); return false; }
+  if (u.burner) return useBurner(game);
+  if (u.diary) return writeDiary(game);
+  if (u.candle) { if (!game.bag.has('lighter')) { game.say('라이터가 있어야 한다.'); return false; } if (game.today === 'wind' && !game.inside) { game.say('바람 때문에 붙지 않는다.'); return false; } game.status.candle = u.candle; game.bag.take(slot, 1); SND.play('fire'); game.say('작은 불빛 하나로도 방이 달라진다.'); return true; }
   if (u.backpack) { if (!wearBackpack(game)) return false; game.bag.take(slot, 1); SND.play('craft'); return true; }
   const st = game.stats, sick = game.status.sick > 0;
   if (u.hunger) st.hunger = clamp(st.hunger + u.hunger * (sick ? 0.5 : 1), 0, 100);

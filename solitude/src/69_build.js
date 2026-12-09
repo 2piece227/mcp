@@ -232,7 +232,7 @@ function buildDrawWorld(game, g, view) {
 }
 
 // 짓기 모드: 아래쪽 목록 (UI) — 두 줄
-function buildCardLayout() { const per = Math.ceil(BUILD.length / 2), cw = 146, ch = 88, gap = 8, W = per * (cw + gap) - gap, H = ch * 2 + gap; return { per, cw, ch, gap, W, H, x0: (1920 - W) / 2, y0: 74 }; } // 화면 위쪽 (놓을 자리는 플레이어 둘레라 가리지 않게)
+function buildCardLayout() { const per = Math.ceil(BUILD.length / 2), cw = 130, ch = 88, gap = 8, W = per * (cw + gap) - gap, H = ch * 2 + gap; return { per, cw, ch, gap, W, H, x0: Math.max(350, (1920 - W) / 2), y0: 74 }; } // 화면 위쪽 (놓을 자리는 플레이어 둘레라 가리지 않게)
 function buildCardPos(L, i) { return { x: L.x0 + (i % L.per) * (L.cw + L.gap), y: L.y0 + Math.floor(i / L.per) * (L.ch + L.gap) }; }
 function buildDrawUI(game, g) {
   const S = game.build; if (!S) return;
@@ -252,7 +252,7 @@ function buildDrawUI(game, g) {
     g.fillStyle = UI.text; g.font = `600 18px ${UI_FONT_BODY}`; g.fillText(B.name, x + 24, y0 + 6);
     g.font = `400 14px ${UI_FONT_BODY}`; let ny = y0 + 34;
     for (const [id, k] of Object.entries(B.need)) { const have = game.bag.count(id); g.fillStyle = have >= k ? UI.text : UI.danger; g.fillText(`${ITEMS[id].name} ${have}/${k}`, x + 10, ny); ny += 18; }
-    if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('작업대', x + cw - 6, y0 + 8); g.textAlign = 'left'; }
+    if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('작업대', x + cw - 6, y0 + ch - 18); g.textAlign = 'left'; }
     g.globalAlpha = 1;
   });
   const B = BUILD[S.sel];

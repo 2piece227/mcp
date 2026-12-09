@@ -61,6 +61,7 @@ function makeObject(kind, x, y) {
 const COOK = {
   ramen: { out: 'ramen_cooked', water: true, label: '라면 끓이기' }, rice: { out: 'rice_cooked', water: true, label: '밥 짓기' }, spud: { out: 'spud_cooked', label: '감자 익히기' },
   cupramen: { out: 'cupramen_cooked', water: true, label: '뜨거운 물 붓기' }, instantrice: { out: 'rice_hot', label: '즉석밥 데우기' }, sausage: { out: 'sausage_grilled', label: '소시지 굽기' },
+  spam: { out: 'spam_grilled', label: '스팸 굽기' }, fish: { out: 'fish_grilled', label: '생선 굽기' },
 };
 const CROPS = { potato: { name: '감자', days: 4, yield: ['spud', 3] }, tomato: { name: '토마토', days: 3, yield: ['tomato', 2] } };
 
@@ -69,6 +70,7 @@ function objectLabel(game, o) {
   const held = game.bag.slots[game.quick[game.quickSel]];
   switch (o.kind) {
     case 'campfire':
+      if (!o.lit && o.ash > 0) return `숯 줍기 (${o.ash})`;
       if (!o.lit) return game.bag.has('lighter') ? '불 붙이기' : '라이터가 필요하다';
       if (held && held.id === 'dirty') return '물 끓이기';
       if (held && COOK[held.id]) return COOK[held.id].label;
@@ -91,6 +93,7 @@ function useObject(game, o) {
   const held = game.bag.slots[game.quick[game.quickSel]], hi = game.quick[game.quickSel];
   switch (o.kind) {
     case 'campfire':
+      if (!o.lit && o.ash > 0) { const k = game.bag.add('charcoal', o.ash); o.ash -= k; game.toast(k ? `숯 ${k}개를 주웠다.` : '가방에 자리가 없다.'); return; }
       if (!o.lit) { if (game.bag.has('lighter')) { o.lit = true; SND.play('fire'); game.say('불이 붙었다.'); } else game.say('라이터가 있어야 한다.'); return; }
       if (held && held.id === 'dirty') { game.bag.take(hi, 1); o.boil++; game.toast('물을 끓인다. (30분)'); return; }
       if (held && COOK[held.id]) {
