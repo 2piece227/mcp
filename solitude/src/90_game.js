@@ -419,6 +419,11 @@ class SolitudeGame {
       else if (this.lantern.charge > 0 || this.lantern.spare > 0) this.lantern.on = true;
       else this.say('건전지가 없다.');
     }
+    // 밝을 때 바깥에서는 손전등을 저절로 끈다 (건전지를 아끼게). 처음 한 번은 혼잣말로 알려 준다
+    if (this.lantern.on && !this.inside && !inLab(this) && this.lightInfo && this.lightInfo.dark < 0.25) {
+      this.lantern.on = false; SND.play('lantern');
+      if (!this.saidLanternDay) { this.saidLanternDay = true; this.say('밝을 땐 꺼 두자. 건전지가 아깝다. (F: 손전등)'); }
+    }
     if (this.lantern.on) {
       this.lantern.charge -= gh;
       if (this.lantern.charge < CONFIG.lanternHours * 0.1 && !this.saidBattery) { this.saidBattery = true; this.say('불빛이 깜빡인다. 건전지가 얼마 안 남았어.'); }
@@ -444,6 +449,8 @@ class SolitudeGame {
     // 마우스 왼쪽: 손에 든 도구 사용 (위협). 스태미나를 쓴다
     this.swingCool -= dt; this.swingFx = Math.max(0, this.swingFx - dt);
     for (const c of inp.clicks) if (c.button === 0 && !this.build && !buildUsed && !this.ui.open && !c.ui && this.swingCool <= 0) {
+      { const qs = this.quick[this.quickSel], it = qs != null && this.bag.slots[qs] && ITEMS[this.bag.slots[qs].id];
+        if (it && it.cat !== 'tool' && it.use) { useItem(this, qs); this.swingCool = 0.35; continue; } } // 손에 든 게 먹을 것·약이면 바로 쓴다
       if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 무겁다.'); break; }
       this.swingCool = 0.45; this.swingFx = 0.15; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
       const tool = this.toolInHand();
@@ -502,7 +509,8 @@ class SolitudeGame {
       if (t.type === 'drop' && !t.o.items.length) this.drops = this.drops.filter(d => d.items.length);
     }
     const dogNear = this.animals.list.find(a => (a.kind === 'lone' || a.kind === 'friend') && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < (a.kind === 'lone' ? 6 : 2.4));
-    this.dogTarget = dogNear || null;
+    const tg = this.target, dogFirst = dogNear && (!tg || tg.type === 'river' || tg.type === 'sky' || Math.hypot(dogNear.x - p.x, dogNear.y - p.y) < Math.hypot(tg.x - p.x, tg.y - p.y) - 0.5);
+    this.dogTarget = dogFirst ? dogNear : null; // 문·물건이 더 가까우면 그쪽이 먼저 (개에게 밥을 잘못 주지 않게)
     if (inp.hit('KeyE') && !introLock) {
       if (this.ui.open === 'container') this.ui.open = null;
       else if (this.fishing) fishingPress(this);
@@ -514,7 +522,7 @@ class SolitudeGame {
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomlink') useRoomLink(this, this.target.o);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'pitch') pitchTent(this, this.target.o);
       else if (this.target && this.target.type === 'prop' && this.target.o.act) introAct(this, this.target.o);
-      else if (dogNear && !this.search) this.animals.interact(dogNear);
+      else if (this.dogTarget && !this.search) this.animals.interact(this.dogTarget);
       else if (!this.search && this.target) {
         const t = this.target, label = interactLabel(this, t);
         if (t.type === 'obj') useObject(this, t.o);

@@ -259,7 +259,7 @@ function buildFixedMap(seed) {
   box('capsule', 342, 17, 2.4, 3.4, '빈 캡슐', { color: '#4a5258', hgt: 1.2 });
   box('desk', 347, 26, 4, 1.6, '책상', { color: '#5a5048', hgt: 1 });
   add({ kind: 'elevator', x: 349, y: 14.2, w: 4.5, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
-  add({ kind: 'flashlight', x: 337.6, y: 28.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 28.9 });
+  add({ kind: 'flashlight', x: 337.6, y: 25.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 25.9 });
   add({ kind: 'labexit', x: LAB.x0 + 12, y: LAB.y1 - 0.2, w: 3, h: 1.2, hgt: 2.4, solid: true, label: '비상구', color: '#3f6a4a', act: 'labexit', actLabel: '밖으로 나가기', iy: LAB.y1 - 0.9 });
   add({ kind: 'labdoor', x: LAB.outDoor.x, y: LAB.outDoor.y, w: LAB.outDoor.w, h: LAB.outDoor.h, hgt: 3, solid: true, label: '연구소 철문', color: '#5a5e62', act: 'labdoor', actLabel: '문을 연다' });
 
@@ -375,9 +375,9 @@ function buildFixedMap(seed) {
   for (const t of tunnels) add({ kind: 'rubble', x: t.x - 2, y: t.y - 5, w: 4, h: 10, hgt: 2.5, solid: true });
 
   // 물안개동: 캠핑장
-  sign(66.5, 146.5, '강변 캠핑장 안내도: → 관리동 (매점 · 낚시 대여) / ↓ 강변도로 · 막힌 다리 / ↑ 큰길 건너 빌라 골목');
-  box('camptent', 38, 138, 3.5, 2.5, '버려진 텐트', { search: true, color: '#5a7a6a', hgt: 1.8 });
-  box('camptent', 48, 150, 3.5, 2.5, '버려진 텐트', { search: true, color: '#7a6a4a', hgt: 1.8 });
+  sign(62, 145.5, '강변 캠핑장 안내도: → 관리동 (매점 · 낚시 대여) / ↓ 강변도로 · 막힌 다리 / ↑ 큰길 건너 빌라 골목');
+  box('camptent', 38, 138, 3.5, 2.5, '버려진 텐트', { search: true, solid: false, color: '#5a7a6a', hgt: 1.8 });
+  box('camptent', 48, 150, 3.5, 2.5, '버려진 텐트', { search: true, solid: false, color: '#7a6a4a', hgt: 1.8 });
   // (88,139)의 버려진 텐트는 튜토리얼에서 챙기는 텐트 — 85_intro.js TUT_TENT
   box('firewood', 58, 142, 2, 1, '장작 더미', { search: true, hgt: 0.9, color: '#7a5a3a' });
   box('washstand', 80, 136, 3, 1, '개수대', { search: true, hgt: 1, color: '#8a9090' });

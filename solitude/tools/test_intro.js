@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const st = () => p.evaluate(() => ({ phase: game.intro && game.intro.phase, x: +game.player.x.toFixed(1), y: +game.player.y.toFixed(1), clock: game.clockText(), lantern: game.lantern.have + '/' + game.lantern.on, target: game.target && (game.target.o.actLabel || game.target.o.label || game.target.type), say: game.speech && game.speech.text }));
   const walkTo = async (x, y) => { for (let i = 0; i < 400; i++) { const s = await p.evaluate(() => ({ x: game.player.x, y: game.player.y, ph: game.intro && game.intro.phase })); if (s.ph === 'title') break; const dx = x - s.x, dy = y - s.y; if (Math.hypot(dx, dy) < 0.5) break; const keys = []; if (dx > 0.3) keys.push('KeyD'); if (dx < -0.3) keys.push('KeyA'); if (dy > 0.3) keys.push('KeyS'); if (dy < -0.3) keys.push('KeyW'); for (const k of keys) await p.keyboard.down(k); await p.waitForTimeout(60); for (const k of keys) await p.keyboard.up(k); } };
   await p.waitForTimeout(3200); await p.screenshot({ path: S + '/in1_wake.png' }); console.log('wake', JSON.stringify(await st()));
-  await walkTo(338, 28.6); await p.waitForTimeout(200); console.log('at flashlight', JSON.stringify(await st()));
+  await walkTo(338, 25.9); await p.waitForTimeout(200); console.log('at flashlight', JSON.stringify(await st()));
   await p.keyboard.press('KeyE'); await p.waitForTimeout(600); await p.screenshot({ path: S + '/in2_flash.png' }); { const sp = await st(); console.log('picked', JSON.stringify(sp)); if (sp.lantern !== 'true/true') errs.push('flashlight not picked (stuck in lab?)'); }
   await walkTo(339.5, 32.9); await p.waitForTimeout(200); console.log('at exit', JSON.stringify(await st()));
   await p.screenshot({ path: S + '/in3_exit.png' });

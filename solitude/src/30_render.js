@@ -361,8 +361,12 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
   const x = sx(p.x), y = sy(p.y), w = Math.max(1, p.w * P), h = Math.max(1, p.h * P);
   switch (p.kind) {
     case 'campspot': { // 텐트 자리: 다져진 흙과 작은 말뚝
-      ctx.fillStyle = 'rgba(120,96,64,0.22)'; ctx.fillRect(x + P * 0.3, y + P * 0.3, w - P * 0.6, h - P * 0.6);
-      ctx.fillStyle = '#6a5038'; for (const [cx, cy] of [[0.4, 0.4], [p.w - 0.55, 0.4], [0.4, p.h - 0.55], [p.w - 0.55, p.h - 0.55]]) ctx.fillRect(Math.round(x + cx * P), Math.round(y + cy * P - 3), 3, 5);
+      ctx.fillStyle = 'rgba(120,96,64,0.38)'; ctx.fillRect(x + P * 0.3, y + P * 0.3, w - P * 0.6, h - P * 0.6);
+      ctx.strokeStyle = 'rgba(232,220,180,0.55)'; ctx.lineWidth = Math.max(1, P / 16); ctx.setLineDash([P * 0.35, P * 0.25]); // 끈으로 두른 자리
+      ctx.strokeRect(x + P * 0.45, y + P * 0.45, w - P * 0.9, h - P * 0.9); ctx.setLineDash([]);
+      ctx.fillStyle = '#6a5038'; for (const [cx, cy] of [[0.4, 0.4], [p.w - 0.55, 0.4], [0.4, p.h - 0.55], [p.w - 0.55, p.h - 0.55]]) ctx.fillRect(Math.round(x + cx * P), Math.round(y + cy * P - P * 0.3), Math.max(3, P / 8), Math.max(5, P * 0.35));
+      ctx.fillStyle = '#c8402a'; ctx.beginPath(); const fx = x + w / 2, fy = y + h * 0.35; ctx.moveTo(fx, fy - P * 0.6); ctx.lineTo(fx + P * 0.5, fy - P * 0.4); ctx.lineTo(fx, fy - P * 0.2); ctx.fill(); // 작은 깃발
+      ctx.fillStyle = '#4a3a2a'; ctx.fillRect(fx - 1, fy - P * 0.6, 2, P * 0.7);
       break;
     }
     case 'car': {
