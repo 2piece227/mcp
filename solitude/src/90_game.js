@@ -51,7 +51,7 @@ class SolitudeGame {
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
     this.mode = 'play';
     this.hint = null; this.hintsShown = new Set();
-    this.intro = null; this.shake = 0;
+    this.intro = null; this.tut = null; this.shake = 0;
     if (!loading) {
       this.say('또 하루가 시작됐다.'); this.showHint('start');
     }
@@ -71,9 +71,8 @@ class SolitudeGame {
   openCards() {
     this.cardsDay = this.day;
     const ids = drawCards(this);
-    const inside = !!this.sleeping || this.inBaseArea(this.player.x, this.player.y);
-    if (!inside) makeRng((this.map.seed + this.day) >>> 0).shuffle(ids);
-    this.cards = { ids, hidden: !inside, sel: null, t0: this.realTime };
+    // 징조는 어디서든 읽는다 (캠프는 선택 사항)
+    this.cards = { ids, hidden: false, sel: null, t0: this.realTime };
     for (let i = 0; i < 3; i++) SND.burst({ type: 'highpass', freq: 1200, dur: 0.22, gain: 0.07, sweep: 3, attack: 0.03, delay: 0.2 + i * 0.35 });
     this.ui.open = null; this.search = null;
   }
@@ -161,7 +160,7 @@ class SolitudeGame {
     for (let k = 0; k < pack.size; k++) { let x = cx + R.range(-10, 10), y = cy + R.range(-8, 8); if (isBlocked(this.map, x, y)) { x = cx; y = cy; } this.animals.list.push(new Animal('pack', x, y, { pack: pack.id })); }
     this.toast(`멀리서 개 짖는 소리. 들개 무리가 ${reg.name} 쪽을 돌아다닌다.`);
   }
-  // 거점 옮기기 (13장): 이전 거점에 놓은 것은 그 자리에 남는다
+  // 캠프 옮기기 (13장): 이전 캠프에 놓은 것은 그 자리에 남는다
   moveBase(b) {
     const old = this.map.base; old.isBase = false;
     b.isBase = true; this.map.base = b;
@@ -209,7 +208,7 @@ class SolitudeGame {
     else if (t.type === 'prop') title = { car: '멈춘 차', clothesbin: '헌옷수거함', recyclebin: '분리수거함' }[t.o.kind] || t.o.label || '물건';
     else {
       const b = t.o;
-      title = b.isBase ? '거점' : b.facility === 'conv' ? `편의점 ${b.brand}` : FACILITY_NAME[b.facility] || BUILDING_NAME[b.kind] || '건물';
+      title = b.isBase ? '캠프' : b.facility === 'conv' ? `편의점 ${b.brand}` : FACILITY_NAME[b.facility] || BUILDING_NAME[b.kind] || '건물';
       sub = { intact: '멀쩡하다', looted: '털린 듯하다', flooded: '물에 잠겼었다', shuttered: '셔터를 열었다' }[b.state] || null;
       if (b.state === 'looted' && !b.searched && !this.saidLooted) { this.saidLooted = true; this.say('쥐들이 나보다 빨랐다.'); }
     }
@@ -400,9 +399,9 @@ class SolitudeGame {
     // 막힌 터널과 다리 앞에서 (도시 밖으로 나갈 수 없는 이유)
     if (!this.saidTunnel && this.map.tunnels.some(t => Math.hypot(t.x - this.player.x, t.y - this.player.y) < 12)) { this.saidTunnel = true; this.say('여기로는 나갈 수 없다.'); }
     if (!this.saidBridge && this.map.bridges.some(b => b.blocked && Math.abs(b.x - this.player.x) < 8 && Math.abs((b.y0 + b.y1) / 2 - this.player.y) < 20)) { this.saidBridge = true; this.say('불탄 차들로 완전히 막혀 있다.'); }
-    // 첫날 안내: 해 질 녘에 거점으로
+    // 첫날 안내: 해 질 녘에 캠프로
     const hr = this.hour();
-    if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say('해가 진다. 거점으로 돌아가자.'); }
+    if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say(this.map.base.packed ? '해가 진다. 잘 곳을 찾아야 한다.' : '해가 진다. 캠프로 돌아갈까.'); }
     if (this.day === 1 && hr >= 8 && !this.hintsShown.has('search')) this.showHint('search');
 
     // 랜턴 (F): 건전지 1개로 16게임시간
@@ -467,6 +466,7 @@ class SolitudeGame {
     if (p.running) p.stamina = Math.max(0, p.stamina - CONFIG.runStamina * dt);
     else p.stamina = Math.min(stCap, p.stamina + (p.moving ? 3 : 8) * dt * regenMul);
     interiorUpdate(this, dt);
+    tutUpdate(this);
     if (!inLab(this) && !this.inside) this.minimap.reveal(p.x, p.y);
     this.nearbyProps = this.renderer.propsNear(p.x, p.y, 4);
 
@@ -564,7 +564,7 @@ class SolitudeGame {
     const view = this.renderer.draw(g, this.cam, this.player, extras);
     const lights = [];
     if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
-    if (!this.map.base.packed) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 거점 촛불
+    if (!this.map.base.packed) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 캠프 촛불
     for (const o of this.objects) if (torchLit(this, o)) lights.push({ x: o.x, y: o.y - 1.9, r: 4.5, flicker: true });
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
     if (this.status.candle > 0) lights.push({ x: this.player.x + 0.3, y: this.player.y - 1, r: 2.4, flicker: true });
@@ -612,9 +612,9 @@ const HINTS = {
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 지도의 집 모양 = 내 텐트',
   tent: '텐트는 걷어서 들고 다닐 수 있다. 말뚝이 박힌 텐트 자리(M 지도의 ▲)에서만 다시 칠 수 있다.',
   inside: '가구마다 다가가 E로 뒤진다. 도끼·망치로 낡은 가구를 부수면 나무가 나온다. 문간으로 걸어 나가면 밖.',
-  build: '울타리로 거점을 두르고 문을 달자. 지을수록 거점이 넓어진다. 큰 것은 작업대 곁에서.',
+  build: '울타리로 캠프를 두르고 문을 달자. 지을수록 캠프가 넓어진다. 큰 것은 작업대 곁에서.',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
-  dusk: '자정에는 텐트 곁에 있어야 내일의 징조를 읽을 수 있다. 21시부터 텐트에서 E로 잔다. 텐트에 그냥 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
+  dusk: '자정이 되면 어디에 있든 내일의 징조 세 장 중 하나를 고른다. 21시부터 텐트에서 E로 잔다. 텐트에 그냥 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
 };
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
 const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '텐트' };

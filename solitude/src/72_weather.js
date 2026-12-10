@@ -54,12 +54,12 @@ function applyDayStart(game) {
     const trees = m.props.filter(p => p.kind === 'tree' && Math.hypot(p.x - game.player.x, p.y - game.player.y) < 160);
     R.shuffle(trees);
     for (const tr of trees.slice(0, 14 + lv * 6)) game.drops.push({ x: tr.x + R.range(-1.2, 1.2), y: tr.y + R.range(0.6, 1.6), items: [{ id: 'wood', n: R.int(1, 2) }], natural: true });
-    // 거점 밖에 둔 물건이 흩어진다
+    // 캠프 밖에 둔 물건이 흩어진다
     for (const d of game.drops) if (!d.natural && !game.inBaseArea(d.x, d.y)) { d.x += R.range(-4, 4); d.y += R.range(-4, 4); }
   }
 }
 
-// 밤이 지날 때: 쌓아둔 식량을 쥐가 갉아먹는다 (거점 바닥, 내려놓은 더미)
+// 밤이 지날 때: 쌓아둔 식량을 쥐가 갉아먹는다 (캠프 바닥, 내려놓은 더미)
 function applyNight(game, endedDisaster, level) {
   const rate = endedDisaster === 'rats' ? Math.min(0.6, CONFIG.ratNightRats + 0.15 * level) : CONFIG.ratNight;
   const eat = (items) => {

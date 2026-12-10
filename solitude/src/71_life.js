@@ -1,4 +1,4 @@
-// 거점 살림 (2026-12-08): 낚시 · 건조대 · 장작더미 · 깡통 경보줄 · 흔들의자 · 라디오 · 큰 배낭
+// 캠프 살림 (2026-12-08): 낚시 · 건조대 · 장작더미 · 깡통 경보줄 · 흔들의자 · 라디오 · 큰 배낭
 // "도시에서 하는 Raft식 파밍": 주운 부품(밧줄·못·청테이프·낚시 채비·빈 깡통·고장난 라디오)으로 살림을 늘린다.
 
 BUILD.push(
@@ -13,7 +13,7 @@ Object.assign(OBJ_NAME, { rack: '건조대', woodpile: '장작더미', alarm: '�
 RECIPES.splice(3, 0,
   { id: 'rod', name: '낚싯대', where: 'bag', need: { wood: 1, fishkit: 1 }, give: 'rod', desc: '강가나 데크 끝에서 E. 찌가 잠기면 다시 E' },
   { id: 'backpack', name: '큰 배낭', where: 'bench', need: { cloth: 4, rope: 2, tape: 1 }, give: 'backpack', desc: '메면 가방이 4칸 늘어난다' },
-  { id: 'radio', name: '라디오 고치기', where: 'bench', need: { radio_broken: 1, battery: 1, tape: 1 }, give: 'radio', desc: '짓기(B)에서 거점에 놓는다' },
+  { id: 'radio', name: '라디오 고치기', where: 'bench', need: { radio_broken: 1, battery: 1, tape: 1 }, give: 'radio', desc: '짓기(B)에서 캠프에 놓는다' },
 );
 
 const RACK_CAP = 4, RACK_HOURS = 8, WOODPILE_CAP = 20, RADIO_HOURS = 24;

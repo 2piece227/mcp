@@ -6,7 +6,7 @@
 //      84 ├────────────── 골목길 ──────────────────────────────────────────────┤
 //      90 ├ 담쟁이동(빌라 골목)   ┼ 장터동(시장 골목·가게) ┼ 유리숲동(마트·주유소)    ┤
 //     150 ├══════════════ 큰길 (서쪽 끝 터널) ══════════════════════════════════┤
-//     158 ├ 물안개동: 캠핑장·거점 텐트 · 방역 검문소 · 강변공원                      ┤
+//     158 ├ 물안개동: 캠핑장·캠프 텐트 · 방역 검문소 · 강변공원                      ┤
 //     186 ├══ 강 (막힌 다리 x=60, 건널 수 있는 다리 x=217) ══════════════════════┤
 //     206 ├ 철길동: 주말농장·비닐하우스 · 공장 · 철길                               ┤
 //     228 └────────────────────────────────────────────────────────────────────┘
@@ -165,7 +165,7 @@ function buildFixedMap(seed) {
   bldg('bus', 46, 154.5, { w: 12, d: 3, floors: 1, enter: true, facility: 'bus', label: '멈춘 시내버스', noSprite: true });
   bldg('restroom', 128, 172, { w: 6, d: 4, floors: 1, enter: true, facility: 'restroom', label: '공중화장실', noSprite: true });
   bldg('kiosk', 176, 170, { w: 5, d: 4, floors: 1, enter: true, facility: 'kiosk', label: '공원 매점', noSprite: true });
-  // 물안개동: 거점 텐트 (시작)
+  // 물안개동: 캠프 텐트 (시작)
   const base = bldg('tent', 70, 172, { w: 4, d: 3, floors: 1, enter: true, facility: 'base', label: '내 텐트', noSprite: true });
   // 철길동: 비닐하우스, 농막, 공장
   bldg('greenhouse', 166, 219, { w: 10, d: 5, floors: 1, enter: true, facility: 'greenhouse', label: '비닐하우스', noSprite: true });

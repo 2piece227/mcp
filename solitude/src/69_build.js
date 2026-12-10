@@ -1,5 +1,5 @@
-// 거점 짓기 (2026-12-08): B로 짓기 모드. 마우스 자리에 반투명 그림이 뜨고 왼쪽 클릭으로 놓는다.
-// 울타리·문·횃대·비가림 천막으로 거점이 눈에 보이게 커지고, 지을수록 거점 영역이 넓어진다.
+// 캠프 짓기 (2026-12-08): B로 짓기 모드. 마우스 자리에 반투명 그림이 뜨고 왼쪽 클릭으로 놓는다.
+// 울타리·문·횃대·비가림 천막으로 캠프가 눈에 보이게 커지고, 지을수록 캠프 영역이 넓어진다.
 // 기존 설치물(작업대·모닥불·보관함·잠자리·빗물받이·화분)도 여기서 짓는다.
 
 // w·d: 바닥 크기(m, 회전 전). solid: 길을 막는다(들개도). bench: 작업대 3m 안에서만
@@ -74,7 +74,7 @@ function buildToggle(game) {
 // 매 프레임. 짓기 모드에서 쓴 클릭은 true (휘두르기로 넘기지 않는다)
 function buildUpdate(game, inp) {
   const S = game.build; if (!S) return false;
-  if (!game.inBaseArea(game.player.x, game.player.y, true)) { game.build = null; game.toast('거점을 벗어나 짓기를 멈췄다.'); return false; }
+  if (!game.inBaseArea(game.player.x, game.player.y, true)) { game.build = null; game.toast('캠프를 벗어나 짓기를 멈췄다.'); return false; }
   for (let i = 0; i < 10; i++) if (inp.hit('Digit' + ((i + 1) % 10)) && BUILD[i]) S.sel = i;
   { const L = buildCardLayout(); for (const c of inp.clicks) if (c.button === 0) for (let i = 0; i < BUILD.length; i++) { const q = buildCardPos(L, i); if (inp.mouse.x >= q.x && inp.mouse.x <= q.x + L.cw && inp.mouse.y >= q.y && inp.mouse.y <= q.y + L.ch) { S.sel = i; c.card = true; } } }
   if (inp.wheel) S.sel = (S.sel + (inp.wheel > 0 ? 1 : -1) + BUILD.length) % BUILD.length;

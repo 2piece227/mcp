@@ -358,7 +358,7 @@ function buildMap(seed) {
     for (const t of tunnels) add({ kind: 'rubble', x: t.x - 6, y: t.y - 3, w: 12, h: 4, hgt: 2.5, solid: true });
   }
 
-  // 10. 시작 지점과 기본 거점: 시작 동의 집 한 채
+  // 10. 시작 지점과 기본 캠프: 시작 동의 집 한 채
   const homes = buildings.filter(b => b.region === startRegion.id && !b.facility && b.kind !== 'apt');
   const cx = (startRegion.x0 + startRegion.x1) / 2, cy = (startRegion.y0 + startRegion.y1) / 2;
   homes.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));

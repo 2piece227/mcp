@@ -201,7 +201,7 @@ class WorldRenderer {
     const flat = [], standing = [];
     for (const e of list) ((e.t === 'p' && !e.o.solid && e.o.hgt <= 0.7) ? flat : standing).push(e);
     for (const e of flat) drawProp(ctx, e.o, sx, sy, P, 1);
-    // 거점 영역: 바닥의 옅은 노란 테두리 (반경 8m)
+    // 캠프 영역: 바닥의 옅은 노란 테두리 (반경 8m)
     const base = this.map.base;
     if (base && this.map.showBaseR && !base.packed) {
       const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d), r = CONFIG.baseRadius * P;

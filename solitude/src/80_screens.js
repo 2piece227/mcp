@@ -17,7 +17,7 @@ function saveRun(game) {
     v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
     pos: interiorSavePos(game) || [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
-    today: game.today, history: game.history, bld, prp, tent: [game.map.base.x, game.map.base.y, game.map.base.packed ? 1 : 0, game.map.base.loot || null], trees, objects: game.objects,
+    today: game.today, history: game.history, bld, prp, tent: [game.map.base.x, game.map.base.y, game.map.base.packed ? 1 : 0, game.map.base.loot || null], trees, objects: game.objects, tut: game.tut,
   });
 }
 function loadRun(game, s) {
@@ -34,6 +34,7 @@ function loadRun(game, s) {
   for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }
   if (s.tent) placeTentAt(game, s.tent[0], s.tent[1], !!s.tent[2], s.tent[3]);
   if (s.objects) { game.objects = s.objects; rebuildObjCollision(game); }
+  game.tut = s.tut || null;
   game.say('또 하루가 시작됐다.');
 }
 function bestRecord() { const m = storeGet(META_KEY); return m && m.best ? m.best : 0; }
@@ -114,7 +115,6 @@ function drawCardScreen(game, g, t) {
   g.textAlign = 'center';
   g.fillStyle = UI.dim; g.font = `400 24px ${UI_FONT_TITLE}`; g.fillText(`${game.day}일째 밤`, W / 2, 150);
   g.fillStyle = UI.text; g.font = `400 40px ${UI_FONT_TITLE}`; g.fillText('내일 닥칠 일을 하나 고르세요', W / 2, 190);
-  if (c.hidden) { g.fillStyle = UI.dim; g.font = `400 20px ${UI_FONT_BODY}`; g.fillText('거점 밖이라 징조를 제대로 읽을 수 없다', W / 2, 252); }
   const cw = 340, ch = 480, gap = 60, x0 = W / 2 - (cw * 3 + gap * 2) / 2, y0 = 300;
   c.ids.forEach((id, i) => {
     const d = DISASTERS[id], x = x0 + i * (cw + gap);

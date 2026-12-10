@@ -83,6 +83,7 @@ function introUpdate(game, dt) {
       I.phase = 'done'; game.cam.zoom = CONFIG.zoomDefault;
       game.hint = { text: INTRO_HINTS.done, t0: game.realTime };
       game.say('일단 내려가 보자.');
+      game.tut = { step: 'go' }; // 조작 안내가 사라지면 캠프 꾸리기 안내 (tutUpdate)
       game.currentPlace = null; game.hud.lastBannerAt = -999;
     }
     return true;
@@ -147,4 +148,38 @@ function introDrawUI(game, g) {
   g.fillText('하나시 · 인구 0명', 960, 590);
   if ('letterSpacing' in g) g.letterSpacing = '0px';
   g.restore();
+}
+
+// 캠프 꾸리기 (2026-12-10): 타이틀 뒤 이어지는 튜토리얼. 텐트로 가서 → 뒤지고 → 작업대 → 모닥불.
+// 끝나면 첫 캠프가 갖춰진다. 캠프는 선택 사항이라 텐트를 걷으면 이 안내도 접는다.
+const TUT_TEXT = {
+  go: '강변 캠핑장으로 내려가자 — 화살표가 내 텐트를 가리킨다',
+  search: '텐트 앞에서 E — 안에 뭐가 남아 있는지 보자',
+  bench: 'Tab → 제작 → 작업대 (나무 3 · 고철 2). 텐트 곁에 놓자',
+  fire: '작업대 앞에서 Tab → 제작 → 모닥불 (나무 3)',
+};
+function tutStart(game) { game.tut = { step: 'go' }; tutHint(game); }
+function tutHint(game) { const t = game.tut; if (t && TUT_TEXT[t.step]) game.hint = { text: TUT_TEXT[t.step], t0: game.realTime, sticky: true, tut: true }; }
+function tutStep(game, step) { game.tut.step = step; SND.play('click'); tutHint(game); }
+function tutUpdate(game) {
+  const t = game.tut; if (!t || introActive(game)) return;
+  const b = game.map.base;
+  if (b.packed) { game.tut = null; if (game.hint && game.hint.tut) game.hint = null; return; }
+  // 다른 안내가 잠깐 떴다가 사라지면 할 일을 다시 띄운다
+  if (!game.hint || (!game.hint.sticky && game.realTime - game.hint.t0 > 7)) tutHint(game);
+  const p = game.player, near = Math.hypot(b.x + b.w / 2 - p.x, b.y + b.d - p.y);
+  if (t.step === 'go' && near < 7) {
+    // 텐트 안: 누군가 모아둔 장작과 고철 (작업대·모닥불 몫)
+    const loot = containerOf(game, { type: 'bldg', o: b });
+    if (!b.searched) { loot.unshift({ id: 'wood', n: 6 }, { id: 'scrap', n: 2 }); }
+    game.say('저게 내 텐트다.'); tutStep(game, 'search');
+  } else if (t.step === 'search' && b.searched && !game.ui.open) {
+    game.say(game.bag.count('wood') >= 6 ? '장작이랑 고철… 이걸로 자리를 잡자.' : '장작이 더 필요하다. 주변을 둘러보자.'); tutStep(game, 'bench');
+  } else if (t.step === 'bench' && game.objects.some(o => o.kind === 'workbench' && game.inBaseArea(o.x, o.y))) {
+    tutStep(game, 'fire');
+  } else if (t.step === 'fire' && game.objects.some(o => o.kind === 'campfire' && game.inBaseArea(o.x, o.y))) {
+    game.tut = null; SND.play('pickup');
+    game.say('이제 좀 캠프 같다.');
+    game.hint = { text: '첫 캠프 완성. 꼭 여기일 필요는 없다 — 텐트를 걷어 다른 텐트 자리(M 지도의 ▲)로 옮길 수 있다. B로 울타리·횃대를 지어 넓히자.', t0: game.realTime };
+  }
 }

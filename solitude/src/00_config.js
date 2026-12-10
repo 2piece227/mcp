@@ -25,7 +25,7 @@ const CONFIG = {
   mindStart: 80, mindPerHour: 0.3, mindDark: 2,
   mindAloneNight: 4, mindSkipSleep: 10, mindSleep: 3,
   autoSayGap: 60,                       // 저절로 나오는 혼잣말 최소 간격(초)
-  baseRadius: 10,                        // 거점 영역(m)
+  baseRadius: 10,                        // 캠프 영역(m)
   ratNight: 0.1, ratNightRats: 0.3,     // 밤마다 쥐가 먹는 비율
 
   fireRadius: 5, fireHoursPerWood: 2, boilHours: 0.5, torchRadius: 4, craftSec: 2,
