@@ -233,30 +233,10 @@ function drawWorldPrompts(game, g, view) {
     g.fillStyle = canAct ? UI.text : UI.dim; g.font = `400 17px ${UI_FONT_BODY}`; g.fillText(label, x - w / 2 + (canAct ? 40 : 12), y);
     g.textBaseline = 'top';
   }
-  // 혼잣말 말풍선 (머리 위, 약 3초)
-  if (game.speech && game.realTime - game.speech.t0 < 3.2) {
-    const p = game.player, [x, y] = toUI(p.x, p.y - (game.target && !game.ui.open ? 3.3 : 2.5)); // 상호작용 안내 위로
-    const a = Math.min(1, (3.2 - (game.realTime - game.speech.t0)) / 0.4);
-    g.globalAlpha = a; g.font = `400 19px ${UI_FONT_BODY}`;
-    const w = Math.min(560, g.measureText(game.speech.text).width + 32);
-    g.fillStyle = 'rgba(235,228,210,0.92)'; roundRect(g, x - w / 2, y - 44, w, 38, 10); g.fill();
-    g.beginPath(); g.moveTo(x - 6, y - 7); g.lineTo(x + 6, y - 7); g.lineTo(x, y + 2); g.fill();
-    g.fillStyle = '#2a2824'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(game.speech.text, x, y - 25); g.textAlign = 'left'; g.textBaseline = 'top';
-    g.globalAlpha = 1;
-  }
 }
 
 function drawToasts(game, g) {
   const now = game.realTime;
-  game.toasts = game.toasts.filter(t => now - t.t0 < 4);
-  game.toasts.forEach((t, i) => {
-    const a = Math.min(1, (4 - (now - t.t0)) / 0.6);
-    g.globalAlpha = a; g.font = `400 18px ${UI_FONT_BODY}`;
-    const w = g.measureText(t.text).width + 36;
-    panel(g, 960 - w / 2, 120 + i * 46, w, 38);
-    g.fillStyle = UI.text; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.text, 960, 139 + i * 46); g.textAlign = 'left'; g.textBaseline = 'top';
-    g.globalAlpha = 1;
-  });
   if (game.hitFlash > 0) { g.fillStyle = `rgba(255,255,255,${game.hitFlash * 0.35})`; g.fillRect(0, 0, 1920, 1080); } // 다쳤을 때: 붉은색 대신 하얗게
 }
 

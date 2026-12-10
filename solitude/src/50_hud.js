@@ -74,20 +74,8 @@ class Hud {
     g.save(); g.scale(k, k);
     game.ui.regions = [];
     if (game.view) drawWorldPrompts(game, g, game.view);
-    // 왼쪽 위: 날짜·시간, 수치 막대 자리
-    panel(g, 24, 24, 300, 132);
-    g.fillStyle = UI.text; g.font = `600 26px ${UI_FONT_BODY}`; g.textBaseline = 'top';
-    g.fillText(`${game.mind.dayText(game.day)} · ${game.clockText()}`, 44, 38);
-    if (game.today) { const d = DISASTERS[game.today]; g.fillStyle = d.icon; g.beginPath(); g.arc(300, 52, 9, 0, 6.283); g.fill(); g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(d.name, 286, 45); g.textAlign = 'left'; g.font = `400 15px ${UI_FONT_BODY}`; }
-    const bars = [['체력', game.stats.hp, '#b9775f'], ['배고픔', game.stats.hunger, '#c9a46a'], ['갈증', game.stats.thirst, UI.water], ['스태미나', game.player.stamina, '#9aa57a']];
-    g.font = `400 15px ${UI_FONT_BODY}`;
-    bars.forEach(([name, v, c], i) => {
-      const y = 82 + i * 17;
-      const low = name !== '스태미나' && v < 30 && Math.sin(game.realTime * 4) > 0 && !(name === '배고픔' && game.mind.stage() === 'verylow'); // 30 아래면 깜빡임 (정신력이 매우 낮으면 배고픔 경고가 깜빡이지 않는다)
-      g.fillStyle = UI.dim; g.fillText(name, 44, y - 1);
-      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(124, y + 3, 176, 8);
-      g.fillStyle = low ? UI.danger : c; g.fillRect(124, y + 3, 176 * clamp(v / 100, 0, 1), 8);
-    });
+    // 왼쪽 아래: 날짜·시각·날씨·수치 (51_dialog.js)
+    drawStatusCard(game, g);
     // 상태 이상 아이콘
     const sts = [];
     if (game.status.sick > 0) sts.push(['배탈', '#9a7a5a']);
@@ -98,7 +86,7 @@ class Hud {
     if (game.status.painkill > 0) sts.push(['진통제', '#9a8aa0']);
     if (game.status.vitamin > 0) sts.push(['비타민', '#a0a050']);
     if (game.status.warm > 0) sts.push(['따뜻함', '#c98a4a']);
-    sts.forEach(([t, c], i) => { const w = t.length > 3 ? 104 : 70, x = 24 + sts.slice(0, i).reduce((a, [tt]) => a + (tt.length > 3 ? 110 : 76), 0), y = 164; panel(g, x, y, w, 28); g.fillStyle = c; g.fillRect(x + 8, y + 9, 10, 10); g.fillStyle = UI.text; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(t, x + 24, y + 6); });
+    sts.forEach(([t, c], i) => { const w = t.length > 3 ? 104 : 70, x = 24 + sts.slice(0, i).reduce((a, [tt]) => a + (tt.length > 3 ? 110 : 76), 0), y = 1080 - 24 - 150 - 36; panel(g, x, y, w, 28); g.fillStyle = c; g.fillRect(x + 8, y + 9, 10, 10); g.fillStyle = UI.text; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(t, x + 24, y + 6); });
     // 오른쪽 위: 미니맵과 현재 동
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
@@ -166,14 +154,15 @@ class Hud {
       const a = game.hint.sticky ? 1 : Math.min(1, (7 - (game.realTime - game.hint.t0)) / 0.8);
       g.globalAlpha = a; g.font = `400 18px ${UI_FONT_BODY}`;
       const w = g.measureText(game.hint.text).width + 40;
-      panel(g, 960 - w / 2, 1080 - 24 - 64 - 56, w, 40);
-      g.fillStyle = UI.text; g.textAlign = 'center'; g.fillText(game.hint.text, 960, 1080 - 24 - 64 - 46); g.textAlign = 'left'; g.globalAlpha = 1;
+      panel(g, 960 - w / 2, 20, w, 40); // 위 가운데 (아래는 대화 상자 자리)
+      g.fillStyle = UI.text; g.textAlign = 'center'; g.fillText(game.hint.text, 960, 30); g.textAlign = 'left'; g.globalAlpha = 1;
     }
     drawStargaze(game, g);
     drawToasts(game, g);
     if (game.ui.open === 'map') drawBigMap(game, g);
     if (game.ui.open === 'bag') drawBagWindow(game, g);
     if (game.ui.open === 'container') drawContainerWindow(game, g);
+    drawDialog(game, g);
     if (game.fade > 0) { g.fillStyle = `rgba(0,0,0,${clamp(game.fade, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
     if (game.cards) drawCardScreen(game, g, game.realTime);
     if (game.paused) drawPauseScreen(game, g);

@@ -45,7 +45,7 @@ class SolitudeGame {
     this.mind = new Mind(this);
     this.settings = this.settings || { outlines: true };
     this.animals = new AnimalSystem(this);
-    this.toasts = []; this.swingFx = 0; this.swingCool = 0; this.fires = [];
+    this.toasts = []; this.dlg = { cur: null, queue: [] }; this.swingFx = 0; this.swingCool = 0; this.fires = [];
     this.objects = []; this.inside = null; this.build = null; this.baseLv = 0; this.crafting = null; this.routine = { lastDay: -1, lastHour: 0, streak: 0 }; this.stargazing = null;
     this.status.cold = 0; this.status.coldH = 0; this.status.flu = 0; this.status.hot = false; this.status.infect = false; this.status.torch = 0;
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
@@ -116,7 +116,7 @@ class SolitudeGame {
   canSleep() { return this.gameMinutes >= CONFIG.sleepFromHour * 60; }
   shutterTool() { return this.bag.has('hammer') ? 'hammer' : this.bag.has('pipe') ? 'pipe' : null; }
   sfx(name, opt) { SND.play(name, opt); }
-  toast(text) { this.toasts.push({ text, t0: this.realTime }); if (this.toasts.length > 3) this.toasts.shift(); }
+  toast(text) { dlgPush(this, text, 'info'); }
   hurt(n, why) {
     this.stats.hp = Math.max(0, this.stats.hp - n); this.status.wound = Math.max(this.status.wound, 24);
     SND.play('hurt'); this.hitFlash = 0.4; this.toast(why);
@@ -168,7 +168,7 @@ class SolitudeGame {
     const f = this.animals.friend(); if (f) { f.x = b.x + b.w / 2 + 1.5; f.y = b.y + b.d + 1; }
     this.say('오늘부터 여기서 지내자.'); this.ui.open = null;
   }
-  say(text) { this.speech = { text, t0: this.realTime }; }
+  say(text) { this.speech = { text, t0: this.realTime }; dlgPush(this, text, 'say'); }
 
   placeAt(x, y) { // 현재 위치의 장소: 동, 또는 강·다리 위면 하나강
     const m = this.map, g = m.ground[(clamp(y, 0, m.H - 1) | 0) * m.W + (clamp(x, 0, m.W - 1) | 0)];
@@ -468,6 +468,7 @@ class SolitudeGame {
     if (p.running) p.stamina = Math.max(0, p.stamina - CONFIG.runStamina * dt);
     else p.stamina = Math.min(stCap, p.stamina + (p.moving ? 3 : 8) * dt * regenMul);
     interiorUpdate(this, dt);
+    dlgUpdate(this);
     tutUpdate(this);
     if (!inLab(this) && !this.inside) this.minimap.reveal(p.x, p.y);
     this.nearbyProps = this.renderer.propsNear(p.x, p.y, 4);
