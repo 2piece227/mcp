@@ -147,7 +147,7 @@ class Hud {
     const hr = game.hour();
     const tutSpot = game.tut && game.tut.step === 'pitch' && game.map.campSpots ? game.map.campSpots[0] : null;
     const bb = game.map.base, mark = tutSpot ? { x: tutSpot.x, y: tutSpot.y, label: '텐트 자리' }
-      : (hr >= 17 || hr < 6) && !bb.packed && bb.owned !== false ? { x: bb.x + bb.w / 2, y: bb.y + bb.d, label: '캠프' } : null;
+      : (hr >= 17 || hr < 6) && !bb.packed && bb.owned !== false ? { x: bb.x + bb.w / 2, y: bb.y + bb.d, label: '내 텐트' } : null;
     if (game.view && mark && !game.cards && !game.inside) {
       const v = game.view, k2 = 1920 / CONFIG.viewW;
       const bx = (mark.x - v.left) * v.P * k2, by = (mark.y - v.top) * v.P * k2;

@@ -43,6 +43,18 @@ const SP = process.argv[2] || '.';
   console.log('save tent', JSON.stringify(sv));
   const c = await p.evaluate(() => { game.player.x = 200; game.player.y = 120; game.openCards(); const r = game.cards.hidden; game.chooseCard(0); return r; });
   console.log('cards hidden far from camp', c); if (c) errs.push('cards hidden');
+  // 집 안 침대에서 자기 (거점 지정 없이)
+  const bedInfo = await p.evaluate(() => { const t = game.map.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === 'home'); if (t.state === 'shuttered') t.state = 'opened'; enterBuilding(game, t);
+    const bed = game.inside.room.furn.find(q => q.furn === 'bedf'); game.player.x = bed.x + bed.w / 2; game.player.y = bed.y + bed.h + 0.5; game.player.dir = 'north'; game.gameMinutes = 21.5 * 60; game.cards = null; return !!bed; });
+  await p.waitForTimeout(300);
+  const lab = await p.evaluate(() => game.target && game.target.o && game.target.o.furn);
+  console.log('house bed', bedInfo, 'target', lab, 'day', await p.evaluate(() => game.day));
+  await p.keyboard.press('KeyE'); await p.waitForTimeout(400);
+  console.log('sleeping', await p.evaluate(() => !!game.sleeping));
+  if (!(await p.evaluate(() => !!game.sleeping))) errs.push('could not sleep in house bed');
+  // 텐트에서 먼 곳에서 짓기
+  const far = await p.evaluate(() => { exitBuilding(game); game.sleeping = null; game.fade = 0; game.cards = null; game.player.x = 150; game.player.y = 40; game.build = null; buildToggle(game); return !!game.build; });
+  console.log('build far from tent', far); if (!far) errs.push('build far blocked');
   console.log('errors', errs.length ? errs : 'none');
   await b.close();
 })();

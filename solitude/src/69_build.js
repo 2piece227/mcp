@@ -67,7 +67,7 @@ function buildCanAfford(game, B) { return Object.entries(B.need).every(([id, n])
 
 function buildToggle(game) {
   if (game.build) { game.build = null; return; }
-  if (!game.inBaseArea(game.player.x, game.player.y)) { game.say(game.map.base.packed ? '먼저 텐트를 치자.' : '지을 거면 텐트 곁에서.'); return; }
+  if (game.inside) { game.say('안에서는 지을 수 없다.'); return; }
   game.ui.open = null;
   game.build = { sel: 0, rot: false, ghost: null };
   game.showHint('build');
@@ -76,7 +76,7 @@ function buildToggle(game) {
 // 매 프레임. 짓기 모드에서 쓴 클릭은 true (휘두르기로 넘기지 않는다)
 function buildUpdate(game, inp) {
   const S = game.build; if (!S) return false;
-  if (!game.inBaseArea(game.player.x, game.player.y, true)) { game.build = null; game.toast('캠프를 벗어나 짓기를 멈췄다.'); return false; }
+  if (game.inside) { game.build = null; return false; }
   for (let i = 0; i < 10; i++) if (inp.hit('Digit' + ((i + 1) % 10)) && BUILD[i]) S.sel = i;
   { const L = buildCardLayout(); for (const c of inp.clicks) if (c.button === 0) for (let i = 0; i < BUILD.length; i++) { const q = buildCardPos(L, i); if (inp.mouse.x >= q.x && inp.mouse.x <= q.x + L.cw && inp.mouse.y >= q.y && inp.mouse.y <= q.y + L.ch) { S.sel = i; c.card = true; } } }
   if (inp.wheel) S.sel = (S.sel + (inp.wheel > 0 ? 1 : -1) + BUILD.length) % BUILD.length;
@@ -110,7 +110,6 @@ function buildBlockReason(game, B, o) {
   if (!buildCanAfford(game, B)) return '재료가 모자라다.';
   if (B.bench && !game.objects.some(q => q.kind === 'workbench' && Math.hypot(q.x - p.x, q.y - p.y) < 4)) return '작업대 가까이에서 지어야 한다.';
   if (Math.hypot(o.x - p.x, o.y - r.d / 2 - p.y) > 4.5) return '너무 멀다.';
-  if (!game.inBaseArea(o.x, o.y)) return '텐트에서 너무 멀다.';
   const m = game.map;
   for (let y = r.y + 0.05; y < r.y + r.d; y += 0.25) for (let x = r.x + 0.05; x < r.x + r.w; x += 0.25) {
     if (isBlocked(m, x, y)) return '자리가 막혀 있다.';
@@ -119,7 +118,7 @@ function buildBlockReason(game, B, o) {
   for (const q of game.objects) { const qr = objRect(q) || { x: q.x - 0.4, y: q.y - 0.4, w: 0.8, d: 0.4 }; if (rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: qr.x, y: qr.y, w: qr.w, h: qr.d })) return '다른 것과 겹친다.'; }
   if (B.solid && rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: p.x - 0.3, y: p.y - 0.3, w: 0.6, h: 0.4 })) return '내가 서 있는 자리다.';
   const base = game.map.base;
-  if (B.solid && rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: base.x + base.w / 2 - 0.8, y: base.y + base.d - 0.2, w: 1.6, h: 1.2 })) return '텐트 입구를 막으면 안 된다.';
+  if (!base.packed && base.owned !== false && B.solid && rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: base.x + base.w / 2 - 0.8, y: base.y + base.d - 0.2, w: 1.6, h: 1.2 })) return '텐트 입구를 막으면 안 된다.';
   return null;
 }
 

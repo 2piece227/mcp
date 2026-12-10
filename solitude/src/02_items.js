@@ -53,7 +53,7 @@ const ITEMS = {
   fishkit:  { name: '낚시 채비',  cat: 'mat',   stack: 5,  use: null, desc: '낚싯줄과 바늘, 찌. 나무 막대에 묶으면 낚싯대가 된다.' },
   can:      { name: '빈 깡통',    cat: 'mat',   stack: 10, use: null, desc: '줄에 꿰어 매달면 무언가 지나갈 때 요란하게 울린다.' },
   radio_broken: { name: '고장난 라디오', cat: 'mat', stack: 1, use: null, desc: '건전지와 청테이프가 있으면 살려 볼 수 있겠다.' },
-  radio:    { name: '라디오',     cat: 'misc',  stack: 1,  use: null, desc: '고친 라디오. 짓기(B)로 캠프에 놓는다.' },
+  radio:    { name: '라디오',     cat: 'misc',  stack: 1,  use: null, desc: '고친 라디오. 짓기(B)로 놓는다.' },
   rod:      { name: '낚싯대',     cat: 'tool',  stack: 1,  use: null, desc: '손에 들고 강가나 데크 끝에서 E. 찌가 잠기면 다시 E.' },
   backpack: { name: '큰 배낭',    cat: 'misc',  stack: 1,  use: { backpack: true }, desc: '메면 가방이 4칸 늘어난다.' },
   fish:     { name: '날생선',     cat: 'food',  stack: 5,  use: { hunger: 10, sick: 0.4 }, desc: '굽거나 말려야 한다. 하루가 지나면 상한다.' },

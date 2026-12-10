@@ -29,7 +29,8 @@ function findInteractable(game) {
     if (Math.abs(b.x + b.w / 2 - p.x) > 30 || Math.abs(b.y + b.d - p.y) > 4) continue;
     consider({ type: 'bldg', o: b, x: b.x + b.w / 2, y: b.y + b.d }, b.x + b.w / 2, b.y + b.d + 0.4);
   }
-  for (const pr of game.nearbyProps) if (pr.kind === 'furn' && pr.searchable) { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
+  for (const pr of game.nearbyProps) if (pr.kind === 'furn' && pr.furn === 'bedf') { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
+  else if (pr.kind === 'furn' && pr.searchable) { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
   else if (pr.act === 'pitch' && !game.bag.has('tent') && !game.map.base.packed) continue;
   else if ((pr.searchable || pr.act) && !pr.gone) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
   for (const d of game.drops) consider({ type: 'drop', o: d, x: d.x, y: d.y }, d.x, d.y);
@@ -43,6 +44,7 @@ function interactLabel(game, t) {
   if (t.type === 'river') return t.icy ? '강이 얼었다' : rodInHand(game) ? (game.fishing ? (game.fishing.phase === 'bite' ? '당기기!' : '줄 걷기') : '낚시하기') : '강물 뜨기';
   if (t.type === 'sky') return '하늘 보기';
   if (t.type === 'prop' && t.o.act === 'pitch') return game.bag.has('tent') ? '여기에 텐트 치기' : (game.map.base.packed || game.map.base.owned === false ? '텐트 자리 (텐트가 없다)' : '텐트 자리');
+  if (t.type === 'prop' && t.o.furn === 'bedf') return game.canSleep() ? '잠자기' : '침대 (21시부터)';
   if (t.type === 'prop' && t.o.act) return t.o.actLabel;
   if (t.type === 'prop') return t.o.searched ? '다시 열기' : '뒤지기';
   const b = t.o;

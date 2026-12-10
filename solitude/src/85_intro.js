@@ -206,11 +206,11 @@ function tutUpdate(game) {
     tutStep(game, 'bench');
   } else if ((t.step === 'bench' || t.step === 'fire') && b.packed) {
     tutEnd(game); // 다 꾸리기 전에 다시 걷었다: 안내는 접는다
-  } else if (t.step === 'bench' && game.objects.some(o => o.kind === 'workbench' && game.inBaseArea(o.x, o.y))) {
+  } else if (t.step === 'bench' && game.objects.some(o => o.kind === 'workbench')) {
     tutStep(game, 'fire');
-  } else if (t.step === 'fire' && game.objects.some(o => o.kind === 'campfire' && game.inBaseArea(o.x, o.y))) {
+  } else if (t.step === 'fire' && game.objects.some(o => o.kind === 'campfire')) {
     tutEnd(game); SND.play('pickup');
-    game.say('이제 좀 캠프 같다.');
-    game.hint = { text: '첫 캠프 완성. 텐트는 언제든 걷어 다른 텐트 자리(M 지도의 ▲)로 옮길 수 있다. 지은 것들은 그 자리에 남는다.', t0: game.realTime };
+    game.say('이제 좀 지낼 만하다.');
+    game.hint = { text: '텐트는 걷어 다른 텐트 자리(M 지도의 ▲)로 옮길 수 있다. 집 안 침대에서 자도 된다. 짓기(B)는 밖이라면 어디서든.', t0: game.realTime };
   }
 }

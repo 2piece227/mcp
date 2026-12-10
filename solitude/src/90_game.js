@@ -226,10 +226,12 @@ class SolitudeGame {
   finishSleep() {
     const hours = ((24 + CONFIG.dayStartHour) * 60 - this.gameMinutes) / 60; // 다음 날 06:00까지
     this.decay(hours, true);
-    const bed = this.objects.some(o => o.kind === 'bed' && this.inBaseArea(o.x, o.y));
+    // 집 안 침대든 내가 만든 잠자리든, 잔 곳 가까이에 있으면 푹 잔다
+    const p = this.player, nearMe = (o) => Math.hypot(o.x - p.x, o.y - p.y) < 4 || this.inBaseArea(o.x, o.y);
+    const bed = !!this.inside || this.objects.some(o => o.kind === 'bed' && nearMe(o));
     if (this.stats.hunger >= 30 && this.stats.thirst >= 30) this.stats.hp = Math.min(100, this.stats.hp + (bed ? CONFIG.sleepHeal : CONFIG.sleepHealNoBed));
     if (this.status.infect === 'treated') this.status.infect = false;
-    if (bed || this.objects.some(o => o.kind === 'campfire' && o.lit && this.inBaseArea(o.x, o.y))) this.status.flu = 0;
+    if (bed || this.objects.some(o => o.kind === 'campfire' && o.lit && nearMe(o))) this.status.flu = 0;
     this.status.coldH = 0;
     this.gameMinutes = CONFIG.dayStartHour * 60;
     this.player.stamina = 100; this.status.tired = false;
@@ -379,7 +381,7 @@ class SolitudeGame {
     this.decay(gh, false);
     this.mind.tick(gh); this.mind.update(dt);
     this.bodyTick(gh);
-    buildTick(this, gh); this.map.showBaseR = !!this.build;
+    buildTick(this, gh);
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit) {
       o.fuel -= gh; if (o.fuel <= 0) { o.fuel = 0; o.lit = false; }
       if (o.boil > 0 && o.lit) { o.boilT = (o.boilT || 0) + gh; if (o.boilT >= CONFIG.boilHours) { o.boilT = 0; o.boil--; if (!this.bag.add('water', 1)) this.dropItem('water', 1); this.toast('물이 다 끓었다. 깨끗한 물 1병.'); } }
@@ -401,7 +403,7 @@ class SolitudeGame {
     if (!this.saidBridge && this.map.bridges.some(b => b.blocked && Math.abs(b.x - this.player.x) < 8 && Math.abs((b.y0 + b.y1) / 2 - this.player.y) < 20)) { this.saidBridge = true; this.say('불탄 차들로 완전히 막혀 있다.'); }
     // 첫날 안내: 해 질 녘에 캠프로
     const hr = this.hour();
-    if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say(this.map.base.packed ? '해가 진다. 잘 곳을 찾아야 한다.' : '해가 진다. 캠프로 돌아갈까.'); }
+    if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say('해가 진다. 잘 곳을 찾아야 한다.'); }
     if (this.day === 1 && hr >= 8 && !this.hintsShown.has('search')) this.showHint('search');
 
     // 랜턴 (F): 건전지 1개로 16게임시간
@@ -509,6 +511,7 @@ class SolitudeGame {
         else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('빈 병이 있어야 한다.'); }
         else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '이 도시에서 별이 이렇게 많이 보일 줄은 몰랐다.'); }
         else if (label === '잠자기') this.sleep();
+        else if (label.startsWith('침대')) this.say('아직 잘 시간이 아니다.');
         else if (t.type === 'bldg' && t.o.isBase && (!t.o.searched || t.o.owned === false)) { this.openContainer(t); if (t.o.owned !== false) this.showHint('tent'); }
         else if (label.startsWith('셔터가')) this.say('셔터가 내려져 있다. 쇠파이프나 망치가 있으면…');
         else if (label.startsWith('들어가기')) enterBuilding(this, t.o);
@@ -612,9 +615,9 @@ const HINTS = {
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 지도의 집 모양 = 내 텐트',
   tent: '텐트는 걷어서 들고 다닐 수 있다. 말뚝이 박힌 텐트 자리(M 지도의 ▲)에서만 다시 칠 수 있다.',
   inside: '가구마다 다가가 E로 뒤진다. 도끼·망치로 낡은 가구를 부수면 나무가 나온다. 문간으로 걸어 나가면 밖.',
-  build: '울타리로 캠프를 두르고 문을 달자. 지을수록 캠프가 넓어진다. 큰 것은 작업대 곁에서.',
+  build: '밖이라면 어디서든 지을 수 있다. 울타리·문·횃대로 지낼 곳을 지키자. 큰 것은 작업대 곁에서.',
   search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
-  dusk: '자정이 되면 어디에 있든 내일의 징조 세 장 중 하나를 고른다. 21시부터 텐트에서 E로 잔다. 텐트에 그냥 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
+  dusk: '자정이 되면 어디에 있든 내일의 징조 세 장 중 하나를 고른다. 21시부터 텐트나 집 안 침대에서 E로 잔다. 텐트에 그냥 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
 };
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
 const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '텐트' };
