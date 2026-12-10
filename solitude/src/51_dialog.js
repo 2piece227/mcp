@@ -30,7 +30,8 @@ function dlgUpdate(game) {
 }
 
 // 대화 상자 모양 (2026-12-10): 'float' = 화면 아래 가운데에 뜨는 상자, 'bar' = 화면 맨 아래 고정 띠(상태·대사·퀵슬롯이 한 줄)
-function uiStyle(game) { return game.uiStyle || 'float'; }
+const BOTTOM_BAR_H = 170;
+function uiStyle(game) { return game.uiStyle || 'bar'; }
 function wrapLines(g, text, maxW) {
   const out = []; let line = '';
   for (const word of text.split(' ')) {
@@ -52,7 +53,7 @@ function drawDialog(game, g) {
   const shown = Math.min(c.text.length, Math.floor((now - c.t0) * c.cps));
   const info = c.kind === 'info';
   let x, y, W, H;
-  if (bar) { x = 510; y = 1080 - 170 + 22; W = 780; H = 126; }
+  if (bar) { x = 510; y = 1080 - BOTTOM_BAR_H + 22; W = 780; H = 126; }
   else {
     W = DLG_BOX.w; H = DLG_BOX.h; x = (1920 - W) / 2; y = 1080 - 24 - 64 - 22 - H;
     g.save(); g.globalAlpha = a;
@@ -72,7 +73,7 @@ function drawDialog(game, g) {
 }
 // 'bar' 모양: 맨 아래 고정 띠 (상태 카드·대사·퀵슬롯·랜턴이 이 위에 놓인다)
 function drawBottomBar(game, g) {
-  const H = 170, y = 1080 - H;
+  const H = BOTTOM_BAR_H, y = 1080 - H;
   g.fillStyle = 'rgba(16,15,13,0.96)'; g.fillRect(0, y, 1920, H);
   g.fillStyle = UI.line; g.fillRect(0, y, 1920, 2);
   g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(500, y + 16, 800, H - 32);
@@ -107,7 +108,7 @@ const WEATHER_NAME = { rain: '비', wind: '강풍', fog: '안개', heat: '폭염
 
 // 왼쪽 아래 상태 카드: 날짜 · 시각 · 날씨 · 수치 막대(칸 막대)
 function drawStatusCard(game, g) {
-  const W = 460, H = 150, x = 24, y = uiStyle(game) === 'bar' ? 1080 - 160 : 1080 - 24 - H;
+  const W = 460, H = 150, x = 24, y = uiStyle(game) === 'bar' ? 1080 - BOTTOM_BAR_H + 10 : 1080 - 24 - H;
   g.fillStyle = 'rgba(22,20,17,0.88)'; roundRect(g, x, y, W, H, 10); g.fill(); g.strokeStyle = UI.line; g.lineWidth = 1.5; g.stroke();
   g.textBaseline = 'top';
   g.fillStyle = UI.text; g.font = `700 30px ${UI_FONT_TITLE}`; const dayT = game.mind.dayText(game.day);

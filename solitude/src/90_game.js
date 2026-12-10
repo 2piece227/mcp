@@ -565,7 +565,9 @@ class SolitudeGame {
     } }));
     for (const d of this.animals.drawables()) extras.push(d);
     for (const o of this.objects) extras.push({ y: o.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawObject(ctx, o, sx, sy, P, this) });
-    const view = this.renderer.draw(g, this.cam, this.player, extras);
+    // 아래 고정 띠가 화면 아래를 가리므로, 남은 화면 가운데에 캐릭터가 오게 살짝 내려 본다
+    const barOff = uiStyle(this) === 'bar' && !(this.intro && this.intro.phase === 'title') ? (BOTTOM_BAR_H / 2) * (CONFIG.viewH / 1080) / (CONFIG.ppm * this.cam.zoom) : 0;
+    const view = this.renderer.draw(g, barOff ? { ...this.cam, y: this.cam.y + barOff } : this.cam, this.player, extras);
     const lights = [];
     if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
     if (!this.map.base.packed && this.map.base.owned !== false) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 캠프 촛불

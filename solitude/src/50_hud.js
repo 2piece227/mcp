@@ -87,7 +87,7 @@ class Hud {
     if (game.status.painkill > 0) sts.push(['진통제', '#9a8aa0']);
     if (game.status.vitamin > 0) sts.push(['비타민', '#a0a050']);
     if (game.status.warm > 0) sts.push(['따뜻함', '#c98a4a']);
-    sts.forEach(([t, c], i) => { const w = t.length > 3 ? 104 : 70, x = 24 + sts.slice(0, i).reduce((a, [tt]) => a + (tt.length > 3 ? 110 : 76), 0), y = 1080 - 24 - 150 - 36; panel(g, x, y, w, 28); g.fillStyle = c; g.fillRect(x + 8, y + 9, 10, 10); g.fillStyle = UI.text; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(t, x + 24, y + 6); });
+    sts.forEach(([t, c], i) => { const w = t.length > 3 ? 104 : 70, x = 24 + sts.slice(0, i).reduce((a, [tt]) => a + (tt.length > 3 ? 110 : 76), 0), y = uiStyle(game) === 'bar' ? 1080 - BOTTOM_BAR_H - 38 : 1080 - 24 - 150 - 36; panel(g, x, y, w, 28); g.fillStyle = c; g.fillRect(x + 8, y + 9, 10, 10); g.fillStyle = UI.text; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText(t, x + 24, y + 6); });
     // 오른쪽 위: 미니맵과 현재 동
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
@@ -97,7 +97,7 @@ class Hud {
     g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
     g.textAlign = 'left';
     // 아래 가운데: 퀵슬롯 5칸
-    const qs = 64, bar = uiStyle(game) === 'bar', qx = bar ? 1330 : 1920 / 2 - (qs * 5 + 8 * 4) / 2, qy = bar ? 1080 - 170 + 30 : 1080 - 24 - qs;
+    const qs = 64, bar = uiStyle(game) === 'bar', qx = bar ? 1330 : 1920 / 2 - (qs * 5 + 8 * 4) / 2, qy = bar ? 1080 - BOTTOM_BAR_H / 2 - qs / 2 : 1080 - 24 - qs;
     for (let i = 0; i < 5; i++) {
       const x = qx + i * (qs + 8), slot = game.quick[i], item = slot != null ? game.bag.slots[slot] : null;
       g.fillStyle = UI.panel; roundRect(g, x, qy, qs, qs, 6); g.fill();
@@ -107,7 +107,7 @@ class Hud {
     }
     // 아래 오른쪽: 랜턴과 건전지 잔량
     {
-      const lx = 1920 - 24 - 150, ly = 1080 - 24 - 64, L = game.lantern;
+      const lx = 1920 - 24 - 150, ly = uiStyle(game) === 'bar' ? 1080 - BOTTOM_BAR_H / 2 - 32 : 1080 - 24 - 64, L = game.lantern;
       if (L.have) {
       panel(g, lx, ly, 150, 64);
       g.fillStyle = L.on ? UI.accent : UI.dim; g.fillRect(lx + 18, ly + 18, 18, 26); g.fillStyle = '#2a2a26'; g.fillRect(lx + 22, ly + 12, 10, 6);
