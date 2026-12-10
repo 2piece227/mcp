@@ -1,5 +1,4 @@
-// 대화 상자 (2026-12-10): 혼잣말과 알림("물을 마셨다")을 화면 아래 검은 상자 하나로.
-// 흰 테두리 · 한 글자씩 찍히는 글 · 픽셀 글씨(작게 그려 2배로 키우고 경계를 또렷하게).
+// 대화 상자 (2026-12-10): 혼잣말과 알림("물을 마셨다")을 화면 아래 네모 상자 하나로. 한 글자씩 찍힌다.
 // game.say / game.toast 가 여기로 들어온다. 여러 줄이 겹치면 줄을 서서 차례로 나온다.
 
 const DLG = { cps: 34, hold: 1.5, perChar: 0.045, fade: 0.25, maxQueue: 4 };
@@ -15,7 +14,7 @@ function dlgPush(game, text, kind) {
 function dlgClear(game) { game.dlg = { cur: null, queue: [] }; }
 
 // 한 줄이 다 찍힌 뒤 머무는 시간: 기다리는 줄이 있으면 짧게
-function dlgHold(d) { const n = d.cur.text.length; return (d.queue.length ? 0.7 : DLG.hold) + n * DLG.perChar; }
+function dlgHold(d, c) { const n = (c || d.cur).text.length; return (d.queue.length ? 0.7 : DLG.hold) + n * DLG.perChar; }
 
 function dlgUpdate(game) {
   const d = game.dlg; if (!d) return;
@@ -25,73 +24,58 @@ function dlgUpdate(game) {
     // 글자 찍는 소리 (혼잣말만, 두 글자마다 작게)
     const shown = Math.min(d.cur.text.length, Math.floor((now - d.cur.t0) * d.cur.cps));
     if (d.cur.kind === 'say' && shown > d.cur.blip + 1) { d.cur.blip = shown; if (d.cur.text[shown - 1] !== ' ') SND.burst({ type: 'bandpass', freq: 900 + Math.random() * 120, q: 6, dur: 0.03, gain: 0.035 }); }
-    if (now > end + DLG.fade) d.cur = null;
+    if (now > end + DLG.fade) { d.last = d.cur; d.cur = null; }
   }
   if (!d.cur && d.queue.length) { const q = d.queue.shift(); d.cur = { ...q, t0: now, blip: 0, cps: d.queue.length ? DLG.cps * 1.6 : DLG.cps }; }
 }
 
-// 픽셀 글씨: 작은 캔버스에 그린 뒤 알파를 0/1로 끊어서 또렷하게, 정수배로 키워 그린다
-const PIX_CACHE = new Map();
-function pixLine(text, size, color) {
-  const key = size + '|' + color + '|' + text;
-  let c = PIX_CACHE.get(key); if (c) return c;
-  const m = document.createElement('canvas').getContext('2d');
-  m.font = `500 ${size}px ${UI_FONT_BODY}`;
-  const w = Math.max(1, Math.ceil(m.measureText(text).width) + 2), h = Math.ceil(size * 1.4);
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const g = cv.getContext('2d'); g.font = m.font; g.textBaseline = 'top'; g.fillStyle = color; g.fillText(text, 1, Math.round(size * 0.15));
-  const im = g.getImageData(0, 0, w, h), a = im.data;
-  for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0;
-  g.putImageData(im, 0, 0);
-  // 글자 끝 위치 (한 글자씩 보여줄 때 자르는 자리)
-  const ends = []; for (let i = 1; i <= text.length; i++) ends.push(m.measureText(text.slice(0, i)).width + 1);
-  c = { cv, w, h, ends };
-  if (PIX_CACHE.size > 200) PIX_CACHE.clear();
-  PIX_CACHE.set(key, c); return c;
-}
-// 넓이에 맞춰 줄 나누기 (띄어쓰기 기준, 너무 긴 낱말은 글자 단위)
-function pixWrap(text, size, maxW) {
-  const m = pixLine('', size, '#fff'), g = m.cv.getContext('2d'); g.font = `500 ${size}px ${UI_FONT_BODY}`;
+// 대화 상자 모양 (2026-12-10): 'float' = 화면 아래 가운데에 뜨는 상자, 'bar' = 화면 맨 아래 고정 띠(상태·대사·퀵슬롯이 한 줄)
+function uiStyle(game) { return game.uiStyle || 'float'; }
+function wrapLines(g, text, maxW) {
   const out = []; let line = '';
   for (const word of text.split(' ')) {
     const t = line ? line + ' ' + word : word;
     if (g.measureText(t).width <= maxW || !line) line = t; else { out.push(line); line = word; }
-    while (g.measureText(line).width > maxW && line.length > 1) { let k = line.length - 1; while (k > 1 && g.measureText(line.slice(0, k)).width > maxW) k--; out.push(line.slice(0, k)); line = line.slice(k); }
   }
   if (line) out.push(line);
   return out;
 }
-// shown 글자까지만 그린다. 돌려주는 값: 그린 높이
-function drawPixText(g, text, x, y, opts) {
-  const size = opts.size || 16, sc = opts.scale || 2, color = opts.color || '#fff', lh = Math.round(size * 1.55) * sc;
-  const lines = pixWrap(text, size, (opts.maxW || 800) / sc);
-  let left = opts.shown == null ? Infinity : opts.shown;
-  g.imageSmoothingEnabled = false;
-  lines.forEach((ln, i) => {
-    if (left <= 0) return;
-    const c = pixLine(ln, size, color), n = Math.min(ln.length, left), cw = n >= ln.length ? c.w : Math.ceil(c.ends[n - 1]);
-    if (cw > 0) g.drawImage(c.cv, 0, 0, cw, c.h, Math.round(x), Math.round(y + i * lh), cw * sc, c.h * sc);
-    left -= ln.length + 1; // 줄 사이 띄어쓰기 몫
-  });
-  return lines.length * lh;
+function drawDialogText(g, text, x, y, maxW, lh, shown) {
+  let left = shown;
+  wrapLines(g, text, maxW).forEach((ln, i) => { if (left <= 0) return; g.fillText(ln.slice(0, left), x, y + i * lh); left -= ln.length + 1; });
 }
-
 function drawDialog(game, g) {
-  const d = game.dlg; if (!d || !d.cur) return;
-  const now = game.realTime, c = d.cur, typeT = c.text.length / c.cps, end = c.t0 + typeT + dlgHold(d);
-  const a = now > end ? Math.max(0, 1 - (now - end) / DLG.fade) : Math.min(1, (now - c.t0) / 0.12);
+  const d = game.dlg, bar = uiStyle(game) === 'bar';
+  if (!d || (!d.cur && !(bar && d.last))) return;
+  const now = game.realTime, c = d.cur || { ...d.last, t0: -999 }, typeT = c.text.length / c.cps, end = c.t0 + typeT + dlgHold(d, c);
+  const a = bar ? 1 : now > end ? Math.max(0, 1 - (now - end) / DLG.fade) : Math.min(1, (now - c.t0) / 0.12);
   const shown = Math.min(c.text.length, Math.floor((now - c.t0) * c.cps));
-  const W = DLG_BOX.w, H = DLG_BOX.h, x = (1920 - W) / 2, y = 1080 - 24 - 64 - 22 - H;
-  g.save(); g.globalAlpha = a;
-  g.fillStyle = 'rgba(6,6,6,0.94)'; g.fillRect(x, y, W, H);
-  g.fillStyle = '#f2efe6'; const b = 4; // 흰 테두리 (네모, 픽셀처럼)
-  g.fillRect(x, y, W, b); g.fillRect(x, y + H - b, W, b); g.fillRect(x, y, b, H); g.fillRect(x + W - b, y, b, H);
-  const info = c.kind === 'info', col = info ? '#e9d9a6' : '#f2efe6';
-  drawPixText(g, '*', x + 34, y + 28, { size: 16, scale: 2, color: col });
-  drawPixText(g, c.text, x + 70, y + 28, { size: 16, scale: 2, color: col, maxW: W - 110, shown });
-  // 다 찍혔고 다음 줄이 기다리면 작은 세모
-  if (shown >= c.text.length && d.queue.length && Math.sin(now * 8) > 0) { g.fillStyle = col; g.fillRect(x + W - 40, y + H - 34, 12, 4); g.fillRect(x + W - 38, y + H - 30, 8, 4); g.fillRect(x + W - 36, y + H - 26, 4, 4); }
+  const info = c.kind === 'info';
+  let x, y, W, H;
+  if (bar) { x = 510; y = 1080 - 170 + 22; W = 780; H = 126; }
+  else {
+    W = DLG_BOX.w; H = DLG_BOX.h; x = (1920 - W) / 2; y = 1080 - 24 - 64 - 22 - H;
+    g.save(); g.globalAlpha = a;
+    g.fillStyle = 'rgba(22,20,17,0.9)'; roundRect(g, x, y, W, H, 10); g.fill();
+    g.strokeStyle = UI.line; g.lineWidth = 1.5; g.stroke();
+    g.restore();
+  }
+  g.save(); g.globalAlpha = bar && now > end ? Math.max(0.35, 1 - (now - end) / 1.5) : a;
+  // 왼쪽 띠: 혼잣말은 밝은 색, 알림은 금색
+  g.fillStyle = info ? UI.accent : 'rgba(230,223,204,0.55)'; g.fillRect(x + 22, y + 26, 3, H - 52);
+  g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.textBaseline = 'top';
+  g.fillText(info ? '알림' : '혼잣말', x + 40, y + 22);
+  g.fillStyle = info ? '#ecdcaa' : UI.text; g.font = `400 24px ${UI_FONT_BODY}`;
+  drawDialogText(g, c.text, x + 40, y + 48, W - 80, 34, shown);
+  if (shown >= c.text.length && d.queue.length && Math.sin(now * 8) > 0) { g.fillStyle = UI.accent; g.beginPath(); g.moveTo(x + W - 40, y + H - 30); g.lineTo(x + W - 28, y + H - 30); g.lineTo(x + W - 34, y + H - 22); g.fill(); }
   g.restore();
+}
+// 'bar' 모양: 맨 아래 고정 띠 (상태 카드·대사·퀵슬롯·랜턴이 이 위에 놓인다)
+function drawBottomBar(game, g) {
+  const H = 170, y = 1080 - H;
+  g.fillStyle = 'rgba(16,15,13,0.96)'; g.fillRect(0, y, 1920, H);
+  g.fillStyle = UI.line; g.fillRect(0, y, 1920, 2);
+  g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(500, y + 16, 800, H - 32);
 }
 
 // 작은 픽셀 그림 (막대 아이콘·날씨). 글자 하나 = 색 하나, '.' = 빈칸
@@ -123,10 +107,8 @@ const WEATHER_NAME = { rain: '비', wind: '강풍', fog: '안개', heat: '폭염
 
 // 왼쪽 아래 상태 카드: 날짜 · 시각 · 날씨 · 수치 막대(칸 막대)
 function drawStatusCard(game, g) {
-  const W = 460, H = 150, x = 24, y = 1080 - 24 - H;
-  g.fillStyle = 'rgba(8,8,8,0.82)'; g.fillRect(x, y, W, H);
-  g.fillStyle = 'rgba(242,239,230,0.85)'; const b = 3;
-  g.fillRect(x, y, W, b); g.fillRect(x, y + H - b, W, b); g.fillRect(x, y, b, H); g.fillRect(x + W - b, y, b, H);
+  const W = 460, H = 150, x = 24, y = uiStyle(game) === 'bar' ? 1080 - 160 : 1080 - 24 - H;
+  g.fillStyle = 'rgba(22,20,17,0.88)'; roundRect(g, x, y, W, H, 10); g.fill(); g.strokeStyle = UI.line; g.lineWidth = 1.5; g.stroke();
   g.textBaseline = 'top';
   g.fillStyle = UI.text; g.font = `700 30px ${UI_FONT_TITLE}`; const dayT = game.mind.dayText(game.day);
   g.fillText(dayT, x + 20, y + 14);

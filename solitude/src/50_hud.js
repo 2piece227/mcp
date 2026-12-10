@@ -74,7 +74,8 @@ class Hud {
     g.save(); g.scale(k, k);
     game.ui.regions = [];
     if (game.view) drawWorldPrompts(game, g, game.view);
-    // 왼쪽 아래: 날짜·시각·날씨·수치 (51_dialog.js)
+    // 왼쪽 아래: 날짜·시각·날씨·수치 (51_dialog.js). 'bar' 모양이면 먼저 맨 아래 띠
+    if (uiStyle(game) === 'bar') drawBottomBar(game, g);
     drawStatusCard(game, g);
     // 상태 이상 아이콘
     const sts = [];
@@ -96,7 +97,7 @@ class Hud {
     g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
     g.textAlign = 'left';
     // 아래 가운데: 퀵슬롯 5칸
-    const qs = 64, qx = 1920 / 2 - (qs * 5 + 8 * 4) / 2, qy = 1080 - 24 - qs;
+    const qs = 64, bar = uiStyle(game) === 'bar', qx = bar ? 1330 : 1920 / 2 - (qs * 5 + 8 * 4) / 2, qy = bar ? 1080 - 170 + 30 : 1080 - 24 - qs;
     for (let i = 0; i < 5; i++) {
       const x = qx + i * (qs + 8), slot = game.quick[i], item = slot != null ? game.bag.slots[slot] : null;
       g.fillStyle = UI.panel; roundRect(g, x, qy, qs, qs, 6); g.fill();
