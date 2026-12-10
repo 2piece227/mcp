@@ -71,8 +71,7 @@ function buildFixedMap(seed) {
   const regionAt = (x, y) => regions.find(r => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) || OUTSIDE;
 
   // 동마다 바닥
-  rect(12, 8, 98, 30, G.GRASS, notForest);           // 뒷산
-  rect(12, 38, 98, 38, G.LOT, notForest);            // 계단마을 마당
+  rect(12, 8, 98, 30, G.GRASS, notForest);           rect(12, 38, 98, 38, G.LOT, notForest);            // 계단마을 마당
   rect(110, 8, 90, 68, G.LOT, notForest);            // 재개발 구역 (흙바닥)
   rect(12, 82, 88, 38, G.LOT);                       // 빌라 골목 마당
   rect(100, 82, 96, 38, G.ALLEY, notForest);         // 시장 바닥
@@ -103,6 +102,9 @@ function buildFixedMap(seed) {
   rect(141, 82, 8, 40, G.PLAZA); rect(106, 90, 90, 3, G.ALLEY); rect(106, 104, 90, 3, G.ALLEY);
   // 무너진 고가도로: 동쪽 끝을 잔해가 막는다
   rect(190, 76, TW - 190, 92, G.RUBBLE, g => g !== G.WATER);
+
+  // 연구소 안 (바닥만, 벽은 소품)
+  rect(LAB.x0, LAB.y0, LAB.x1 - LAB.x0, LAB.y1 - LAB.y0, G.SIDEWALK);
 
   // 6. 건물
   const buildings = [], props = [];
@@ -187,6 +189,21 @@ function buildFixedMap(seed) {
   const add = p => { props.push(p); return p; };
   const box = (kind, x, y, w, h, label, opt = {}) => add({ kind, x, y, w, h, hgt: opt.hgt || 1.2, solid: opt.solid !== false, label, searchable: !!opt.search, color: opt.color });
   const sign = (x, y, text) => add({ kind: 'sign', x, y, w: 0.4, h: 0.3, hgt: 2.4, solid: true, act: 'read', actLabel: '읽기', text, iy: y + 0.8 });
+  // 연구소: 벽, 캡슐, 비상등, 손전등, 비상구 / 바깥 철문
+  const wall = (x, y, w, h, hgt) => add({ kind: 'labwall', x, y, w, h, hgt: hgt || 3, solid: true });
+  wall(LAB.x0 - 1, LAB.y0 - 1, LAB.x1 - LAB.x0 + 2, 1.2, 3.2);
+  wall(LAB.x0 - 1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1); wall(LAB.x1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1);
+  wall(LAB.x0 - 1, LAB.y1, 13, 1, 2); wall(LAB.x0 + 15, LAB.y1, LAB.x1 - LAB.x0 - 14, 1, 2);
+  box('capsule_open', 330, 17, 2.4, 3.4, '깨진 캡슐', { color: '#5f7078', hgt: 1.2 });
+  box('capsule', 336, 17, 2.4, 3.4, '빈 캡슐', { color: '#4a5258', hgt: 1.2 });
+  box('capsule', 342, 17, 2.4, 3.4, '빈 캡슐', { color: '#4a5258', hgt: 1.2 });
+  box('desk', 347, 26, 4, 1.6, '책상', { color: '#5a5048', hgt: 1 });
+  add({ kind: 'elevator', x: 349, y: 14.2, w: 4.5, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
+  add({ kind: 'flashlight', x: 337.6, y: 28.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 28.9 });
+  add({ kind: 'labexit', x: LAB.x0 + 12, y: LAB.y1 - 0.2, w: 3, h: 1.2, hgt: 2.4, solid: true, label: '비상구', color: '#3f6a4a', act: 'labexit', actLabel: '밖으로 나가기', iy: LAB.y1 - 0.9 });
+  add({ kind: 'labdoor', x: LAB.outDoor.x, y: LAB.outDoor.y, w: LAB.outDoor.w, h: LAB.outDoor.h, hgt: 3, solid: true, label: '연구소 철문', color: '#5a5e62', act: 'labdoor', actLabel: '문을 연다' });
+
+  // 뒷산
   const car = (x, y, dir, search = true) => add({ kind: 'car', x, y, w: dir === 'h' ? 4.2 : 1.9, h: dir === 'h' ? 1.9 : 4.2, hgt: 1.4, solid: true, color: R.pick(['#6f6a5e', '#4f5a5c', '#7a5a4a', '#8a8576', '#3e4440']), dir, searchable: search });
 
   // 뒷산
