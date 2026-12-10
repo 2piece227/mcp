@@ -64,7 +64,7 @@ class SolitudeGame {
   }
 
   absHours() { return (this.day - 1) * 24 + this.gameMinutes / 60 - CONFIG.dayStartHour; }
-  inBaseArea(x, y, margin) { const b = this.map.base; if (!b || b.packed) return false; return Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.d)) <= baseRadius(this) + (margin ? 2 : 0); }
+  inBaseArea(x, y, margin) { const b = this.map.base; if (!b || b.packed || b.owned === false) return false; return Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.d)) <= baseRadius(this) + (margin ? 2 : 0); }
   isDarkOutside() { return !!this.lightInfo && this.lightInfo.dark > 0.6 && !this.lantern.on && !this.sleeping && !this.inBaseArea(this.player.x, this.player.y); }
 
   // 자정: 시간이 멈추고 내일의 징조 3장
@@ -208,7 +208,7 @@ class SolitudeGame {
     else if (t.type === 'prop') title = { car: '멈춘 차', clothesbin: '헌옷수거함', recyclebin: '분리수거함' }[t.o.kind] || t.o.label || '물건';
     else {
       const b = t.o;
-      title = b.isBase ? '캠프' : b.facility === 'conv' ? `편의점 ${b.brand}` : FACILITY_NAME[b.facility] || BUILDING_NAME[b.kind] || '건물';
+      title = b.isBase ? (b.owned === false ? '버려진 텐트' : '내 텐트') : b.facility === 'conv' ? `편의점 ${b.brand}` : FACILITY_NAME[b.facility] || BUILDING_NAME[b.kind] || '건물';
       sub = { intact: '멀쩡하다', looted: '털린 듯하다', flooded: '물에 잠겼었다', shuttered: '셔터를 열었다' }[b.state] || null;
       if (b.state === 'looted' && !b.searched && !this.saidLooted) { this.saidLooted = true; this.say('쥐들이 나보다 빨랐다.'); }
     }
@@ -453,7 +453,7 @@ class SolitudeGame {
 
     // 이동 (창을 열어도 움직일 수 있다. 뒤지는 중에 움직이면 취소)
     const p = this.player;
-    const introLock = introUpdate(this, dt);
+    const introLock = introUpdate(this, dt) || tutLock(this, dt);
     // 경계 자세: 가까이서 노려보는 들개가 있으면 그쪽을 본 채 천천히 걷는다
     const watcher = this.inside ? null : this.animals.list.find(a => a.kind === 'pack' && !a.gone && a.alpha > 0.5 && (a.state === 'alert' || a.state === 'threat') && Math.hypot(a.x - p.x, a.y - p.y) < CONFIG.dogDetect * 1.3);
     p.faceTo = watcher || null;
@@ -509,7 +509,7 @@ class SolitudeGame {
         else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('빈 병이 있어야 한다.'); }
         else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '이 도시에서 별이 이렇게 많이 보일 줄은 몰랐다.'); }
         else if (label === '잠자기') this.sleep();
-        else if (t.type === 'bldg' && t.o.isBase && !t.o.searched) { this.openContainer(t); this.showHint('tent'); }
+        else if (t.type === 'bldg' && t.o.isBase && (!t.o.searched || t.o.owned === false)) { this.openContainer(t); if (t.o.owned !== false) this.showHint('tent'); }
         else if (label.startsWith('셔터가')) this.say('셔터가 내려져 있다. 쇠파이프나 망치가 있으면…');
         else if (label.startsWith('들어가기')) enterBuilding(this, t.o);
         else {
@@ -535,7 +535,7 @@ class SolitudeGame {
     this.cam.x = lerp(this.cam.x, p.x, k); this.cam.y = lerp(this.cam.y, p.y - 0.9, k);
     const P = CONFIG.ppm * this.cam.zoom, hw = CONFIG.viewW / 2 / P, hh = CONFIG.viewH / 2 / P;
     this.cam.x = clamp(this.cam.x, hw, this.map.W - hw); this.cam.y = clamp(this.cam.y, hh, this.map.H - hh);
-    introCamera(this);
+    introCamera(this); tutCamera(this);
     if (this.shake > 0) { this.shake -= dt; this.cam.x += (Math.random() - 0.5) * 0.35 * this.shake / 0.5; this.cam.y += (Math.random() - 0.5) * 0.35 * this.shake / 0.5; }
 
     // 동 진입 배너 (경계에서 왔다 갔다 해도 연달아 뜨지 않게)
@@ -564,7 +564,7 @@ class SolitudeGame {
     const view = this.renderer.draw(g, this.cam, this.player, extras);
     const lights = [];
     if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
-    if (!this.map.base.packed) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 캠프 촛불
+    if (!this.map.base.packed && this.map.base.owned !== false) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 캠프 촛불
     for (const o of this.objects) if (torchLit(this, o)) lights.push({ x: o.x, y: o.y - 1.9, r: 4.5, flicker: true });
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
     if (this.status.candle > 0) lights.push({ x: this.player.x + 0.3, y: this.player.y - 1, r: 2.4, flicker: true });

@@ -29,20 +29,22 @@ function placeTentAt(game, x, y, packed, loot) {
 function packTent(game) {
   const b = game.map.base;
   if (!game.bag.add('tent', 1)) { game.say('가방에 텐트를 넣을 자리가 없다.'); return; }
+  const first = b.owned === false;
   placeTentAt(game, b.x, b.y, true);
+  if (first) { b.owned = true; b.label = '내 텐트'; }
   game.ui.open = null; game.build = null; SND.play('craft');
-  game.say('안에 둔 건 텐트와 함께 간다. 지은 것들은 여기 남는다.');
+  game.say(first ? '찢어진 데도 없다. 이제 내 텐트다.' : '안에 둔 건 텐트와 함께 간다. 지은 것들은 여기 남는다.');
 }
 function pitchTent(game, spotProp) {
   const s = game.map.campSpots[spotProp.spot], b = game.map.base;
-  if (!game.bag.has('tent')) { game.say(b.packed ? '텐트가 없다.' : '좋은 자리다. 텐트를 걷어 오면 여기 칠 수 있다.'); return; }
+  if (!game.bag.has('tent')) { game.say(b.packed || b.owned === false ? '텐트가 없다.' : '좋은 자리다. 텐트를 걷어 오면 여기 칠 수 있다.'); return; }
   const x = s.x - b.w / 2, y = s.y - b.d, p = game.player;
   if (p.x > x - 0.3 && p.x < x + b.w + 0.3 && p.y > y - 0.3 && p.y < y + b.d + 0.3) { p.y = s.y + 0.8; }
   if (!tentRectFree(game, x, y, b.w, b.d)) { game.say('뭔가 자리를 막고 있다.'); return; }
   game.bag.takeId('tent', 1);
   placeTentAt(game, x, y, false);
   const f = game.animals.friend(); if (f) { f.x = s.x + 1.5; f.y = s.y + 1; }
-  SND.play('craft'); game.say(s.i === 0 ? '다시 여기로.' : `오늘부터 ${s.name}에서 지내자.`);
+  SND.play('craft'); game.say(game.tut ? '여기면 되겠다.' : `오늘부터 ${s.name}에서 지내자.`);
 }
 
 Object.assign(OBJ_NAME, { fence: '울타리', gate: '울타리 문', torchpost: '횃대', shelter: '비가림 천막' });

@@ -4,7 +4,7 @@
 const INTRO_HINTS = {
   lab: '빛나는 손전등에 다가가 E',
   lab2: 'F 손전등 켜기·끄기 · 비상구를 찾아 밖으로',
-  done: 'WASD 이동 · Shift 달리기 · E 상호작용 · Tab 가방 · B 짓기 · Q 혼잣말 · 강변 캠핑장의 텐트 = 내 집',
+  done: 'WASD 이동 · Shift 달리기 · E 상호작용 · Tab 가방 · B 짓기 · Q 혼잣말',
 };
 const INTRO_TITLE_SEC = 7.5;   // 타이틀 연출 길이(실제 초)
 const INTRO_VIEW = { x: 128, y: 138 }; const INTRO_ZOOM = 0.3; // 타이틀 때 카메라가 내려다보는 곳 (도시 가운데)
@@ -18,6 +18,7 @@ function introStart(game) {
   game.gameMinutes = CONFIG.dayStartHour * 60;
   game.hint = null; game.speech = null;
   game.hintsShown.add('start'); // 일반 시작 안내는 타이틀 뒤에
+  tutSetup(game); // 텐트는 버려진 채로 캠핑장 근처에
 }
 function introActive(game) { return !!game.intro && game.intro.phase !== 'done'; }
 function inLab(game) { const L = game.map.lab, p = game.player; return !!L && p.x >= L.x0 - 1 && p.x <= L.x1 + 1 && p.y >= L.y0 - 1 && p.y <= L.y1 + 1; }
@@ -83,7 +84,6 @@ function introUpdate(game, dt) {
       I.phase = 'done'; game.cam.zoom = CONFIG.zoomDefault;
       game.hint = { text: INTRO_HINTS.done, t0: game.realTime };
       game.say('일단 내려가 보자.');
-      game.tut = { step: 'go' }; // 조작 안내가 사라지면 캠프 꾸리기 안내 (tutUpdate)
       game.currentPlace = null; game.hud.lastBannerAt = -999;
     }
     return true;
@@ -150,36 +150,67 @@ function introDrawUI(game, g) {
   g.restore();
 }
 
-// 캠프 꾸리기 (2026-12-10): 타이틀 뒤 이어지는 튜토리얼. 텐트로 가서 → 뒤지고 → 작업대 → 모닥불.
-// 끝나면 첫 캠프가 갖춰진다. 캠프는 선택 사항이라 텐트를 걷으면 이 안내도 접는다.
+// 캠프 꾸리기 (2026-12-10): 타이틀 뒤 이어지는 튜토리얼.
+// 캠핑장 근처에 버려진 텐트 → 카메라가 잠깐 비춘다 → 뒤지고 → 걷어서 챙긴다 → 강변 캠핑장 텐트 자리에 친다
+// → 작업대 → 모닥불. 텐트는 말뚝 박힌 텐트 자리(M 지도의 ▲)라면 어디든 옮겨 칠 수 있다.
+const TUT_TENT = { x: 90, y: 162.5 };   // 버려진 텐트가 놓인 곳 (왼쪽 위)
+const TUT_SEE_DIST = 20, TUT_FOCUS_SEC = 3.2;
 const TUT_TEXT = {
-  go: '강변 캠핑장으로 내려가자 — 화살표가 내 텐트를 가리킨다',
-  search: '텐트 앞에서 E — 안에 뭐가 남아 있는지 보자',
+  go: '산을 내려가 강변 쪽으로 가 보자',
+  search: '버려진 텐트에 다가가 E — 안을 뒤지자',
+  pack: '[텐트 챙기기]를 눌러 텐트를 걷어 가자',
+  pitch: '가까운 텐트 자리(▲)로 가서 E — 텐트를 치자',
   bench: 'Tab → 제작 → 작업대 (나무 3 · 고철 2). 텐트 곁에 놓자',
   fire: '작업대 앞에서 Tab → 제작 → 모닥불 (나무 3)',
 };
-function tutStart(game) { game.tut = { step: 'go' }; tutHint(game); }
+// 튜토리얼로 시작할 때: 텐트는 아직 내 것이 아니다. 캠핑장 근처에 버려져 있다.
+function tutSetup(game) {
+  const b = game.map.base;
+  placeTentAt(game, TUT_TENT.x, TUT_TENT.y, false);
+  b.owned = false; b.label = '버려진 텐트'; b.searched = false; b.loot = null;
+  const loot = containerOf(game, { type: 'bldg', o: b });
+  loot.unshift({ id: 'wood', n: 6 }, { id: 'scrap', n: 2 }); // 작업대·모닥불 몫
+  game.tut = { step: 'go' };
+}
+function tutStart(game) { tutSetup(game); tutHint(game); }
 function tutHint(game) { const t = game.tut; if (t && TUT_TEXT[t.step]) game.hint = { text: TUT_TEXT[t.step], t0: game.realTime, sticky: true, tut: true }; }
 function tutStep(game, step) { game.tut.step = step; SND.play('click'); tutHint(game); }
+function tutEnd(game) { game.tut = null; if (game.hint && game.hint.tut) game.hint = null; }
+// 클로즈업 동안 이동을 막는다
+function tutLock(game, dt) {
+  const f = game.tut && game.tut.focus; if (!f) return false;
+  f.t += dt; game.player.moving = false;
+  if (f.t >= TUT_FOCUS_SEC) { game.tut.focus = null; game.cam.zoom = CONFIG.zoomDefault; tutStep(game, 'search'); }
+  return true;
+}
+function tutCamera(game) {
+  const f = game.tut && game.tut.focus; if (!f) return;
+  const b = game.map.base, p = game.player, T = TUT_FOCUS_SEC;
+  const k = f.t < 0.9 ? smooth(f.t / 0.9) : f.t < T - 0.8 ? 1 : 1 - smooth((f.t - (T - 0.8)) / 0.8);
+  game.cam.zoom = lerp(CONFIG.zoomDefault, CONFIG.zoomDefault * 1.35, k);
+  game.cam.x = lerp(p.x, b.x + b.w / 2, k); game.cam.y = lerp(p.y - 0.9, b.y + b.d / 2, k);
+}
 function tutUpdate(game) {
-  const t = game.tut; if (!t || introActive(game)) return;
+  const t = game.tut; if (!t || introActive(game) || t.focus) return;
   const b = game.map.base;
-  if (b.packed) { game.tut = null; if (game.hint && game.hint.tut) game.hint = null; return; }
   // 다른 안내가 잠깐 떴다가 사라지면 할 일을 다시 띄운다
   if (!game.hint || (!game.hint.sticky && game.realTime - game.hint.t0 > 7)) tutHint(game);
   const p = game.player, near = Math.hypot(b.x + b.w / 2 - p.x, b.y + b.d - p.y);
-  if (t.step === 'go' && near < 7) {
-    // 텐트 안: 누군가 모아둔 장작과 고철 (작업대·모닥불 몫)
-    const loot = containerOf(game, { type: 'bldg', o: b });
-    if (!b.searched) { loot.unshift({ id: 'wood', n: 6 }, { id: 'scrap', n: 2 }); }
-    game.say('저게 내 텐트다.'); tutStep(game, 'search');
-  } else if (t.step === 'search' && b.searched && !game.ui.open) {
-    game.say(game.bag.count('wood') >= 6 ? '장작이랑 고철… 이걸로 자리를 잡자.' : '장작이 더 필요하다. 주변을 둘러보자.'); tutStep(game, 'bench');
+  if (t.step === 'go' && b.owned === false && near < TUT_SEE_DIST) {
+    t.focus = { t: 0 }; game.hint = null; game.say('저건… 텐트?');
+  } else if (t.step === 'search' && b.searched) {
+    tutStep(game, 'pack');
+  } else if (t.step === 'pack' && b.owned !== false && b.packed) {
+    tutStep(game, 'pitch');
+  } else if (t.step === 'pitch' && b.owned !== false && !b.packed) {
+    tutStep(game, 'bench');
+  } else if ((t.step === 'bench' || t.step === 'fire') && b.packed) {
+    tutEnd(game); // 다 꾸리기 전에 다시 걷었다: 안내는 접는다
   } else if (t.step === 'bench' && game.objects.some(o => o.kind === 'workbench' && game.inBaseArea(o.x, o.y))) {
     tutStep(game, 'fire');
   } else if (t.step === 'fire' && game.objects.some(o => o.kind === 'campfire' && game.inBaseArea(o.x, o.y))) {
-    game.tut = null; SND.play('pickup');
+    tutEnd(game); SND.play('pickup');
     game.say('이제 좀 캠프 같다.');
-    game.hint = { text: '첫 캠프 완성. 꼭 여기일 필요는 없다 — 텐트를 걷어 다른 텐트 자리(M 지도의 ▲)로 옮길 수 있다. B로 울타리·횃대를 지어 넓히자.', t0: game.realTime };
+    game.hint = { text: '첫 캠프 완성. 텐트는 언제든 걷어 다른 텐트 자리(M 지도의 ▲)로 옮길 수 있다. 지은 것들은 그 자리에 남는다.', t0: game.realTime };
   }
 }

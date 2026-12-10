@@ -211,7 +211,7 @@ function buildFixedMap(seed) {
   // 물안개동: 캠핑장, 방역 검문소, 강변
   box('camptent', 40, 164, 3.5, 2.5, '버려진 텐트', { search: true, color: '#5a7a6a', hgt: 1.8 });
   box('camptent', 50, 170, 3.5, 2.5, '버려진 텐트', { search: true, color: '#7a6a4a', hgt: 1.8 });
-  box('camptent', 90, 163, 3.5, 2.5, '버려진 텐트', { search: true, color: '#6a5a7a', hgt: 1.8 });
+  // (90,163)의 버려진 텐트는 튜토리얼에서 챙기는 텐트 자리 — 85_intro.js TUT_TENT
   box('table', 80, 170, 2.4, 1.2, '캠핑 테이블', { hgt: 0.8, color: '#7a6a5a' });
   box('checkpoint', 52, 179.5, 6, 2.5, '방역 검문소', { search: true, color: '#8a9a9a', hgt: 2.2 });
   box('barrier', 56.2, 183, 7.6, 0.6, '바리케이드', { hgt: 1, color: '#b0a040' });
@@ -306,7 +306,7 @@ function buildFixedMap(seed) {
 
   const start = { x: base.x + base.w / 2, y: base.y + base.d + 1.2 };
   const rooms = addInteriorRooms({ rect, add, G }); // 건물 안 (동쪽 숲 속 방 틀)
-  // 텐트를 칠 수 있는 자리 (고정). 0번은 처음 텐트가 있는 강변 캠핑장. x = 가운데, y = 텐트 앞면
+  // 텐트를 칠 수 있는 자리 (고정). 0번 강변 캠핑장은 튜토리얼에서 처음 텐트를 치는 곳. x = 가운데, y = 텐트 앞면
   const campSpots = [[70, 172, '강변 캠핑장'], [288, 28, '학교 운동장'], [150, 40, '솔밭 광장'], [46, 30, '약수터 언덕'], [230, 213, '철길 농막 옆'], [260, 140, '마트 주차장'], [200, 168, '강변공원 동쪽']]
     .map(([x, y, name], i) => ({ x, y, name, i }));
   for (const s of campSpots) add({ kind: 'campspot', x: s.x - 2.5, y: s.y - 3.5, w: 5, h: 4, hgt: 0.05, solid: false, spot: s.i, act: 'pitch', actLabel: '텐트 자리', iy: s.y + 0.6 });

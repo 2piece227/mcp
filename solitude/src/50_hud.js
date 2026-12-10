@@ -102,7 +102,7 @@ class Hud {
     // 오른쪽 위: 미니맵과 현재 동
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
-    game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base.packed ? null : game.map.base, 3);
+    game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base.packed || game.map.base.owned === false ? null : game.map.base, 3);
     if (game.today === 'fog') { g.fillStyle = 'rgba(160,162,158,0.75)'; g.fillRect(mx, my, mmW, mmH); }
     g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_TITLE}`; g.textAlign = 'center';
     g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
@@ -145,17 +145,20 @@ class Hud {
     }
     // 저녁 이후, 캠프가 화면 밖이면 가장자리에 방향과 거리
     const hr = game.hour();
-    if (game.view && (hr >= 17 || hr < 6 || (game.tut && game.tut.step === 'go')) && !game.cards && !game.map.base.packed && !game.inside) {
-      const b = game.map.base, v = game.view, k2 = 1920 / CONFIG.viewW;
-      const bx = (b.x + b.w / 2 - v.left) * v.P * k2, by = (b.y + b.d - v.top) * v.P * k2;
+    const tutSpot = game.tut && game.tut.step === 'pitch' && game.map.campSpots ? game.map.campSpots[0] : null;
+    const bb = game.map.base, mark = tutSpot ? { x: tutSpot.x, y: tutSpot.y, label: '텐트 자리' }
+      : (hr >= 17 || hr < 6) && !bb.packed && bb.owned !== false ? { x: bb.x + bb.w / 2, y: bb.y + bb.d, label: '캠프' } : null;
+    if (game.view && mark && !game.cards && !game.inside) {
+      const v = game.view, k2 = 1920 / CONFIG.viewW;
+      const bx = (mark.x - v.left) * v.P * k2, by = (mark.y - v.top) * v.P * k2;
       if (bx < 40 || bx > 1880 || by < 40 || by > 1040) {
         const cx = 960, cy = 540, ang = Math.atan2(by - cy, bx - cx);
         const ex = clamp(cx + Math.cos(ang) * 2000, 70, 1800), ey = clamp(cy + Math.sin(ang) * 2000, 280, 880);
-        const dist = Math.round(Math.hypot(b.x + b.w / 2 - game.player.x, b.y + b.d - game.player.y));
+        const dist = Math.round(Math.hypot(mark.x - game.player.x, mark.y - game.player.y));
         g.save(); g.translate(ex, ey); g.rotate(ang);
         g.fillStyle = UI.accent; g.beginPath(); g.moveTo(18, 0); g.lineTo(-8, -11); g.lineTo(-8, 11); g.fill(); g.restore();
         g.fillStyle = UI.text; g.font = `400 16px ${UI_FONT_BODY}`; g.textAlign = 'center';
-        g.fillText(`${game.tut && game.tut.step === 'go' ? '내 텐트' : '캠프'} ${dist}m`, ex - Math.cos(ang) * 36, ey - Math.sin(ang) * 30 - 8); g.textAlign = 'left';
+        g.fillText(`${mark.label} ${dist}m`, ex - Math.cos(ang) * 36, ey - Math.sin(ang) * 30 - 8); g.textAlign = 'left';
       }
     }
     // 안내 문구 (아래 가운데, 약 7초)

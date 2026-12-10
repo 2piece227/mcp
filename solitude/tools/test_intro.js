@@ -15,6 +15,6 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(2000); await walkTo(31, 15.9);
   await p.waitForTimeout(300); console.log('door', JSON.stringify(await st())); await p.keyboard.press('KeyE'); await p.waitForTimeout(400); console.log('door2', JSON.stringify(await st()));
   await walkTo(31.5, 28); await p.waitForTimeout(1200); await p.screenshot({ path: S + '/in5a_pan.png' }); await p.waitForTimeout(2600); await p.screenshot({ path: S + '/in5_title.png' }); console.log('title', JSON.stringify(await st()));
-  await p.waitForTimeout(4500); await p.screenshot({ path: S + '/in6_after.png' }); console.log('after', JSON.stringify(await st()));
+  await p.waitForTimeout(4500); await p.screenshot({ path: S + '/in6_after.png' }); console.log('after', JSON.stringify(await st())); console.log('tut', await p.evaluate(() => JSON.stringify({ step: game.tut && game.tut.step, owned: game.map.base.owned, label: game.map.base.label })));
   console.log(errs.length ? 'ERRORS ' + errs.slice(0, 5).join(' | ') : 'no errors'); await b.close();
 })();

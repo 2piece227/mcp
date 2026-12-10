@@ -154,7 +154,7 @@ function drawContainerWindow(game, g) {
   if (!items.length) { g.fillStyle = UI.dim; g.font = `400 18px ${UI_FONT_BODY}`; g.fillText(c.emptyText || '쓸 만한 건 남아 있지 않다.', x0 + 40, y0 + 400); }
   button(game, g, x0 + 32, y0 + H - 70, 200, 44, '모두 가져가기', () => { for (let i = items.length - 1; i >= 0; i--) game.takeFromContainer(i); }, items.length > 0);
   const tb = c.target && c.target.type === 'bldg' ? c.target.o : null;
-  if (tb && tb.isBase) button(game, g, x0 + 250, y0 + H - 70, 200, 44, '텐트 걷기', () => packTent(game), true);
+  if (tb && tb.isBase) button(game, g, x0 + 250, y0 + H - 70, 200, 44, tb.owned === false ? '텐트 챙기기' : '텐트 걷기', () => packTent(game), true);
   if (tb && !tb.isBase && BASE_KINDS.includes(tb.kind) && !game.map.rooms) {
     if (c.confirmBase) { g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('이전 캠프에 둔 물건과 설치물은 그 자리에 남는다', x0 + 250, y0 + H - 92); }
     button(game, g, x0 + 250, y0 + H - 70, 260, 44, c.confirmBase ? '정말 여기로 옮긴다' : '여기를 캠프로 삼는다', () => { if (c.confirmBase) game.moveBase(tb); else c.confirmBase = true; });
@@ -251,8 +251,8 @@ function drawBigMap(game, g) {
   const k = W / m.W, tx = wx => x0 + wx * k, ty = wy => y0 + wy * k;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const r of m.regions) if (game.visitedDongs.has(r.dong)) { g.fillStyle = 'rgba(230,223,204,0.85)'; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(r.name, tx((r.x0 + r.x1) / 2), ty((r.y0 + r.y1) / 2)); }
-  const b = m.base; g.fillStyle = UI.accent; g.beginPath(); g.moveTo(tx(b.x + b.w / 2), ty(b.y) - 10); g.lineTo(tx(b.x + b.w / 2) + 9, ty(b.y)); g.lineTo(tx(b.x + b.w / 2) - 9, ty(b.y)); g.fill(); g.fillRect(tx(b.x + b.w / 2) - 6, ty(b.y), 12, 9);
-  g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('캠프', tx(b.x + b.w / 2), ty(b.y) + 22);
+  const b = m.base; if (!b.packed && b.owned !== false) { g.fillStyle = UI.accent; g.beginPath(); g.moveTo(tx(b.x + b.w / 2), ty(b.y) - 10); g.lineTo(tx(b.x + b.w / 2) + 9, ty(b.y)); g.lineTo(tx(b.x + b.w / 2) - 9, ty(b.y)); g.fill(); g.fillRect(tx(b.x + b.w / 2) - 6, ty(b.y), 12, 9);
+  g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('캠프', tx(b.x + b.w / 2), ty(b.y) + 22); }
   for (const bd of m.buildings) if (bd.searched) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(tx(bd.x), ty(bd.y), Math.max(2, bd.w * k), Math.max(2, bd.d * k)); }
   const pl = game.player; g.fillStyle = '#e05a4a'; g.beginPath(); g.arc(tx(pl.x), ty(pl.y), 7, 0, 6.283); g.fill();
   g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('M 닫기 · 시간이 흐르는 중 · 어둡게 칠한 건물 = 이미 뒤진 곳', 960, y0 + H + 34);

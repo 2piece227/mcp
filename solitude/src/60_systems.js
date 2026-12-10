@@ -42,10 +42,11 @@ function interactLabel(game, t) {
   if (t.type === 'obj') return objectLabel(game, t.o);
   if (t.type === 'river') return t.icy ? '강이 얼었다' : rodInHand(game) ? (game.fishing ? (game.fishing.phase === 'bite' ? '당기기!' : '줄 걷기') : '낚시하기') : '강물 뜨기';
   if (t.type === 'sky') return '하늘 보기';
-  if (t.type === 'prop' && t.o.act === 'pitch') return game.bag.has('tent') ? '여기에 텐트 치기' : (game.map.base.packed ? '텐트 자리 (텐트가 없다)' : '텐트 자리');
+  if (t.type === 'prop' && t.o.act === 'pitch') return game.bag.has('tent') ? '여기에 텐트 치기' : (game.map.base.packed || game.map.base.owned === false ? '텐트 자리 (텐트가 없다)' : '텐트 자리');
   if (t.type === 'prop' && t.o.act) return t.o.actLabel;
   if (t.type === 'prop') return t.o.searched ? '다시 열기' : '뒤지기';
   const b = t.o;
+  if (b.isBase && b.owned === false) return b.searched ? '텐트 살펴보기' : '뒤지기';
   if (b.isBase && game.canSleep()) return '잠자기';
   if (b.isBase) return '텐트 열기';
   if (b.state === 'shuttered') return game.shutterTool() ? '셔터 열기' : '셔터가 잠겨 있다';

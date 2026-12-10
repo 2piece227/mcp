@@ -252,7 +252,7 @@ function drawBuilding(ctx, b, sx, sy, P, alpha) {
     ctx.globalAlpha = 1;
     return;
   }
-  if (b.label) { drawPlaceholder(ctx, b.x, b.y, b.w, b.d, b.kind === 'tent' ? 2.2 : Math.min(b.floors, 3) * 1.4, b.label, PH_COLOR[b.kind] || '#7a7468', sx, sy, P, alpha, b.kind === 'tent', b.searched); ctx.globalAlpha = 1; return; }
+  if (b.label) { drawPlaceholder(ctx, b.x, b.y, b.w, b.d, b.kind === 'tent' ? (b.owned === false ? 1.3 : 2.2) : Math.min(b.floors, 3) * 1.4, b.label, PH_COLOR[b.kind] || '#7a7468', sx, sy, P, alpha, b.kind === 'tent', b.searched); ctx.globalAlpha = 1; return; }
   const hm = bldgHeight(b);
   const x0 = sx(b.x), x1 = sx(b.x + b.w), yb = sy(b.y + b.d), yRoof0 = sy(b.y - hm), yWall0 = sy(b.y + b.d - hm);
   ctx.globalAlpha = alpha;
@@ -326,7 +326,7 @@ function drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0) {
   else if (st === 'looted') { ctx.fillStyle = '#1e1f1f'; ctx.fillRect(dx, yb - dh, dw, dh); ctx.fillStyle = '#5a5144'; ctx.fillRect(dx + dw - 2, yb - dh, 2, dh); }
   else { ctx.fillStyle = b.enterable ? '#4a3a2c' : '#5a4c3e'; ctx.fillRect(dx, yb - dh, dw, dh); if (b.enterable) { ctx.fillStyle = '#151515'; ctx.fillRect(dx + dw - 3, yb - dh, 3, dh); } }
   if (st === 'flooded') { ctx.fillStyle = 'rgba(70,95,105,0.55)'; ctx.fillRect(x0, yb - P * 0.5, x1 - x0, P * 0.5); }
-  if (b.isBase) { // 문 앞의 작은 촛불
+  if (b.isBase && b.owned !== false) { // 문 앞의 작은 촛불
     ctx.fillStyle = '#5a4a3a'; ctx.fillRect(dx + dw + P * 0.3, yb - P * 0.35, P * 0.3, P * 0.35);
     ctx.fillStyle = '#f0c870'; ctx.fillRect(dx + dw + P * 0.38, yb - P * 0.55, P * 0.14, P * 0.2);
   }
