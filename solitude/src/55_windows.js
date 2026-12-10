@@ -61,10 +61,10 @@ function wrapText(g, text, x, y, w, lh) {
 }
 
 function drawBagWindow(game, g) {
-  const W = 1040, H = 600, x0 = (1920 - W) / 2, y0 = (1080 - H) / 2 - 20;
+  const tab = game.ui.tab || 'bag';
+  const W = tab === 'craft' ? 1640 : 1040, H = tab === 'craft' ? 880 : 600, x0 = (1920 - W) / 2, y0 = (1080 - H) / 2 - 20; // 제작 탭은 넓게
   panel(g, x0, y0, W, H);
   g.fillStyle = 'rgba(14,13,11,0.86)'; roundRect(g, x0, y0, W, H, 6); g.fill(); // 뒤 세상이 비치지 않게
-  const tab = game.ui.tab || 'bag';
   const tabBtn = (label, key, x) => {
     const on = tab === key; g.fillStyle = on ? UI.text : UI.dim; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(label, x, y0 + 24);
     if (on) { g.fillStyle = UI.accent; g.fillRect(x, y0 + 60, g.measureText(label).width, 2); }
@@ -88,53 +88,96 @@ function drawBagWindow(game, g) {
     acts.push(['쓰기', () => useItem(game, sel), !!ITEMS[item.id].use]);
     if (SALVAGE[item.id]) acts.push(['분해', () => { game.bag.take(sel, 1); for (const [id, n] of Object.entries(SALVAGE[item.id])) if (!game.bag.add(id, n)) game.dropItem(id, n); SND.play('craft'); }]);
     acts.push(['버리기', () => { const k = game.bag.take(sel, item.n); game.dropItem(item.id, k); }]);
+    if (craftEntries().some(e => e.need[item.id])) acts.push(['쓰임 보기', () => { game.ui.tab = 'craft'; game.ui.craftFilter = item.id; game.ui.craftSel = null; }]);
   }
   itemDetail(game, g, x0 + 32 + 4 * (s + gap) + 30, y0 + 90, 400, item, acts);
 }
 
-// 제작 탭 (2026-12-09): 그림 카드 격자 + 오른쪽에 고른 것의 큰 그림·재료 그림·만들기 버튼
+// 제작 탭 (2026-12-10): 마인크래프트 제작법 책처럼 — 왼쪽 재료 목록에서 재료를 고르면 그걸로 만드는 것만 보인다.
+// 가방 제작(RECIPES)과 짓기(BUILD)를 한 책에 모았다. 재료 칸을 누르면 그 재료의 쓰임으로 건너뛴다.
 function recipeIcon(r) { return r.give || (r.special === 'repair' ? 'hammer' : r.place) || 'scrap'; }
+function craftEntries() {
+  const out = RECIPES.filter(r => !r.place).map(r => ({ key: 'r:' + r.id, name: r.name, need: r.need, desc: r.desc, bench: r.where === 'bench', icon: recipeIcon(r), r }));
+  BUILD.forEach((B, i) => out.push({ key: 'b:' + B.id, name: B.name, need: B.need, desc: B.desc, bench: !!B.bench, B, bi: i }));
+  return out;
+}
+function craftMaterials() { const s = new Set(); for (const e of craftEntries()) for (const k in e.need) s.add(k); return [...s]; }
+function entryHasMats(game, e) { return Object.entries(e.need).every(([id, n]) => game.bag.count(id) >= n); }
+function entryReady(game, e) { return entryHasMats(game, e) && (!e.bench || !!game.nearObject('workbench', e.B ? 4 : 3)); }
+function drawEntryIcon(g, game, e, x, y, s) { if (e.B) buildPreview(g, game, e.B, x, y, s, s); else drawItemIcon(g, e.icon, x, y, s); }
 function drawCraftTab(game, g, x0, y0, W, H) {
-  const bench = !!game.nearObject('workbench', 3);
+  const bench = !!game.nearObject('workbench', 3), U = game.ui;
   g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`;
-  g.fillText(bench ? '작업대 앞: 큰 물건도 만들 수 있다' : '작업대 표시가 있는 것은 작업대 앞에서만', x0 + 220, y0 + 34);
-  const list = RECIPES.filter(r => !r.place);
-  if (game.ui.craftSel == null || !list[game.ui.craftSel]) game.ui.craftSel = 0;
-  const cw = 124, ch = 132, gap = 10, cols = 4, gx = x0 + 28, gy = y0 + 84;
-  list.forEach((r, i) => {
+  g.fillText(bench ? '작업대 앞: 큰 물건도 만들 수 있다' : '재료를 고르면 그걸로 만들 수 있는 것만 보인다', x0 + 220, y0 + 34);
+  // 왼쪽: 거르기 (전체 · 지금 가능 · 재료별)
+  const fx = x0 + 24, fw = 230; let fy = y0 + 84;
+  const chip = (label, key, icon, have) => {
+    const on = (U.craftFilter || null) === key, hov = hovered(game, fx, fy, fw, 38);
+    g.fillStyle = on ? 'rgba(216,181,106,0.22)' : hov ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.02)'; roundRect(g, fx, fy, fw, 38, 6); g.fill();
+    if (on) { g.strokeStyle = UI.accent; g.lineWidth = 1.5; g.stroke(); }
+    if (icon) drawItemIcon(g, icon, fx + 4, fy + 2, 34);
+    g.fillStyle = have === 0 ? UI.dim : UI.text; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText(label, fx + (icon ? 44 : 12), fy + 10);
+    if (have != null) { g.fillStyle = have > 0 ? UI.accent : UI.dim; g.textAlign = 'right'; g.fillText(have > 0 ? `${have}개` : '없음', fx + fw - 10, fy + 10); g.textAlign = 'left'; }
+    addRegion(game, fx, fy, fw, 38, () => { U.craftFilter = key; U.craftSel = null; });
+    fy += 42;
+  };
+  chip('전체', null); chip('지금 만들 수 있는 것', '@can');
+  g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; g.fillText('재료별', fx + 4, fy + 4); fy += 24;
+  const mats = craftMaterials().sort((a, b) => (game.bag.count(b) > 0) - (game.bag.count(a) > 0));
+  for (const id of mats) chip(ITEMS[id].name, id, id, game.bag.count(id));
+  // 가운데: 그림 카드
+  const all = craftEntries(), f = U.craftFilter || null;
+  const list = all.filter(e => f == null ? true : f === '@can' ? entryReady(game, e) : !!e.need[f]);
+  const cw = 112, ch = 130, gap = 10, cols = 6, gx = fx + fw + 24, gy = y0 + 84;
+  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`;
+  g.fillText(f == null ? `전부 ${list.length}가지` : f === '@can' ? `지금 만들 수 있는 것 ${list.length}가지` : `${ITEMS[f].name}(으)로 만드는 것 ${list.length}가지`, gx, y0 + 60);
+  if (!list.length) { g.fillStyle = UI.dim; g.font = `400 18px ${UI_FONT_BODY}`; g.fillText(f === '@can' ? '재료가 모자라다. 더 뒤져 보자.' : '없다.', gx + 8, gy + 30); }
+  if (!list.find(e => e.key === U.craftSel)) U.craftSel = list.length ? list[0].key : null;
+  list.forEach((e, i) => {
     const x = gx + (i % cols) * (cw + gap), y = gy + Math.floor(i / cols) * (ch + gap);
-    const ok = canCraft(game, r), sel = game.ui.craftSel === i, hov = hovered(game, x, y, cw, ch);
+    const ok = entryReady(game, e), mats = entryHasMats(game, e), sel = U.craftSel === e.key, hov = hovered(game, x, y, cw, ch);
     g.fillStyle = sel ? 'rgba(216,181,106,0.22)' : hov ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)';
     roundRect(g, x, y, cw, ch, 8); g.fill(); g.strokeStyle = sel ? UI.accent : UI.line; g.lineWidth = sel ? 2 : 1; g.stroke();
-    g.globalAlpha = ok ? 1 : 0.42;
-    drawItemIcon(g, recipeIcon(r), x + (cw - 84) / 2, y + 8, 84);
-    g.fillStyle = UI.text; g.font = `400 17px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText(r.name, x + cw / 2, y + 98); g.textAlign = 'left';
+    g.globalAlpha = mats ? 1 : 0.42;
+    drawEntryIcon(g, game, e, x + (cw - 84) / 2, y + 4, 84);
+    g.fillStyle = UI.text; g.font = `400 15px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText(e.name, x + cw / 2, y + 90); g.textAlign = 'left';
     g.globalAlpha = 1;
-    if (r.where === 'bench') { g.fillStyle = bench ? UI.accent : UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('작업대', x + cw - 7, y + 6); g.textAlign = 'left'; }
+    const tag = e.B ? (e.bench ? '짓기·작업대' : '짓기') : e.bench ? '작업대' : '';
+    if (tag) { g.fillStyle = UI.dim; g.font = `400 11px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(tag, x + cw - 6, y + ch - 15); g.textAlign = 'left'; }
     if (ok) { g.fillStyle = UI.accent; g.beginPath(); g.arc(x + 10, y + 12, 4, 0, 6.283); g.fill(); }
-    addRegion(game, x, y, cw, ch, () => { game.ui.craftSel = i; });
+    addRegion(game, x, y, cw, ch, () => { U.craftSel = e.key; });
   });
   // 오른쪽: 고른 것
-  const r = list[game.ui.craftSel], dx = gx + cols * (cw + gap) + 24, dw = x0 + W - 32 - dx;
+  const e = list.find(q => q.key === U.craftSel), dx = gx + cols * (cw + gap) + 20, dw = x0 + W - 28 - dx;
   g.fillStyle = 'rgba(255,255,255,0.03)'; roundRect(g, dx - 12, gy, dw + 12, H - 150, 8); g.fill();
-  drawItemIcon(g, recipeIcon(r), dx, gy + 10, 128);
-  g.fillStyle = UI.text; g.font = `400 28px ${UI_FONT_TITLE}`; g.fillText(r.name, dx + 140, gy + 24);
-  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText(r.where === 'bench' ? '작업대 앞에서' : '가방에서 바로', dx + 140, gy + 70);
-  g.font = `400 17px ${UI_FONT_BODY}`; wrapText(g, r.desc, dx, gy + 150, dw - 10, 24);
-  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('재료', dx, gy + 214);
-  Object.entries(r.need).forEach(([id, n], k) => {
-    const sx = dx + k * 104, sy = gy + 240, have = game.bag.count(id);
-    g.fillStyle = 'rgba(255,255,255,0.04)'; roundRect(g, sx, sy, 92, 92, 6); g.fill(); g.strokeStyle = have >= n ? UI.line : UI.danger; g.lineWidth = 1; g.stroke();
-    drawItemIcon(g, id, sx + 6, sy + 2, 80);
-    g.fillStyle = have >= n ? UI.text : UI.danger; g.font = `600 15px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(`${have}/${n}`, sx + 88, sy + 72); g.textAlign = 'left';
-    g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText(ITEMS[id].name, sx + 46, sy + 98); g.textAlign = 'left';
-  });
-  const ok = canCraft(game, r);
-  const why = ok ? null : (r.where === 'bench' && !bench) ? '작업대 앞으로 가야 한다' : '재료가 모자라다';
-  button(game, g, dx, gy + 360, 180, 46, game.crafting ? '만드는 중…' : '만들기', () => craft(game, r), ok && !game.crafting);
-  if (why) { g.fillStyle = UI.danger; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText(why, dx + 196, gy + 374); }
-  if (game.crafting) { const f = game.crafting.t / game.crafting.dur; g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x0 + 32, y0 + H - 30, W - 64, 6); g.fillStyle = UI.accent; g.fillRect(x0 + 32, y0 + H - 30, (W - 64) * f, 6); }
-  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('작업대·모닥불·울타리 같은 설치물은 텐트 곁에서 B 짓기로 만든다', x0 + 32, y0 + H - 54);
+  if (e) {
+    drawEntryIcon(g, game, e, dx, gy + 10, 120);
+    g.fillStyle = UI.text; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(e.name, dx + 132, gy + 24);
+    g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`;
+    g.fillText(e.B ? (e.bench ? '짓기(B) · 작업대 곁에서' : '짓기(B) · 밖 어디서든') : e.bench ? '작업대 앞에서' : '가방에서 바로', dx + 132, gy + 66);
+    g.fillStyle = UI.text; g.font = `400 16px ${UI_FONT_BODY}`; wrapText(g, e.desc || '', dx, gy + 148, dw - 10, 23);
+    g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText('재료 (누르면 그 재료의 쓰임)', dx, gy + 214);
+    Object.entries(e.need).forEach(([id, n], k) => {
+      const sx = dx + k * 96, sy = gy + 240, have = game.bag.count(id), hov = hovered(game, sx, sy, 86, 86);
+      g.fillStyle = hov ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)'; roundRect(g, sx, sy, 86, 86, 6); g.fill(); g.strokeStyle = have >= n ? UI.line : UI.danger; g.lineWidth = 1; g.stroke();
+      drawItemIcon(g, id, sx + 3, sy, 80);
+      g.fillStyle = have >= n ? UI.text : UI.danger; g.font = `600 15px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(`${have}/${n}`, sx + 82, sy + 66); g.textAlign = 'left';
+      g.fillStyle = UI.dim; g.font = `400 13px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText(ITEMS[id].name, sx + 43, sy + 92); g.textAlign = 'left';
+      addRegion(game, sx, sy, 86, 86, () => { U.craftFilter = id; U.craftSel = null; });
+    });
+    const mats = entryHasMats(game, e), ok = entryReady(game, e);
+    if (e.r) {
+      const why = ok ? null : !mats ? '재료가 모자라다' : '작업대 앞으로 가야 한다';
+      button(game, g, dx, gy + 350, 180, 46, game.crafting ? '만드는 중…' : '만들기', () => craft(game, e.r), ok && !game.crafting);
+      if (why) { g.fillStyle = UI.danger; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText(why, dx + 196, gy + 364); }
+    } else {
+      const why = game.inside ? '밖에서만 지을 수 있다' : !mats ? '재료가 모자라다' : (e.bench && !game.nearObject('workbench', 4)) ? '작업대 곁에서 지어야 한다' : null;
+      button(game, g, dx, gy + 350, 200, 46, '짓기 모드로 (B)', () => { game.ui.open = null; game.build = { sel: e.bi, rot: false, ghost: null }; game.showHint('build'); }, !game.inside);
+      if (why) { g.fillStyle = UI.danger; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText(why, dx + 214, gy + 364); }
+    }
+  }
+  if (game.crafting) { const k = game.crafting.t / game.crafting.dur; g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x0 + 32, y0 + H - 30, W - 64, 6); g.fillStyle = UI.accent; g.fillRect(x0 + 32, y0 + H - 30, (W - 64) * k, 6); }
+  g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText('● 지금 만들 수 있다 · 흐린 것은 재료가 모자란 것', gx, y0 + H - 54);
 }
 
 function drawContainerWindow(game, g) {
