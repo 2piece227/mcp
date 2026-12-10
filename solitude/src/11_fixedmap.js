@@ -18,7 +18,7 @@ const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 333, y: 22 }, exitTo
 const STAIRS = [{ x0: 29.5, x1: 33.5, y0: 34, y1: 76, main: true }, { x0: 64.5, x1: 67.5, y0: 47.4, y1: 76 }];
 const BIG_ROAD = { y0: 122, y1: 130 };
 // 그림 대신 코드로 그리는 소품 (이름표 상자 대신)
-const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning']);
+const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor']);
 
 function buildFixedMap(seed) {
   const { W, H, M } = FIXED, TW = FIXED.townW, TH = FIXED.townH, R = makeRng(20261210); // 배치는 늘 같다 (물건 내용만 판마다 seed로 바뀐다)
@@ -173,6 +173,12 @@ function buildFixedMap(seed) {
   // 가림막 너머: 공사가 멈춘 재개발 아파트 (배경. 들어갈 수 없다)
   for (const [cx, front] of [[134, 34], [170, 30], [150, 62], [186, 60]]) bldg('apt', cx, front, { w: 22, d: 9, floors: 4, noSprite: true, enter: false });
 
+  // 집 속은 겉모습을 따른다: 2층 단독 = 1층+2층, 빌라 = 계단실+호수별 집, 단층집·판잣집 = 한두 칸
+  for (const b of buildings) {
+    if (b.kind === 'villa') b.roomType = 'villa';
+    else if (b.kind === 'house') b.roomType = b.sprite === 'bld_house_a' ? 'house2' : 'home';
+    else if (b.kind === 'shack') b.roomType = 'oldhouse';
+  }
   // 상태 (배치처럼 고정): 들어갈 수 있는 곳은 다 들어갈 수 있다. 잠긴 곳은 셔터가 보인다
   for (const b of buildings) {
     if (!b.enterable) continue;

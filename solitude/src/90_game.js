@@ -510,7 +510,8 @@ class SolitudeGame {
     else if (this.sitting && !(this.target && this.target.type === 'obj' && this.target.o === this.sitting.o)) standUp(this);
       else if (this.target && this.target.type === 'river' && rodInHand(this) && !this.target.icy) startFishing(this);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'read') this.say(this.target.o.text);
-      else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomexit') exitBuilding(this);
+      else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomexit') leaveRoom(this);
+      else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomlink') useRoomLink(this, this.target.o);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'pitch') pitchTent(this, this.target.o);
       else if (this.target && this.target.type === 'prop' && this.target.o.act) introAct(this, this.target.o);
       else if (dogNear && !this.search) this.animals.interact(dogNear);
@@ -547,7 +548,9 @@ class SolitudeGame {
 
     // 카메라: 살짝 늦게 따라오고, 맵 밖을 비추지 않는다
     const k = 1 - Math.exp(-dt / CONFIG.camLag);
-    this.cam.x = lerp(this.cam.x, p.x, k); this.cam.y = lerp(this.cam.y, p.y - 0.9 + (this.stairLook || 0), k);
+    const IR = this.inside && this.inside.room; // 집 안: 방 가운데를 비춘다 (작은 방이 잘리지 않게)
+    const ctx0 = IR ? (IR.x0 + IR.x1) / 2 : p.x, cty0 = IR ? (IR.y0 + IR.y1) / 2 - 0.6 : p.y - 0.9 + (this.stairLook || 0);
+    this.cam.x = lerp(this.cam.x, ctx0, k); this.cam.y = lerp(this.cam.y, cty0, k);
     const P = CONFIG.ppm * this.cam.zoom, hw = CONFIG.viewW / 2 / P, hh = CONFIG.viewH / 2 / P;
     this.cam.x = clamp(this.cam.x, hw, this.map.W - hw); this.cam.y = clamp(this.cam.y, hh, this.map.H - hh);
     introCamera(this); tutCamera(this);

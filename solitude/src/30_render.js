@@ -528,6 +528,14 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       ctx.fillStyle = '#9fb4bc'; ctx.beginPath(); ctx.arc(x0 + u, y1 - Math.round(P * 2.6), Math.round(P * 0.32), 0, 6.283); ctx.fill();
       break;
     }
+    case 'unitdoor': { // 빌라 현관문: 갈색 철문 + 호수 판 + 손잡이
+      const hh = Math.round(P * 2.0);
+      ctx.fillStyle = '#3a2c22'; ctx.fillRect(x0 - u, y1 - hh - u, w + u * 2, hh + u);
+      ctx.fillStyle = '#6a4a34'; ctx.fillRect(x0, y1 - hh, w, hh);
+      ctx.fillStyle = '#d8d0b8'; ctx.fillRect(x0 + Math.round(w * 0.3), y1 - hh + Math.round(P * 0.25), Math.round(w * 0.4), Math.round(P * 0.22));
+      ctx.fillStyle = '#c8b070'; ctx.fillRect(x1 - Math.round(P * 0.35), y1 - Math.round(hh * 0.5), u * 2, u * 3);
+      break;
+    }
     case 'lpg': { // LPG 가스통
       const hh = Math.round(P * 1.05);
       ctx.fillStyle = '#9a9c98'; ctx.fillRect(x0, y1 - hh, w, hh);

@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   // 집 안 구조가 여러 가지인지
   const rooms = await p.evaluate(() => { const c = {}; for (const b of game.map.buildings) if (b.enterable) { const t = roomTypeOf(b); c[t] = (c[t] || 0) + 1; } return c; });
   // 원룸에 들어가 보기
-  const inside = await p.evaluate(() => { const b = game.map.buildings.find(b => roomTypeOf(b) === 'banjiha'); enterBuilding(game, b); return { room: game.inside && game.inside.room.name, beds: game.inside.room.furn.filter(f => f.furn === 'bedf').length }; });
+  const inside = await p.evaluate(() => { const b = game.map.buildings.find(b => b.enterable && roomTypeOf(b) === 'villahall'); enterBuilding(game, b); return { room: game.inside && game.inside.room.name, units: game.inside.room.furn.filter(f => f.act === 'roomlink').length }; });
   await p.waitForTimeout(600); await p.screenshot({ path: S + '/room_banjiha.png' });
   console.log(JSON.stringify({ mid, end, rooms, inside })); console.log(errs.length ? 'ERRORS ' + errs.join(' | ') : 'no errors'); await b.close();
 })();

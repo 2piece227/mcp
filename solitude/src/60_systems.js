@@ -46,6 +46,8 @@ function interactLabel(game, t) {
   if (t.type === 'sky') return '하늘 보기';
   if (t.type === 'prop' && t.o.act === 'pitch') return game.bag.has('tent') ? '여기에 텐트 치기' : (game.map.base.packed || game.map.base.owned === false ? '텐트 자리 (텐트가 없다)' : '텐트 자리');
   if (t.type === 'prop' && t.o.furn === 'bedf') return game.canSleep() ? '잠자기' : '침대 (21시부터)';
+  if (t.type === 'prop' && t.o.act === 'roomlink') return linkLabel(game, t.o.link);
+  if (t.type === 'prop' && t.o.act === 'roomexit') return game.inside && game.inside.stack.length ? (game.inside.b.roomType === 'villa' ? '계단실로 나가기' : '나가기') : '밖으로 나가기';
   if (t.type === 'prop' && t.o.act) return t.o.actLabel;
   if (t.type === 'prop') return t.o.searched ? '다시 열기' : '뒤지기';
   const b = t.o;
