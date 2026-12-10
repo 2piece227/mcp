@@ -471,6 +471,29 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0, y1, w, u * 2);
       break;
     }
+    case 'cross': { // 교회 첨탑: 지붕 위로 솟은 탑 + 빨간 십자가 (멀리서 보이는 표지)
+      const th = Math.round(P * p.hgt), tw = Math.max(u * 6, w);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0 + u * 2, y1, tw, u * 3);
+      ctx.fillStyle = '#d8d2c4'; ctx.fillRect(x0, y1 - th * 0.55, tw, th * 0.55);
+      ctx.fillStyle = '#9a8f80'; ctx.fillRect(x0 + tw - u * 2, y1 - th * 0.55, u * 2, th * 0.55);
+      ctx.fillStyle = '#7a4038'; ctx.beginPath(); ctx.moveTo(x0 - u * 2, y1 - th * 0.55); ctx.lineTo(x0 + tw / 2, y1 - th * 0.72); ctx.lineTo(x0 + tw + u * 2, y1 - th * 0.55); ctx.fill();
+      ctx.fillStyle = '#5a6066'; ctx.fillRect(x0 + tw / 2 - u, y1 - th, u * 2, th * 0.3);
+      const cx = x0 + tw / 2, cyy = y1 - th * 0.92;
+      ctx.fillStyle = '#c8302a'; ctx.fillRect(cx - u, cyy - u * 7, u * 2, u * 12); ctx.fillRect(cx - u * 4, cyy - u * 4, u * 8, u * 2);
+      break;
+    }
+    case 'chimney': { // 목욕탕 굴뚝: 붉은 벽돌 + 세로 글씨 '목욕탕'
+      const th = Math.round(P * p.hgt);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0 + u * 3, y1, w, u * 3);
+      ctx.fillStyle = '#8a4a38'; ctx.fillRect(x0, y1 - th, w, th);
+      ctx.fillStyle = '#6e3a2c'; ctx.fillRect(x1 - u * 3, y1 - th, u * 3, th);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; for (let yy = y1 - th; yy < y1; yy += u * 4) ctx.fillRect(x0, Math.round(yy), w, u);
+      ctx.fillStyle = '#3a3634'; ctx.fillRect(x0 - u, y1 - th - u * 2, w + u * 2, u * 3);
+      ctx.fillStyle = '#e8e0d0'; ctx.font = `bold ${Math.max(8, Math.round(P * 0.55))}px sans-serif`; ctx.textAlign = 'center';
+      ['목', '욕', '탕'].forEach((c, i) => ctx.fillText(c, x0 + w / 2, y1 - th * 0.8 + i * P * 0.7));
+      ctx.textAlign = 'left';
+      break;
+    }
     case 'crosswalk': { // 건널목: 찻길 방향으로 긴 흰 띠
       ctx.fillStyle = 'rgba(222,220,208,0.72)';
       for (let yy = p.y + 0.3; yy < p.y + p.h - 0.3; yy += 1) ctx.fillRect(x0, sy(yy), w, Math.round(P * 0.5));
