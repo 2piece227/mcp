@@ -1,7 +1,7 @@
 // 화면: 타이틀, 자정 카드, 결과, 일시정지 메뉴 (기획서 5·15·16장)
 
 // ---- 저장 (localStorage. 막혀 있어도 게임은 돌아간다) ----
-const SAVE_KEY = 'solitude.run.v1', META_KEY = 'solitude.meta.v1';
+const SAVE_KEY = 'solitude.run.v2', META_KEY = 'solitude.meta.v1'; // run v2: 2026-12-10 맵 개편 (옛 저장의 좌표는 새 맵과 맞지 않는다)
 function storeGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function storeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function storeDel(k) { try { localStorage.removeItem(k); } catch (e) { /* 무시 */ } }

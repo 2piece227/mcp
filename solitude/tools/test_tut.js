@@ -41,7 +41,7 @@ const SP = process.argv[2] || '.';
   await p.screenshot({ path: SP + '/tut_done.png' });
   const sv = await p.evaluate(() => { saveRun(game); return storeGet(SAVE_KEY).tent; });
   console.log('save tent', JSON.stringify(sv));
-  const c = await p.evaluate(() => { game.player.x = 200; game.player.y = 120; game.openCards(); const r = game.cards.hidden; game.chooseCard(0); return r; });
+  const c = await p.evaluate(() => { game.player.x = 150; game.player.y = 100; game.openCards(); const r = game.cards.hidden; game.chooseCard(0); return r; });
   console.log('cards hidden far from camp', c); if (c) errs.push('cards hidden');
   // 집 안 침대에서 자기 (거점 지정 없이)
   const bedInfo = await p.evaluate(() => { const t = game.map.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === 'home'); if (t.state === 'shuttered') t.state = 'opened'; enterBuilding(game, t);

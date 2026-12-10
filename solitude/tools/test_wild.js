@@ -25,7 +25,7 @@ const SP = process.argv[2] || '.';
   const fed = await p.evaluate(() => ({ state: game.wild.cats[0] && game.wild.cats[0].state, tuna: game.bag.count('tuna'), mind: game.mind.v.toFixed(1) }));
   console.log('fed', JSON.stringify(fed)); if (fed.state !== 'fed') errs.push('cat not fed');
   // 큰길 근처: 들개 무리
-  await p.evaluate(() => { game.wild.passedOnce = false; game.player.x = 140; game.player.y = 146; game.cam.x = 140; game.cam.y = 146; });
+  await p.evaluate(() => { game.wild.passedOnce = false; game.player.x = 60; game.player.y = 118.5; game.cam.x = 60; game.cam.y = 118; });
   await p.waitForTimeout(9000);
   console.log('passers', await p.evaluate(() => game.wild.passers.length));
   await p.screenshot({ path: SP + '/wild_pack.png' });

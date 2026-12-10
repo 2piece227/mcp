@@ -110,7 +110,7 @@ function buildMap(seed) {
   }
 
   // 5. 동 고르기: 3~4개, 주거 동 최소 1개
-  const keys = Object.keys(DONGS);
+  const keys = Object.keys(DONGS).filter(k => !DONGS[k].fixedOnly);
   let chosen;
   for (;;) {
     chosen = R.shuffle(keys.slice()).slice(0, regions.length);
@@ -444,6 +444,7 @@ function validate(map) {
     if (!ok) { if (b.facility && b.facility !== 'home') bad++; else b.enterable = false; }
   }
   const regionsOk = map.regions.every(r => {
+    if (!map.buildings.some(b => b.region === r.id)) return true; // 건물 없는 동(뒷산)
     for (const b of map.buildings) if (b.region === r.id && b.reachable) return true;
     return false;
   });

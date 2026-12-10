@@ -33,7 +33,7 @@ const SP = process.argv[2];
   await p.screenshot({ path: SP + '/s3_cards_face.png' });
   await p.keyboard.press('Digit2'); await p.waitForTimeout(100); await p.keyboard.press('Enter'); await p.waitForTimeout(2600);
   console.log('after sleep', JSON.stringify(await st()));
-  const saved = await p.evaluate(() => !!localStorage.getItem('solitude.run.v1'));
+  const saved = await p.evaluate(() => !!localStorage.getItem('solitude.run.v2'));
   console.log('autosaved', saved);
   // 3) 정신력 낮음 화면
   await p.evaluate(() => { game.mind.v = 12; game.gameMinutes = 11 * 60; });
@@ -44,7 +44,7 @@ const SP = process.argv[2];
   await p.waitForTimeout(3600);
   console.log('over', JSON.stringify(await st()));
   await p.screenshot({ path: SP + '/s3_result.png' });
-  console.log('save deleted', !(await p.evaluate(() => !!localStorage.getItem('solitude.run.v1'))), 'best', await p.evaluate(() => localStorage.getItem('solitude.meta.v1')));
+  console.log('save deleted', !(await p.evaluate(() => !!localStorage.getItem('solitude.run.v2'))), 'best', await p.evaluate(() => localStorage.getItem('solitude.meta.v1')));
   console.log(errs.length ? 'ERRORS: ' + errs.join(' | ') : 'no errors');
   await b.close();
 })();

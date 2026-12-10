@@ -266,12 +266,13 @@ function drawStargaze(game, g) {
 
 // 지도 (M): 들러본 곳만 밝게, 동 이름, 캠프, 현재 위치 (16장). 보는 동안에도 시간은 흐른다
 function drawBigMap(game, g) {
-  const mm = game.minimap, m = game.map, W = 1240, H = Math.round(W * m.H / m.W), x0 = (1920 - W) / 2, y0 = (1080 - H) / 2;
+  const mm = game.minimap, m = game.map, T = m.town || { x0: 0, y0: 0, x1: m.W, y1: m.H }, TWm = T.x1 - T.x0, THm = T.y1 - T.y0;
+  const k0 = Math.min(1240 / TWm, 880 / THm), W = Math.round(TWm * k0), H = Math.round(THm * k0), x0 = (1920 - W) / 2, y0 = (1080 - H) / 2;
   g.fillStyle = 'rgba(8,8,8,0.75)'; g.fillRect(0, 0, 1920, 1080);
   panel(g, x0 - 12, y0 - 12, W + 24, H + 24);
   g.imageSmoothingEnabled = false;
-  g.drawImage(mm.base, x0, y0, W, H); g.drawImage(mm.fog, x0, y0, W, H);
-  const k = W / m.W, tx = wx => x0 + wx * k, ty = wy => y0 + wy * k;
+  const sc = mm.scale; g.drawImage(mm.base, T.x0 / sc, T.y0 / sc, TWm / sc, THm / sc, x0, y0, W, H); g.drawImage(mm.fog, T.x0 / sc, T.y0 / sc, TWm / sc, THm / sc, x0, y0, W, H);
+  const k = W / TWm, tx = wx => x0 + (wx - T.x0) * k, ty = wy => y0 + (wy - T.y0) * k;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const r of m.regions) if (game.visitedDongs.has(r.dong)) { g.fillStyle = 'rgba(230,223,204,0.85)'; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(r.name, tx((r.x0 + r.x1) / 2), ty((r.y0 + r.y1) / 2)); }
   const b = m.base; if (!b.packed && b.owned !== false) { g.fillStyle = UI.accent; g.beginPath(); g.moveTo(tx(b.x + b.w / 2), ty(b.y) - 10); g.lineTo(tx(b.x + b.w / 2) + 9, ty(b.y)); g.lineTo(tx(b.x + b.w / 2) - 9, ty(b.y)); g.fill(); g.fillRect(tx(b.x + b.w / 2) - 6, ty(b.y), 12, 9);

@@ -7,7 +7,7 @@ const INTRO_HINTS = {
   done: 'WASD 이동 · Shift 달리기 · E 상호작용 · Tab 가방 · B 짓기 · Q 혼잣말',
 };
 const INTRO_TITLE_SEC = 7.5;   // 타이틀 연출 길이(실제 초)
-const INTRO_VIEW = { x: 128, y: 138 }; const INTRO_ZOOM = 0.3; // 타이틀 때 카메라가 내려다보는 곳 (도시 가운데)
+const INTRO_VIEW = { x: 96, y: 92 }; const INTRO_ZOOM = 0.3; // 타이틀 때 카메라가 내려다보는 곳 (도시 가운데)
 
 function introStart(game) {
   const L = game.map.lab;
@@ -153,7 +153,7 @@ function introDrawUI(game, g) {
 // 캠프 꾸리기 (2026-12-10): 타이틀 뒤 이어지는 튜토리얼.
 // 캠핑장 근처에 버려진 텐트 → 카메라가 잠깐 비춘다 → 뒤지고 → 걷어서 챙긴다 → 강변 캠핑장 텐트 자리에 친다
 // → 작업대 → 모닥불. 텐트는 말뚝 박힌 텐트 자리(M 지도의 ▲)라면 어디든 옮겨 칠 수 있다.
-const TUT_TENT = { x: 90, y: 162.5 };   // 버려진 텐트가 놓인 곳 (왼쪽 위)
+const TUT_TENT = { x: 88, y: 139 };   // 버려진 텐트가 놓인 곳 (왼쪽 위)
 const TUT_SEE_DIST = 20, TUT_FOCUS_SEC = 3.2;
 const TUT_TEXT = {
   go: '산을 내려가 강변 쪽으로 가 보자',

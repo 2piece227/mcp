@@ -77,6 +77,7 @@ const DONGS = {
   mulangae:  { name: '물안개동', style: 'riverside', residential: false },
   damjaengi: { name: '담쟁이동', style: 'villa',     residential: true  },
   cheolgil:  { name: '철길동',   style: 'industrial',residential: false },
+  gyedan:    { name: '계단마을', style: 'slum',      residential: true, fixedOnly: true },
 };
 
 // 동 성격별 도로·블록·건물 규칙 (건물 크기는 실제의 약 1/2로 압축, 단위 m)

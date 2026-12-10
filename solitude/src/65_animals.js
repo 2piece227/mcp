@@ -20,13 +20,13 @@ class AnimalSystem {
   spawnPacks() {
     const m = this.g.map, R = this.R, st = this.g.map.start;
     // 무리 영역: 시장·대형마트 주변 우선, 시작점에서 120m 이상 떨어진 곳
-    const anchors = m.buildings.filter(b => (b.facility === 'mart' || b.dong === 'jangteo' || b.dong === 'cheolgil' || b.kind === 'shop') && Math.hypot(b.x - st.x, b.y - st.y) > 120 && b.reachable);
-    const pool = anchors.length ? anchors : m.buildings.filter(b => b.reachable && Math.hypot(b.x - st.x, b.y - st.y) > 120);
+    const anchors = m.buildings.filter(b => (b.facility === 'mart' || b.dong === 'jangteo' || b.dong === 'cheolgil' || b.kind === 'shop') && Math.hypot(b.x - st.x, b.y - st.y) > 70 && b.reachable);
+    const pool = anchors.length ? anchors : m.buildings.filter(b => b.reachable && Math.hypot(b.x - st.x, b.y - st.y) > 70);
     const nPacks = R.int(...CONFIG.dogPacks);
     this.packs = [];
     for (let i = 0; i < nPacks && pool.length; i++) {
       let c = null;
-      for (let tries = 0; tries < 30; tries++) { const b = R.pick(pool); if (this.packs.every(p => Math.hypot(p.x - b.x, p.y - b.y) > 150)) { c = b; break; } }
+      for (let tries = 0; tries < 30; tries++) { const b = R.pick(pool); if (this.packs.every(p => Math.hypot(p.x - b.x, p.y - b.y) > 60)) { c = b; break; } }
       if (!c) break;
       const pack = { id: i, x: c.x + c.w / 2, y: c.y + c.d + 3, size: R.int(...CONFIG.dogPackSize) };
       this.packs.push(pack);

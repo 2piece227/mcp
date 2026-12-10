@@ -20,7 +20,7 @@ const SP = process.argv[2] || '.';
     for (let i = 0; i < 3; i++) g.update(0.016, { hit: () => false, held: () => false, down: () => false, clicks: [], mouse: { x: 0, y: 0 }, pressed: new Set(), wheel: 0 });
     out.rod = g.bag.count('rod');
     // 데크 끝으로
-    pl.x = 100.5; pl.y = 190.5; pl.dir = 'south'; hold('rod');
+    pl.x = 101; pl.y = 171.5; pl.dir = 'south'; hold('rod');
     const env = g.envTarget(); out.env = env && env.type;
     out.cast = L.startFishing(g); out.phase = g.fishing && g.fishing.phase;
     g.fishing.t = g.fishing.wait; pl.moving = false; L.fishingUpdate(g, 0.01); out.bite = g.fishing.phase;

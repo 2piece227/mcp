@@ -275,11 +275,13 @@ class SolitudeGame {
     const p = this.player, m = this.map;
     if (p.moving) {
       this.stepT = (this.stepT || 0) + dt;
-      if (this.stepT >= (p.running ? 0.3 : 0.42)) {
+      const stair = !this.inside && onStairs(m, p.x, p.y);
+      if (this.stepT >= (p.running ? 0.3 : stair ? 0.36 : 0.42)) {
         this.stepT = 0;
         const gt = m.ground[(p.y | 0) * m.W + (p.x | 0)];
         let surface = [G.PARK, G.GRASS].includes(gt) ? 'grass' : [G.LOT, G.FIELD, G.BANK].includes(gt) ? 'soft' : 'hard';
         if (this.today === 'rain' && surface === 'hard' && Math.random() < 0.5) surface = 'water';
+        if (stair) surface = 'stair';
         SND.play('step', { surface, run: p.running });
       }
     } else this.stepT = 0.3;
@@ -359,13 +361,19 @@ class SolitudeGame {
       inp.endFrame(); return;
     }
     // 확대·축소
-    const zl = CONFIG.zoomLevels; let zi = zl.indexOf(this.cam.zoom);
+    const zl = CONFIG.zoomLevels; if (this.zoomPick == null) this.zoomPick = CONFIG.zoomDefault;
+    let zi = Math.max(0, zl.indexOf(this.zoomPick));
     if (!this.ui.open) {
       if (inp.wheel > 0 || inp.hit('BracketLeft')) zi = Math.max(0, zi - 1);
       if (inp.wheel < 0 || inp.hit('BracketRight')) zi = Math.min(zl.length - 1, zi + 1);
     }
-    this.cam.zoom = zl[zi];
-    if (this.onTower) this.cam.zoom = 0.3; // 망루: 멀리 본다
+    this.zoomPick = zl[zi];
+    // 계단에서는 카메라가 물러나 아래 동네가 내려다보인다 (천천히 바뀐다)
+    const stairNow = !this.inside && onStairs(this.map, this.player.x, this.player.y);
+    if (stairNow && stairNow.main && !this.saidStairs) { this.saidStairs = true; this.say('동네가 한눈에 내려다보인다. …불 켜진 창이 하나도 없다.'); }
+    const wantZoom = this.onTower ? 0.3 : stairNow ? Math.min(this.zoomPick, 0.625) : this.zoomPick;
+    this.cam.zoom = Math.abs(this.cam.zoom - wantZoom) < 0.004 ? wantZoom : lerp(this.cam.zoom, wantZoom, 1 - Math.exp(-dt * 2.4));
+    this.stairLook = lerp(this.stairLook || 0, stairNow ? 5 : 0, 1 - Math.exp(-dt * 2));
 
     // 시간 (창이 열려 있어도 흐른다)
     const gh = introTimeFrozen(this) ? 0 : dt * this.timeScale / CONFIG.secPerGameHour;
@@ -539,7 +547,7 @@ class SolitudeGame {
 
     // 카메라: 살짝 늦게 따라오고, 맵 밖을 비추지 않는다
     const k = 1 - Math.exp(-dt / CONFIG.camLag);
-    this.cam.x = lerp(this.cam.x, p.x, k); this.cam.y = lerp(this.cam.y, p.y - 0.9, k);
+    this.cam.x = lerp(this.cam.x, p.x, k); this.cam.y = lerp(this.cam.y, p.y - 0.9 + (this.stairLook || 0), k);
     const P = CONFIG.ppm * this.cam.zoom, hw = CONFIG.viewW / 2 / P, hh = CONFIG.viewH / 2 / P;
     this.cam.x = clamp(this.cam.x, hw, this.map.W - hw); this.cam.y = clamp(this.cam.y, hh, this.map.H - hh);
     introCamera(this); tutCamera(this);

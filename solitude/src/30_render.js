@@ -356,6 +356,7 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
     ctx.drawImage(spr.img, Math.round(sx(p.x + p.w / 2) - w / 2), Math.round(sy(p.y + p.h) - h + (p.solid ? 0 : h * 0.15)), Math.round(w), Math.round(h));
     ctx.globalAlpha = 1; return;
   }
+  if (CODE_PROPS.has(p.kind)) { drawCodeProp(ctx, p, sx, sy, P); ctx.globalAlpha = 1; return; }
   if (p.label) { drawPlaceholder(ctx, p.x, p.y, p.w, p.h, p.hgt || 1, p.label, p.color || '#7a7468', sx, sy, P, alpha, p.kind === 'camptent', p.searched); ctx.globalAlpha = 1; return; }
   const x = sx(p.x), y = sy(p.y), w = Math.max(1, p.w * P), h = Math.max(1, p.h * P);
   switch (p.kind) {
@@ -428,6 +429,113 @@ function drawPlayer(ctx, pl, sx, sy, P) {
   if (pl.face === 'left') ctx.fillRect(x - w * 0.38, y - h + bob, w * 0.3, h * 0.2);
   if (pl.face === 'right') ctx.fillRect(x + w * 0.08, y - h + bob, w * 0.3, h * 0.2);
   if (pl.face === 'down') { ctx.fillStyle = '#55603a'; ctx.fillRect(x + w * 0.38, y - h * 0.66 + bob, w * 0.2, h * 0.28); }
+}
+
+// 코드로 그리는 동네 소품 (계단·축대·난간·가림막·건널목·노점 등)
+function drawCodeProp(ctx, p, sx, sy, P) {
+  const x0 = sx(p.x), x1 = sx(p.x + p.w), y0 = sy(p.y), y1 = sy(p.y + p.h), w = x1 - x0, h = y1 - y0, u = Math.max(1, Math.round(P / 16));
+  switch (p.kind) {
+    case 'steps': { // 디딤판: 0.45m마다 그림자 선 + 밝은 모서리. 집 앞 골목과 만나는 층계참은 비운다
+      ctx.fillStyle = '#8e8a80'; ctx.fillRect(x0, y0, w, h);
+      for (let yy = p.y; yy < p.y + p.h - 0.2; yy += 0.45) {
+        if ((p.landings || []).some(([a, b]) => yy >= a - 0.2 && yy < b)) { ctx.fillStyle = '#86827a'; ctx.fillRect(x0, sy(yy), w, Math.ceil(0.45 * P)); continue; }
+        ctx.fillStyle = '#a19c91'; ctx.fillRect(x0, sy(yy), w, u * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x0, sy(yy + 0.45) - u * 2, w, u * 2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0, y0, u * 2, h); ctx.fillRect(x1 - u * 2, y0, u * 2, h);
+      break;
+    }
+    case 'rail': { // 쇠 난간 (세로로 길다)
+      const top = Math.round(P * 0.95);
+      ctx.fillStyle = '#4a5458'; for (let yy = p.y; yy <= p.y + p.h; yy += 1.2) ctx.fillRect(x0, sy(yy) - top, Math.max(2, u * 2), top);
+      ctx.fillStyle = '#6c787c'; ctx.fillRect(x0 - u, y0 - top, Math.max(3, u * 3), h);
+      break;
+    }
+    case 'retain': { // 축대: 윗면(위 단의 끝) + 아래로 떨어지는 돌벽
+      const face = Math.round(P * 1.1);
+      ctx.fillStyle = '#9d978a'; ctx.fillRect(x0, y0, w, h);
+      ctx.fillStyle = '#7d776b'; ctx.fillRect(x0, y1, w, face);
+      ctx.fillStyle = '#625d53';
+      const bw = P * 0.9, bh = face / 3;
+      for (let r = 0; r < 3; r++) { const yy = Math.round(y1 + r * bh); ctx.fillRect(x0, yy, w, u); for (let xx = x0 + (r % 2 ? bw / 2 : 0); xx < x1; xx += bw) ctx.fillRect(Math.round(xx), yy, u, Math.ceil(bh)); }
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x0, y1 + face, w, u * 3);
+      if (hash2(p.x | 0, p.y | 0, 5) > 0.4) { ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0 + Math.round(w * 0.3), y1, Math.round(P * 1.4), Math.round(face * 0.7)); } // 덩굴
+      break;
+    }
+    case 'fence': { // 공사장 가림막: 흰 판 + 파란 띠
+      const hh = Math.round(P * (p.hgt || 2.6));
+      if (p.w < p.h) { ctx.fillStyle = '#c9c8c0'; ctx.fillRect(x0, y0 - hh, Math.max(w, u * 4), h + hh); ctx.fillStyle = '#3a6090'; ctx.fillRect(x0, y0 - hh, Math.max(w, u * 4), Math.round(P * 0.4)); break; }
+      ctx.fillStyle = '#d4d3cb'; ctx.fillRect(x0, y1 - hh, w, hh);
+      ctx.fillStyle = '#3a6090'; ctx.fillRect(x0, y1 - hh + Math.round(hh * 0.18), w, Math.round(P * 0.35));
+      ctx.fillStyle = '#a9a8a0'; for (let xx = x0; xx < x1; xx += Math.round(P * 2)) ctx.fillRect(xx, y1 - hh, u, hh);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0, y1, w, u * 2);
+      break;
+    }
+    case 'crosswalk': { // 건널목: 찻길 방향으로 긴 흰 띠
+      ctx.fillStyle = 'rgba(222,220,208,0.72)';
+      for (let yy = p.y + 0.3; yy < p.y + p.h - 0.3; yy += 1) ctx.fillRect(x0, sy(yy), w, Math.round(P * 0.5));
+      break;
+    }
+    case 'barrier': { // 노란·검은 줄무늬 바리케이드
+      const hh = Math.round(P * 0.9), vert = p.h > p.w;
+      const bx = x0, by = vert ? y0 - hh : y1 - hh, bw2 = vert ? Math.max(w, u * 4) : w, bh2 = vert ? h : Math.round(P * 0.4);
+      ctx.fillStyle = '#d0b030'; ctx.fillRect(bx, by, bw2, bh2);
+      ctx.fillStyle = '#2a2a28'; if (vert) for (let yy = by; yy < by + bh2; yy += P * 0.6) ctx.fillRect(bx, Math.round(yy), bw2, Math.round(P * 0.3)); else for (let xx = bx; xx < bx + bw2; xx += P * 0.6) ctx.fillRect(Math.round(xx), by, Math.round(P * 0.3), bh2);
+      if (!vert) { ctx.fillStyle = '#4a4a46'; ctx.fillRect(x0 + u * 2, y1 - hh + bh2, u * 2, hh - bh2); ctx.fillRect(x1 - u * 4, y1 - hh + bh2, u * 2, hh - bh2); }
+      break;
+    }
+    case 'stall': { // 노점: 좌판 + 줄무늬 차양
+      const tH = Math.round(P * 0.7), aY = y0 - Math.round(P * 1.6);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x0 + u * 2, y1 - u, w, u * 3);
+      ctx.fillStyle = '#6a5038'; ctx.fillRect(x0, y1 - tH, w, tH);
+      ctx.fillStyle = '#8a6a48'; ctx.fillRect(x0, y0, w, h - tH + u);
+      const goods = ['#b0503a', '#c89a3a', '#6a8a3a', '#d8c8a0'];
+      if (!p.searched) for (let i = 0; i < 5; i++) { ctx.fillStyle = goods[(i + (p.y | 0)) % 4]; ctx.fillRect(x0 + Math.round(w * (0.08 + i * 0.18)), y0 + u * 2, Math.round(P * 0.32), Math.round(P * 0.26)); }
+      const c1 = p.tone ? '#3a6a9a' : '#b04a3a';
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#e0dccc' : c1; ctx.fillRect(x0 - u * 2 + Math.round(i * (w + u * 4) / 6), aY, Math.ceil((w + u * 4) / 6), Math.round(P * 0.5)); }
+      ctx.fillStyle = '#4a4a46'; ctx.fillRect(x0, aY, u * 2, y1 - aY); ctx.fillRect(x1 - u * 2, aY, u * 2, y1 - aY);
+      break;
+    }
+    case 'jars': { // 장독대: 크고 작은 항아리
+      ctx.fillStyle = '#8a8478'; ctx.fillRect(x0, y0 + Math.round(h * 0.4), w, Math.round(h * 0.6));
+      const n = 4;
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + Math.round(w * (0.14 + i * 0.24)), r = Math.round(P * (i % 2 ? 0.26 : 0.36)), cy = y1 - r - u * 2;
+        ctx.fillStyle = '#5a3424'; ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 1.1, 0, 0, 6.283); ctx.fill();
+        ctx.fillStyle = '#6e4430'; ctx.fillRect(cx - Math.round(r * 0.6), cy - Math.round(r * 1.2), Math.round(r * 1.2), Math.round(r * 0.35));
+        ctx.fillStyle = 'rgba(255,240,220,0.18)'; ctx.fillRect(cx - Math.round(r * 0.5), cy - Math.round(r * 0.6), u * 2, Math.round(r * 0.8));
+      }
+      break;
+    }
+    case 'pyeongsang': { // 평상: 나무 판 + 다리
+      const lift = Math.round(P * 0.45);
+      ctx.fillStyle = '#5a4430'; ctx.fillRect(x0 + u * 2, y1 - lift, u * 3, lift); ctx.fillRect(x1 - u * 5, y1 - lift, u * 3, lift);
+      ctx.fillStyle = '#9a7a50'; ctx.fillRect(x0, y0 - lift, w, h);
+      ctx.fillStyle = '#7a5e3c'; for (let xx = x0 + Math.round(P * 0.4); xx < x1; xx += Math.round(P * 0.4)) ctx.fillRect(xx, y0 - lift, u, h);
+      break;
+    }
+    case 'briquette': { // 연탄 더미 (다 탄 것은 희다)
+      for (let i = 0; i < 6; i++) {
+        const cx = x0 + Math.round((i % 3) * P * 0.33), cy = y1 - Math.round(P * 0.3) - Math.floor(i / 3) * Math.round(P * 0.3);
+        ctx.fillStyle = i < 2 ? '#b8b4aa' : '#2a2826'; ctx.fillRect(cx, cy, Math.round(P * 0.3), Math.round(P * 0.3));
+        ctx.fillStyle = i < 2 ? '#8a867c' : '#141312'; ctx.fillRect(cx + u * 2, cy + u, u, u); ctx.fillRect(cx + Math.round(P * 0.15), cy + u, u, u);
+      }
+      break;
+    }
+    case 'mirror': { // 골목 볼록거울
+      ctx.fillStyle = '#8a8880'; ctx.fillRect(x0, y1 - Math.round(P * 2.4), Math.max(2, u * 2), Math.round(P * 2.4));
+      ctx.fillStyle = '#e07830'; ctx.beginPath(); ctx.arc(x0 + u, y1 - Math.round(P * 2.6), Math.round(P * 0.42), 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#9fb4bc'; ctx.beginPath(); ctx.arc(x0 + u, y1 - Math.round(P * 2.6), Math.round(P * 0.32), 0, 6.283); ctx.fill();
+      break;
+    }
+    case 'lpg': { // LPG 가스통
+      const hh = Math.round(P * 1.05);
+      ctx.fillStyle = '#9a9c98'; ctx.fillRect(x0, y1 - hh, w, hh);
+      ctx.fillStyle = '#7c7e7a'; ctx.fillRect(x0, y1 - hh, w, Math.round(P * 0.18));
+      ctx.fillStyle = '#c04030'; ctx.fillRect(x0, y1 - Math.round(hh * 0.55), w, u * 2);
+      break;
+    }
+  }
 }
 
 // 에셋이 아직 없는 자리: 회색조 상자(또는 텐트 모양) + 이름표. 배치 검토용 (에셋이 들어오면 사라진다)

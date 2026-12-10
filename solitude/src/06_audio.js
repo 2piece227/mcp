@@ -58,6 +58,7 @@ class SoundEngine {
         if (s === 'hard') { this.burst({ freq: 1500 + Math.random() * 500, q: 1.2, dur: 0.055, gain: 0.12 * run }); this.burst({ type: 'lowpass', freq: 300, dur: 0.07, gain: 0.1 * run, buf: 'brown' }); }
         else if (s === 'soft') { this.burst({ type: 'lowpass', freq: 700, dur: 0.09, gain: 0.14 * run, buf: 'brown' }); this.burst({ type: 'highpass', freq: 3500, dur: 0.06, gain: 0.025 * run }); }
         else if (s === 'grass') { this.burst({ type: 'highpass', freq: 2500, dur: 0.11, gain: 0.05 * run, attack: 0.02 }); this.burst({ type: 'lowpass', freq: 500, dur: 0.08, gain: 0.08 * run, buf: 'brown' }); }
+        else if (s === 'stair') { this.burst({ freq: 1100 + Math.random() * 300, q: 1.5, dur: 0.05, gain: 0.13 * run }); this.burst({ type: 'lowpass', freq: 220, dur: 0.1, gain: 0.14 * run, buf: 'brown' }); }
         else if (s === 'water') { this.burst({ freq: 900, q: 2, dur: 0.14, gain: 0.08 * run, sweep: 0.5 }); }
         break;
       }

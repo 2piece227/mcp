@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto('file://' + process.cwd() + '/web/index.html?seed=42'); await p.evaluate(() => localStorage.clear()); await p.waitForTimeout(1200);
   const info = await p.evaluate(() => {
-    const m = game.map, k = 4, c = document.createElement('canvas'); c.width = m.W * k; c.height = m.H * k; const g = c.getContext('2d');
+    const m = game.map, k = 6, c = document.createElement('canvas'); c.width = (m.town ? m.town.x1 : m.W) * k; c.height = (m.town ? m.town.y1 : m.H) * k; const g = c.getContext('2d');
     const col = { 0: '#8a7f62', 1: '#4a4a48', 2: '#8a867c', 3: '#7a7468', 4: '#2c3a28', 5: '#3a5a6a', 6: '#7a7058', 7: '#5f7046', 8: '#7a6440', 9: '#9a968a', 10: '#555', 11: '#5a4a3a', 12: '#6a7a4a', 13: '#6a6a66' };
     for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { g.fillStyle = col[m.ground[y * m.W + x]] || '#f0f'; g.fillRect(x * k, y * k, k, k); }
     for (const pr of m.props) { if (pr.kind === 'weeds' || pr.kind === 'leaves') continue; g.fillStyle = pr.kind === 'tree' ? '#1f2e1a' : pr.label ? (pr.color || '#ccc') : pr.searchable ? '#d8c070' : '#aaa'; g.fillRect(pr.x * k, pr.y * k, Math.max(2, pr.w * k), Math.max(2, pr.h * k)); }
@@ -19,11 +19,11 @@ const { chromium } = require('playwright');
     for (const br of m.bridges) { g.fillStyle = br.blocked ? '#f66' : '#6f6'; g.fillText(br.blocked ? '막힌 다리' : '다리', br.x * k, (br.y1 + 4) * k); }
     for (const t of m.tunnels) { g.fillStyle = '#f66'; g.fillText('터널(막힘)', (t.x + (t.side ? 12 : 0)) * k, (t.y + 6) * k); }
     window.__ov = c.toDataURL();
-    const enter = m.buildings.filter(b => b.enterable), unreach = enter.filter(b => b.reachable === false);
+    const enter = m.buildings.filter(b => b.enterable), unreach = m.buildings.filter(b => b.kind !== 'apt' && b.reachable === false);
     return { valid: m.valid, bldgs: m.buildings.length, enter: enter.length, unreach: unreach.map(b => b.kind + '@' + b.x + ',' + b.y), searchProps: m.props.filter(p => p.searchable).length };
   });
   const data = await p.evaluate(() => window.__ov); require('fs').writeFileSync(S + '/fixed_overview.png', Buffer.from(data.split(',')[1], 'base64'));
-  const spots = { base: [72, 176], market: [163, 120], apt: [175, 62], school: [270, 40], mart: [246, 118], camp_check: [58, 176], farm: [180, 222], hill: [40, 40] };
+  const spots = { base: [72, 152], stairs: [31.5, 52], village: [50, 66], villa: [55, 100], market: [145, 100], road: [150, 126], fence: [112, 80], river: [100, 160] };
   for (const [n, [x, y]] of Object.entries(spots)) { await p.evaluate(([x, y]) => { game.player.x = x; game.player.y = y; game.cam.x = x; game.cam.y = y - 0.9; game.gameMinutes = 10 * 60; }, [x, y]); await p.waitForTimeout(500); await p.screenshot({ path: `${S}/fx_${n}.png` }); }
   console.log(JSON.stringify(info)); console.log(errs.length ? 'ERRORS ' + errs.slice(0, 5).join(' | ') : 'no errors'); await b.close();
 })();

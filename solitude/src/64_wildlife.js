@@ -112,9 +112,9 @@ function ratsUpdate(game, W, dt) {
 // 첫날: 큰길을 가로지르는 들개 무리 (보여 주기만. 가까이 가면 으르렁대며 지나간다)
 function passersUpdate(game, W, dt) {
   const p = game.player;
-  if (!W.passedOnce && game.day <= 2 && !introActive(game) && p.y > 141 && p.y < 151 && game.hour() < 18) {
+  if (!W.passedOnce && game.day <= 2 && !introActive(game) && p.y > game.map.bigRoad.y0 - 9 && p.y < game.map.bigRoad.y0 + 1 && game.hour() < 18) {
     W.passedOnce = true;
-    const dir = p.x < 160 ? 1 : -1, x0 = p.x - dir * 34, y = 152.5;
+    const dir = p.x < 100 ? 1 : -1, x0 = p.x - dir * 34, y = (game.map.bigRoad.y0 + game.map.bigRoad.y1) / 2;
     for (let i = 0; i < 3; i++) { const a = new Animal('pack', x0 - dir * i * 1.6, y + (i % 2) * 0.9); a.dir = dir > 0 ? 'east' : 'west'; a.moving = true; a.vxp = dir * 4.2; W.passers.push(a); }
     SND.burst({ type: 'lowpass', freq: 500, dur: 0.25, gain: 0.08, buf: 'brown', delay: 0.1 });
   }
