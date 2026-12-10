@@ -30,16 +30,17 @@ function findInteractable(game) {
     consider({ type: 'bldg', o: b, x: b.x + b.w / 2, y: b.y + b.d }, b.x + b.w / 2, b.y + b.d + 0.4);
   }
   for (const pr of game.nearbyProps) if (pr.kind === 'furn' && pr.furn === 'bedf') { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
-  else if (pr.kind === 'furn' && pr.searchable) { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
+  else if (pr.kind === 'furn' && pr.searchable && !(pr.searched && !(pr.loot && pr.loot.length))) { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
   else if (pr.act === 'pitch' && !game.bag.has('tent') && !game.map.base.packed) continue;
-  else if ((pr.searchable || pr.act) && !pr.gone) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
+  else if ((pr.searchable || pr.act) && !pr.gone && !(pr.searched && !pr.act && !(pr.loot && pr.loot.length))) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
   for (const d of game.drops) consider({ type: 'drop', o: d, x: d.x, y: d.y }, d.x, d.y);
   for (const o of game.objects) if (o.kind !== 'fence' && o.kind !== 'shelter' && o.kind !== 'alarm') { const r = o.rot && objRect(o); consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, r ? r.y + r.d / 2 : o.y); }
   return best;
 }
 
 function interactLabel(game, t) {
-  if (t.type === 'drop') return '줍기';
+  if (t.type === 'drop') return dropLabel(t.o);
+  if (t.type === 'cat') return catLabel(game);
   if (t.type === 'obj') return objectLabel(game, t.o);
   if (t.type === 'river') return t.icy ? '강이 얼었다' : rodInHand(game) ? (game.fishing ? (game.fishing.phase === 'bite' ? '당기기!' : '줄 걷기') : '낚시하기') : '강물 뜨기';
   if (t.type === 'sky') return '하늘 보기';

@@ -225,7 +225,7 @@ function drawWorldPrompts(game, g, view) {
     const dog = game.dogTarget, t = dog ? { x: dog.x, y: dog.y - 0.4 } : game.target, [x, y] = toUI(t.x, t.y - (!dog && game.target.type === 'bldg' ? 2.4 : 1.6));
     const held = game.bag.slots[game.quick[game.quickSel]], food = held && ITEMS[held.id].cat === 'food' && ITEMS[held.id].use;
     const label = dog ? (food ? '먹이 주기' : dog.kind === 'friend' ? '쓰다듬기' : '먹을 것을 손에 들어야 한다') : interactLabel(game, t);
-    const canAct = !label.startsWith('셔터가') && !label.startsWith('먹을 것을');
+    const canAct = !label.startsWith('셔터가') && !label.startsWith('먹을 것을') && !label.startsWith('고양이 (');
     g.font = `400 17px ${UI_FONT_BODY}`; const w = g.measureText(label).width + (canAct ? 52 : 24);
     panel(g, x - w / 2, y - 18, w, 34);
     g.textBaseline = 'middle';

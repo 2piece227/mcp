@@ -45,7 +45,7 @@ class SolitudeGame {
     this.mind = new Mind(this);
     this.settings = this.settings || { outlines: true };
     this.animals = new AnimalSystem(this);
-    this.toasts = []; this.dlg = { cur: null, queue: [] }; this.swingFx = 0; this.swingCool = 0; this.fires = [];
+    this.toasts = []; this.dlg = { cur: null, queue: [] }; this.wild = null; this.swingFx = 0; this.swingCool = 0; this.fires = [];
     this.objects = []; this.inside = null; this.build = null; this.baseLv = 0; this.crafting = null; this.routine = { lastDay: -1, lastHour: 0, streak: 0 }; this.stargazing = null;
     this.status.cold = 0; this.status.coldH = 0; this.status.flu = 0; this.status.hot = false; this.status.infect = false; this.status.torch = 0;
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
@@ -122,7 +122,7 @@ class SolitudeGame {
     SND.play('hurt'); this.hitFlash = 0.4; this.toast(why);
     if (!this.saidWound) { this.saidWound = true; this.say(this.mind.stage() === 'low' || this.mind.stage() === 'verylow' ? '아픈데, 아픈 것 같지가 않다.' : '윽, 조심했어야 했는데.'); }
   }
-  noise(x, y, r) { for (const a of this.animals.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - x, a.y - y) < r && a.state === 'wander') { a.tx = x; a.ty = y; a.wanderT = 6; a.pause = false; } }
+  noise(x, y, r) { this.noiseAt = { x, y }; for (const a of this.animals.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - x, a.y - y) < r && a.state === 'wander') { a.tx = x; a.ty = y; a.wanderT = 6; a.pause = false; } }
   nearbyTrees(r) {
     const m = this.map, p = this.player;
     if (!m.trees) m.trees = m.props.filter(o => o.kind === 'tree');
@@ -189,11 +189,8 @@ class SolitudeGame {
     const c = this.ui.container, e = c.items[i]; if (!e) return;
     const k = this.bag.add(e.id, e.n);
     if (k === 0) { this.say('더 들 수 없다.'); return; }
-    if (c.first && ITEMS[e.id].cat === 'food' && e.id !== 'spoiled' && !this.saidFood) { this.saidFood = true; this.say(e.id === 'canned' ? '통조림이다. 오늘은 버틸 수 있겠다.' : '유통기한… 아직 괜찮겠지.'); }
-    if (e.id === 'axe' || e.id === 'fireaxe') this.showHint('axe');
-    if (e.id === 'potato' && !this.saidPotato) { this.saidPotato = true; this.say('너도 혼자 버티고 있었구나.'); }
+    onPickup(this, e.id, k);
     e.n -= k; if (e.n <= 0) c.items.splice(i, 1); SND.play('pickup');
-    this.collected[e.id] = (this.collected[e.id] || 0) + k;
   }
   putIntoContainer(slot) {
     const c = this.ui.container, s = this.bag.slots[slot]; if (!s) return;
@@ -469,6 +466,7 @@ class SolitudeGame {
     else p.stamina = Math.min(stCap, p.stamina + (p.moving ? 3 : 8) * dt * regenMul);
     interiorUpdate(this, dt);
     dlgUpdate(this);
+    wildUpdate(this, dt);
     tutUpdate(this);
     if (!inLab(this) && !this.inside) this.minimap.reveal(p.x, p.y);
     this.nearbyProps = this.renderer.propsNear(p.x, p.y, 4);
@@ -482,11 +480,13 @@ class SolitudeGame {
           const t = this.search.target; this.search = null;
           if (t.type === 'bldg' && t.o.state === 'shuttered') { t.o.state = 'opened'; this.noise(p.x, p.y, 35); SND.play('slam'); this.say('…소리가 너무 컸다.'); }
           if (t.type === 'bldg' && !t.o.isBase && this.map.rooms) enterBuilding(this, t.o);
+          else if (t.type === 'prop' || (t.type === 'bldg' && !t.o.isBase)) { t.o.searched = true; spillLoot(this, t); }
           else this.openContainer(t);
         }
       }
     }
     this.target = this.search ? this.search.target : (findInteractable(this) || this.envTarget());
+    if (!this.search) { const cat = catTarget(this); if (cat && (!this.target || this.target.type === 'river' || this.target.type === 'sky')) this.target = { type: 'cat', o: cat, x: cat.x, y: cat.y - 0.3 }; }
     if (this.crafting) { this.crafting.t += dt; if (this.crafting.t >= this.crafting.dur) { finishCraft(this, this.crafting.r); this.crafting = null; } }
     if (this.ui.open === 'container') {
       const t = this.ui.container.target;
@@ -511,6 +511,9 @@ class SolitudeGame {
         if (t.type === 'obj') useObject(this, t.o);
         else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('빈 병이 있어야 한다.'); }
         else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '이 도시에서 별이 이렇게 많이 보일 줄은 몰랐다.'); }
+        else if (t.type === 'drop') pickDrop(this, t.o);
+        else if (t.type === 'cat') feedCat(this, t.o);
+        else if (t.type === 'prop' && t.o.searched && !t.o.act) this.say('이미 다 뒤졌다.');
         else if (label === '잠자기') this.sleep();
         else if (label.startsWith('침대')) this.say('아직 잘 시간이 아니다.');
         else if (t.type === 'bldg' && t.o.isBase && (!t.o.searched || t.o.owned === false)) { this.openContainer(t); if (t.o.owned !== false) this.showHint('tent'); }
@@ -559,11 +562,9 @@ class SolitudeGame {
     const g = this.wctx;
     if (this.mode === 'title') { this.ui.regions = []; this.uctx.save(); this.uctx.scale(this.uiCanvas.width / 1920, this.uiCanvas.height / 1080); this.title.draw(this.uctx, g, this.realTime); this.uctx.restore(); return; }
     g.fillStyle = '#283224'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
-    const extras = this.drops.map(d => ({ y: d.y - 0.2, h: 0.2, draw: (ctx, sx, sy, P) => {
-      ctx.fillStyle = '#6a5a44'; ctx.fillRect(sx(d.x) - P * 0.35, sy(d.y) - P * 0.45, P * 0.7, P * 0.45);
-      ctx.fillStyle = '#4a3e30'; ctx.fillRect(sx(d.x) - P * 0.35, sy(d.y) - P * 0.45, P * 0.7, 2);
-    } }));
+    const extras = this.drops.map(d => ({ y: d.y - 0.2, h: 0.2, draw: (ctx, sx, sy, P) => drawLootDrop(ctx, d, sx, sy, P, this) }));
     for (const d of this.animals.drawables()) extras.push(d);
+    for (const d of wildDrawables(this)) extras.push(d);
     for (const o of this.objects) extras.push({ y: o.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawObject(ctx, o, sx, sy, P, this) });
     // 아래 고정 띠가 화면 아래를 가리므로, 남은 화면 가운데에 캐릭터가 오게 살짝 내려 본다
     const barOff = uiStyle(this) === 'bar' && !(this.intro && this.intro.phase === 'title') ? (BOTTOM_BAR_H / 2) * (CONFIG.viewH / 1080) / (CONFIG.ppm * this.cam.zoom) : 0;
