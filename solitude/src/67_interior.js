@@ -180,8 +180,9 @@ function exitBuilding(game) {
 
 // 매 프레임: 문간으로 걸어 나가면 밖으로
 function interiorUpdate(game, dt) {
-  const S = game.inside; if (!S) return;
+  // 페이드는 안팎 모두에서 걷혀야 한다 (나간 뒤에도 0.9로 남아 화면이 어두워지던 버그)
   if (game.fade > 0 && !game.sleeping) game.fade = Math.max(0, game.fade - dt * 2.5);
+  const S = game.inside; if (!S) return;
   if (game.player.y > S.room.y1 + 0.5) exitBuilding(game);
 }
 
