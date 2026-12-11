@@ -307,8 +307,8 @@ function loadRoom(game, b, type, key, at) {
   room.furn.forEach((q, i) => {
     q.loot = I.f[i] ? I.f[i].loot : null; q.searched = I.f[i] ? I.f[i].searched : false;
     const broken = !!I.broken[i];
-    if (q.breakable) { q.gone = broken; q.hp = 2; setCollision(game.map, q.x, q.y, q.w, q.h, broken ? 0 : 1); }
-    if (q.deco && !q.gone && !I.f[i]) { q.gone = true; setCollision(game.map, q.x, q.y, q.w, q.h, 0); } // 옛 저장: 이 자리에 물건 기록이 없다
+    if (q.breakable) { q.gone = broken; q.hp = 2; setCollision(game.map, q.x, q.y, q.w, q.h, broken ? 0 : 1, true); }
+    if (q.deco && !q.gone && !I.f[i]) { q.gone = true; setCollision(game.map, q.x, q.y, q.w, q.h, 0, true); } // 옛 저장: 이 자리에 물건 기록이 없다
   });
   const S = game.inside; S.room = room; S.key = key; S.type = type;
   roomObjCollision(game);
@@ -427,7 +427,7 @@ function swingAtFurniture(game, tool) {
   best.hp -= toolPower(tool); SND.play('chop'); game.noise(S.out.x, S.out.y, 25); // 부수는 소리는 밖까지 들린다 game.shake = Math.max(game.shake || 0, 0.08);
   wearTool(game, tool);
   if (best.hp <= 0) {
-    best.gone = true; setCollision(game.map, best.x, best.y, best.w, best.h, 0);
+    best.gone = true; setCollision(game.map, best.x, best.y, best.w, best.h, 0, true);
     interiorOf(game, S.b, S.key, S.type).broken[best.fi] = true;
     const wn = best.breakable + (tool.id === 'saw' ? 1 : 0); SND.play('timber'); giveOrDrop(game, 'wood', wn);
     game.toast(`${best.label}을(를) ${tool.id === 'saw' ? '썰었다' : '부쉈다'}. (나무 +${wn})`);

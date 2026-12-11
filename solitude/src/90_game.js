@@ -47,7 +47,7 @@ class SolitudeGame {
     this.currentPlace = null;
     this.visitedDongs = new Set();
     this.mind = new Mind(this);
-    this.settings = this.settings || { outlines: true };
+    this.settings = this.settings || { outlines: true, keyCard: false }; // 조작법 카드는 접어 둔다 (H로 펼침, 화면 가운데를 가리지 않게)
     this.animals = new AnimalSystem(this);
     this.toasts = []; this.dlg = { cur: null, queue: [] }; this.wild = null; this.swingFx = 0; this.swingCool = 0; this.fires = [];
     this.objects = []; this.inside = null; this.build = null; this.baseLv = 0; this.crafting = null; this.routine = { lastDay: -1, lastHour: 0, streak: 0 }; this.stargazing = null;
@@ -76,7 +76,7 @@ class SolitudeGame {
   campDoor() { const b = this.map.base; return b ? { x: b.x + b.w / 2, y: b.y + b.d + 0.6 } : null; }
   inCampHouse() { return !!this.inside && !!this.map.base && this.inside.b === this.map.base; }
   inBaseArea(x, y, margin) { const d = this.campDoor(); if (!d) return false; if (this.inCampHouse()) return true; return Math.hypot(x - d.x, y - d.y) <= baseRadius(this) + (margin ? 2 : 0); }
-  isDarkOutside() { return !!this.lightInfo && this.lightInfo.dark > 0.6 && !this.lantern.on && !this.sleeping && !this.inBaseArea(this.player.x, this.player.y); }
+  isDarkOutside() { return !!this.lightInfo && this.lightInfo.dark > 0.82 && !this.lantern.on && !this.sleeping && !this.inBaseArea(this.player.x, this.player.y); }
 
   // 자정: 시간이 멈추고 내일의 징조 3장
   openCards() {
@@ -116,6 +116,7 @@ class SolitudeGame {
     else if (lost > 0) this.say('쥐똥. 그리고 반쯤 빈 봉지. …밤새 손님이 왔었다.');
     else if (skipped) this.say('한숨도 못 잤다. 머리가 웅웅 울린다.');
     else this.say(st === 'low' || st === 'verylow' ? '일어나야 할 이유를 하나만 찾자. 하나만.' : MORNING_LINES[this.day % MORNING_LINES.length]);
+    if (this.today && DISASTERS[this.today]) { const D = DISASTERS[this.today]; this.toast(`오늘의 재난 · ${D.name} — ${D.line}`); }
     saveRun(this);
   }
 
@@ -274,7 +275,7 @@ class SolitudeGame {
     if (st.cold) { this.stats.hp -= CONFIG.coldHp * h; if (st.coldH > (st.vitamin > 0 ? 9 : 4) && !st.flu) { st.flu = 24; this.toast('감기에 걸린 것 같다.'); } if (!this.saidCold) { this.saidCold = true; this.say(this.mind.stage() === 'low' ? '누가 옆에 있으면 조금은 덜 추웠을 텐데.' : '손끝이 얼얼하다. 입김이 하얗다.'); } }
     const heatAir = (this.today === 'heat' && hr >= 11 && hr < 16) || (season === 0 && hr >= 12 && hr < 15 && this.today !== 'rain');
     st.hot = heatAir && p.moving && !inBase;
-    if (st.hot && !this.saidHot) { this.saidHot = true; this.say(this.mind.stage() === 'low' ? '매미 소리만 시끄럽다. 사람 소리는 하나도 없는데.' : '아스팔트가 끓는다. 그늘이 필요해.'); }
+    if (st.hot && !this.saidHot && !this.inside) { this.saidHot = true; this.say(this.mind.stage() === 'low' ? '매미 소리만 시끄럽다. 사람 소리는 하나도 없는데.' : '아스팔트가 끓는다. 그늘이 필요해.'); }
     if (st.hot) this.stats.thirst = Math.max(0, this.stats.thirst - CONFIG.thirstAwake * 0.5 * h);
     if (st.flu > 0) st.flu = Math.max(0, st.flu - h * (warm ? 2 : 0.5));
     if (st.wound > 0) { this.stats.hp -= CONFIG.woundHp * h; st.wound -= h; if (st.wound <= 0) { st.wound = 0; if (st.clean) { st.clean = false; this.toast('상처가 아물었다.'); } else { st.infect = true; this.toast('상처가 덧났다.'); } } }
@@ -718,7 +719,13 @@ function drawSleepScreen(game, g) {
   const w = t - T2, a = 1 - smooth(w / SLEEP_T.wake);
   g.save(); g.globalAlpha = a; const sky = g.createLinearGradient(0, 0, 0, 1080); sky.addColorStop(0, '#9fb3c8'); sky.addColorStop(1, '#f1c48a'); g.fillStyle = sky; g.fillRect(0, 0, 1920, 1080);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2a2620'; g.font = `400 24px ${UI_FONT_TITLE}`; g.fillText('아침 06:00', 960, 440);
-  g.font = `300 92px ${UI_FONT_TITLE}`; g.fillText(`${game.day}일차`, 960, 520); g.restore();
+  g.font = `300 92px ${UI_FONT_TITLE}`; g.fillText(`${game.day}일차`, 960, 520);
+  const D = game.today && DISASTERS[game.today];
+  if (D) { // 어젯밤 고른 재해가 오늘 무엇을 바꾸는지 (핵심 규칙이 눈에 보이게)
+    g.fillStyle = '#7a2a1a'; g.font = `700 34px ${UI_FONT_TITLE}`; g.fillText(`오늘의 재난 · ${D.name}`, 960, 620);
+    g.fillStyle = '#2a2620'; g.font = `400 24px ${UI_FONT_BODY}`; g.fillText(D.line, 960, 668);
+  }
+  g.restore();
 }
 function lerpColor(a, b, k) { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], clamp(k, 0, 1)))).join(',')})`; }
 const MORNING_LINES = ['…아침이다. 살아 있다.', '새소리. 그거 하나는 여전하네.', '눈 떴다. 오늘 할 일부터.', '아침 공기가 차다. 정신이 든다.', '또 아침. 다행이다, 아마도.'];

@@ -68,9 +68,12 @@ function giveOrDrop(game, id, n) {
 }
 
 // 충돌 격자의 한 칸 영역을 비우거나 막는다
-function setCollision(map, x, y, w, h, v) {
+function setCollision(map, x, y, w, h, v, tight) {
   const S = map.colS;
-  for (let cy = Math.floor(y * S); cy < Math.ceil((y + h) * S); cy++) for (let cx = Math.floor(x * S); cx < Math.ceil((x + w) * S); cx++)
+  // tight: 칸 가운데가 사각형 안에 드는 칸만 (가구처럼 작은 것이 0.5m 칸 때문에 그림보다 커지지 않게, 최소 1칸)
+  let cx0 = Math.floor(x * S), cx1 = Math.ceil((x + w) * S), cy0 = Math.floor(y * S), cy1 = Math.ceil((y + h) * S);
+  if (tight) { cx0 = Math.round(x * S); cx1 = Math.max(cx0 + 1, Math.round((x + w) * S)); cy0 = Math.round(y * S); cy1 = Math.max(cy0 + 1, Math.round((y + h) * S)); }
+  for (let cy = cy0; cy < cy1; cy++) for (let cx = cx0; cx < cx1; cx++)
     if (cx >= 0 && cy >= 0 && cx < map.colW && cy < map.colH) {
       if (v === 0 && G_SOLID.has(map.ground[Math.floor(cy / S) * map.W + Math.floor(cx / S)])) continue;
       map.col[cy * map.colW + cx] = v;

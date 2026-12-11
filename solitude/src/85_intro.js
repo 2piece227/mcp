@@ -12,7 +12,7 @@ const INTRO_VIEW = { x: 150, y: 112 }; const INTRO_ZOOM = 0.28; // 타이틀 때
 // → 혼잣말 → 'E 연타' → 캡슐이 들썩이다 김을 뿜으며 열리고 주인공이 걸어 나온다 → 손전등부터 원래 튜토리얼
 const PROLOGUE = ['2047년 12월, 하나시.', '사람들이 사라진 지 다섯 달째 되는 겨울.', '도시 아래, 불 꺼진 동면 연구소에서', '캡슐 하나가 아직 깨어나지 않았다.'];
 const PROLOGUE_CPS = 13;      // 글자/초
-const POD_PUSH = 0.085, POD_DECAY = 0.09; // E 한 번에 차는 양, 초당 빠지는 양 (12번쯤 빠르게 누르면 열린다)
+const POD_PUSH = 0.16, POD_DECAY = 0.04; // E 한 번에 차는 양, 초당 빠지는 양 (7번쯤 누르면 열린다, 느리게 눌러도 12번이면 열린다)
 function podProp(game) { return game.map.props.find(p => p.kind === 'pod_me'); }
 function introStart(game) {
   const L = game.map.lab;
@@ -42,7 +42,7 @@ function guide(game, text, keys) {
   if (game.hint && game.hint.tut) game.hint = null;
 }
 function drawTutPanel(game, g) {
-  const P = game.tutPanel; if (!P || game.cards || game.sleeping || game.ui.open === 'map') return;
+  const P = game.tutPanel; if (!P || game.cards || game.sleeping || game.ui.open === 'map' || game.build) return; // 짓기 메뉴와 겹치지 않게
   if (introActive(game) && (game.intro.phase === 'title' || game.intro.phase === 'close' || game.intro.phase === 'drink')) return;
   const now = game.realTime; if (P.until && now > P.until) { game.tutPanel = null; return; }
   const age = now - P.t0, pop = Math.min(1, age / 0.35), fadeOut = P.until ? clamp((P.until - now) / 1, 0, 1) : 1;
@@ -87,14 +87,15 @@ function introAct(game, o) {
       SND.play('pickup'); SND.play('lantern');
       game.say('손전등. 아직 켜진다.');
       if (game.tut) { game.tut.step = 'bottle'; tutMark(game, labProp(game, 'labbottle'), '빈 병'); }
-      guide(game, '손전등은 F로 켜고 끌 수 있어요. 배터리는 닳아요. 저 탁자 위 빈 병도 챙겨 둘까요?', 'F 손전등 · E 줍기');
+      guide(game, '손전등은 F로 켜고 끌 수 있어요. 배터리는 닳아요. 화살표가 가리키는 빈 병도 챙겨 둘까요?', 'F 손전등 · E 줍기');
       return;
     }
     case 'labbottle': {
-      o.gone = true; game.bag.add('bottle', 1); SND.play('pickup');
-      game.say('빈 병. 뭐라도 담을 수 있겠지.');
+      o.gone = true; game.bag.add('bottle', 1); game.bag.add('lighter', 1); game.bag.add('canned', 1); SND.play('pickup');
+      game.say('빈 병… 옆에 라이터와 통조림 하나. 누가 두고 갔다.');
+      game.toast('빈 병 · 라이터 · 통조림을 챙겼다.');
       if (game.tut) { game.tut.step = 'exit'; tutMark(game, labProp(game, 'labexit'), '비상구'); }
-      guide(game, '좋아요. 이제 초록색 비상구로 나가요. 화살표를 따라가면 돼요.', 'WASD 이동 · E 열기');
+      guide(game, '좋아요. 통조림은 Tab 가방에서 바로 먹을 수 있어요. 이제 화살표를 따라 비상구로 나가요.', 'WASD 이동 · E 열기');
       return;
     }
     case 'elevator': game.say(game.lantern.have ? '버튼을 눌러도 아무 반응이 없다. 전기가 끊겼다.' : '어두워서 잘 보이지 않는다.'); SND.play('click'); return;
@@ -130,7 +131,7 @@ function introUpdate(game, dt) {
     if (I.mash == null && I.t > 5.6) { I.mash = 0; game.say('밀어야 한다. 힘껏.'); SND.play('chime'); }
     if (I.mash != null && I.openT == null) {
       I.mash = Math.max(0, I.mash - POD_DECAY * dt);
-      if (press) { I.mash = Math.min(1, I.mash + POD_PUSH); POD.shake = 0.25; game.shake = Math.max(game.shake || 0, 0.12); SND.play('chop'); I.pressed = (I.pressed || 0) + 1; }
+      if (press) { I.mash = Math.min(1, I.mash + POD_PUSH); POD.shake = 0.25; game.shake = Math.max(game.shake || 0, 0.12); SND.play('chop'); I.pressed = (I.pressed || 0) + 1; if (I.pressed >= 12) I.mash = 1; }
       if (!I.s3 && I.mash > 0.5) { I.s3 = true; game.say('…조금만 더.'); }
       if (I.mash >= 1) { // 열린다: 쉭 — 김이 뿜어져 나오고 뚜껑이 젖혀진다
         I.openT = 0; POD.open = true; POD.shake = 0; game.shake = 0.5; SND.play('static'); SND.play('shutter');
@@ -372,7 +373,10 @@ function tutUpdate(game) {
   } else if (t.step === 'bench') {
     if (game.objects.some(o => o.kind === 'workbench')) tutStep(game, 'fire', '작업대 앞에서 E를 누르면 무엇을 만들 수 있는지 보여요. 이번엔 밖으로 나가 현관 앞(점선 원 안)에 모닥불을 피워요. B → 모닥불(나무 3).', 'B 짓기 · E 작업대');
   } else if (t.step === 'fire') {
-    if (game.objects.some(o => o.kind === 'campfire')) {
+    const cf = game.objects.find(o => o.kind === 'campfire');
+    if (cf && !cf.lit && !t.lightSaid) { t.lightSaid = true; tutMark(game, { x: cf.x - 0.5, y: cf.y - 0.6, w: 1, h: 0.6 }, '모닥불'); guide(game, '모닥불을 놓았어요. 다가가 E를 누르면 라이터로 불을 붙여요.', 'E 불 붙이기'); }
+    if (cf && cf.lit) {
+      tutMark(game, null);
       tutEnd(game); SND.play('pickup');
       game.say('불이 있으니 조금은 사람 사는 곳 같다.');
       guide(game, '준비 끝! 낮에는 도시를 뒤지고, 21시부터 캠프 침대에서 E로 자요. 자정이 되면 내일 올 재난의 징조 카드를 한 장 골라요. Tab 가방에서 몸 상태를, Q로 혼잣말을 들을 수 있어요.', null);

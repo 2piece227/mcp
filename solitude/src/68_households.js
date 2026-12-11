@@ -66,7 +66,7 @@ function householdOf(game, b, key, type) {
 function applyHousehold(game, b, key, type, I) {
   const room = game.map.rooms[type], map = game.map, H = householdOf(game, b, key, type);
   const walls = map.props.filter(p => p.room === type && p.kind === 'labwall');
-  for (const q of room.furn) if (q.solid && q.bx != null) setCollision(map, q.x, q.y, q.w, q.h, 0);
+  for (const q of room.furn) if (q.solid) setCollision(map, q.x, q.y, q.w, q.h, 0); // 처음 맵을 만들 때 넉넉히 찍힌 칸까지 지운다
   for (const w of walls) if (w.inner) setCollision(map, w.x, w.y, w.w, w.h, 0);
   const mx = (x, w) => room.x0 + room.x1 - x - w;
   for (const w of walls) if (w.inner) { if (w.bx == null) w.bx = w.x; w.x = H && H.mirror ? mx(w.bx, w.w) : w.bx; }
@@ -79,7 +79,7 @@ function applyHousehold(game, b, key, type, I) {
     if (!q.gone) placed.push(q);
   }
   // 덧놓인 살림: 벽에 붙여, 문간을 막지 않고, 가구에 손이 닿게
-  for (const q of placed) if (q.solid) setCollision(map, q.x, q.y, q.w, q.h, 1);
+  for (const q of placed) if (q.solid) setCollision(map, q.x, q.y, q.w, q.h, 1, true);
   for (const w of walls) if (w.inner) setCollision(map, w.x, w.y, w.w, w.h, 1);
   if (H && H.deco.length) {
     const slots = room.furn.filter(q => q.deco);
@@ -96,15 +96,16 @@ function applyHousehold(game, b, key, type, I) {
         if (Math.abs(x + w / 2 - room.door.x) < w / 2 + 1.4 && y + h > room.y1 - 2.4) continue; // 문간
         if (placed.some(o => x < o.x + o.w + 0.35 && o.x - 0.35 < x + w && y < o.y + o.h + 0.35 && o.y - 0.35 < y + h)) continue;
         if (room.links.some(o => x < o.x + o.w + 0.8 && o.x - 0.8 < x + w && y < o.y + o.h + 0.8 && o.y - 0.8 < y + h)) continue;
-        q.x = x; q.y = y; q.gone = false; placed.push(q); setCollision(map, x, y, w, h, 1);
+        q.x = x; q.y = y; q.gone = false; placed.push(q); setCollision(map, x, y, w, h, 1, true);
         if (roomReachable(map, room, placed)) break;
-        placed.pop(); q.gone = true; setCollision(map, x, y, w, h, 0);
-        for (const o of placed) if (o.solid) setCollision(map, o.x, o.y, o.w, o.h, 1); // 겹친 칸 되살리기
+        placed.pop(); q.gone = true; setCollision(map, x, y, w, h, 0, true);
+        for (const o of placed) if (o.solid) setCollision(map, o.x, o.y, o.w, o.h, 1, true); // 겹친 칸 되살리기
       }
     });
   }
-  for (const q of room.furn) if (q.solid && !q.gone) setCollision(map, q.x, q.y, q.w, q.h, 1);
-  for (const w of walls) if (w.inner) setCollision(map, w.x, w.y, w.w, w.h, 1);
+  for (const q of room.furn) if (q.solid && !q.gone) setCollision(map, q.x, q.y, q.w, q.h, 1, true);
+  for (const w of walls) setCollision(map, w.x, w.y, w.w, w.h, 1);
+  for (const L of room.links) if (L.solid) setCollision(map, L.x, L.y, L.w, L.h, 1);
   return H;
 }
 

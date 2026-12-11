@@ -12,11 +12,21 @@ function spillLoot(game, t) {
   list.forEach((e, i) => {
     const ang = (n === 1 ? 0.5 : i / (n - 1)) * Math.PI * 0.9 + Math.PI * 0.05, r = 0.55 + (i % 2) * 0.35;
     let x = cx + Math.cos(ang) * r * (n === 1 ? 0 : 1.3), y = cy + Math.sin(ang) * r * 0.6;
-    if (isBlocked(game.map, x, y)) { x = cx; y = cy; }
+    [x, y] = freeFloor(game, x, y, cx, cy);
     game.drops.push({ x, y, items: [e], loot: true, from: { x: cx, y: cy - 0.5 }, t0: game.realTime + i * 0.12 });
   });
   SND.play('open');
   return n;
+}
+// 사람이 설 수 있는 빈 바닥 (벽·가구 속에 떨어지지 않게): 가까운 곳부터 둘러본다
+function freeFloor(game, x, y, cx, cy) {
+  const ok = (a, b) => !game.player.collides(game.map, a, b + 0.25) && !isBlocked(game.map, a, b);
+  if (ok(x, y)) return [x, y];
+  for (let r = 0.25; r <= 2.5; r += 0.25) for (let k = 0; k < 12; k++) {
+    const a = k / 12 * Math.PI * 2 + Math.PI / 2, nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
+    if (ok(nx, ny)) return [nx, ny];
+  }
+  return [game.player.x, game.player.y];
 }
 const EMPTY_LINES = ['텅 비었다.', '먼지뿐이다.', '…꽝.', '누가 먼저 챙겨 갔나. 그럴 사람도 없을 텐데.', '영수증 한 장. 그게 다다.'];
 function pickLine(a) { return a[Math.floor(Math.random() * a.length)]; }

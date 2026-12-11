@@ -24,7 +24,7 @@ const ITEMS = {
   painkiller:{ name: '진통제',    cat: 'med',   stack: 5,  use: { painkill: 8 },  desc: '8시간 동안 아픔을 잊는다. 낫게 하지는 않는다.' },
   firstaid: { name: '구급상자',   cat: 'med',   stack: 2,  use: { cure: 'all', heal: 40 }, desc: '무엇이든 치료한다. 아껴 두자.' },
   vitamin:  { name: '비타민',     cat: 'med',   stack: 5,  use: { vitamin: 72 },  desc: '사흘 동안 감기·배탈에 잘 걸리지 않는다.' },
-  battery:  { name: '건전지',     cat: 'light', stack: 5,  use: { battery: 1 }, desc: '랜턴 연료.' },
+  battery:  { name: '건전지',     cat: 'light', stack: 5,  use: { battery: 1 }, desc: '손전등에 넣는 배터리.' },
   lighter:  { name: '라이터',     cat: 'fire',  stack: 1,  use: null,           desc: '모닥불과 횃불에 불을 붙인다.' },
   hotpack:  { name: '핫팩',       cat: 'misc',  stack: 5,  use: { warm: 6 },    desc: '흔들면 따뜻해진다. 몇 시간 동안 추위를 막아준다.' },
   umbrella: { name: '우산',       cat: 'tool',  stack: 1,  use: null,           desc: '들고 있으면 비를 덜 맞는다.' },

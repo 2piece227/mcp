@@ -27,8 +27,12 @@ class Weather {
         l.x += (220 + 60 * level) * l.s * dt; l.y += Math.sin(l.r += dt * 4) * 30 * dt + 20 * dt;
         if (l.x > W + 10) { l.x = -10; l.y = Math.random() * H; }
         if (l.y > H) l.y = 0;
-        ctx.fillStyle = l.c; ctx.fillRect(l.x | 0, l.y | 0, 3, 2);
+        ctx.fillStyle = l.c; ctx.fillRect(l.x | 0, l.y | 0, 7, 4);
       }
+      // 바람 줄기: 옅은 흰 선이 옆으로 스친다 (강풍이 한눈에 보이게)
+      ctx.strokeStyle = 'rgba(235,240,230,0.22)'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let i = 0; i < 14; i++) { const k = (performance.now() / 1000 * (0.55 + (i % 5) * 0.12) + i * 0.137) % 1, y = (i * 97 + Math.sin(i * 3.1) * 60) % H, x = k * (W + 400) - 200; ctx.moveTo(x, y); ctx.lineTo(x + 90 + (i % 3) * 40, y + 4); }
+      ctx.stroke();
     } else if (today === 'fog') {
       // 주인공 주변만 트이고 바깥은 짙은 안개
       const g = this.fogC.getContext('2d'), px = (player.x - view.left) * view.P, py = (player.y - 0.9 - view.top) * view.P;
