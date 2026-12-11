@@ -23,7 +23,12 @@ const SITUATION_LINES = [
 class Mind {
   constructor(game) { this.g = game; this.v = CONFIG.mindStart; this.lastAuto = -999; this.recent = new Map(); this.shadow = null; this.flash = 0; }
   stage() { return mindStage(this.v); }
-  add(d) { this.v = clamp(this.v + d, 0, 100); }
+  add(d) { // 오르내림은 상태 카드의 '마음' 줄에 잠깐 ▲▼로 보인다
+    const before = this.v; this.v = clamp(this.v + d, 0, 100);
+    this.acc = (this.acc || 0) + (this.v - before);
+    if (this.acc >= 1.5) { this.pulse = { up: true, t: 2.2 }; this.acc = 0; }
+    else if (this.acc <= -2.5) { this.pulse = { up: false, t: 2.2 }; this.acc = 0; }
+  }
   // 게임시간 h만큼 (깨어 있을 때)
   tick(h) {
     const g = this.g, C = CONFIG;
@@ -50,6 +55,8 @@ class Mind {
   update(dt) {
     const g = this.g;
     this.flash = Math.max(0, this.flash - dt);
+    if (this.pulse) { this.pulse.t -= dt; if (this.pulse.t <= 0) this.pulse = null; }
+    if (!this.hintedCard && this.v < 60) { this.hintedCard = true; g.toast('마음이 조금씩 지쳐 간다. 왼쪽 아래 \'마음\'에 마우스를 올리면 돌보는 법이 보인다.'); }
     // 처음 '낮음'으로 떨어질 때: 회복할 방법을 넌지시 (별, 개, 일과)
     const st = this.stage();
     if (st !== this.lastStage) {
@@ -72,7 +79,7 @@ class Mind {
   // 화면 연출: 채도, 가장자리 어둠, 바램, 사람 그림자
   drawWorld(ctx, view, time, dt) {
     const v = this.v, W = ctx.canvas.width, H = ctx.canvas.height;
-    const desat = v >= 70 ? 0 : v >= 40 ? lerp(0.25, 0, (v - 40) / 30) : v >= 15 ? lerp(0.6, 0.25, (v - 15) / 25) : lerp(0.92, 0.6, v / 15);
+    const desat = v >= 60 ? 0 : v >= 40 ? lerp(0.25, 0, (v - 40) / 20) : v >= 15 ? lerp(0.6, 0.25, (v - 15) / 25) : lerp(0.92, 0.6, v / 15);
     if (desat > 0.01) {
       ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${desat})`; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'source-over';
@@ -88,7 +95,7 @@ class Mind {
       if (this.flash > 0) { ctx.fillStyle = `rgba(240,238,230,${Math.sin(this.flash / 1.6 * Math.PI) * 0.45})`; ctx.fillRect(0, 0, W, H); }
     }
     // 화면 가장자리에 사람 그림자가 스쳐 사라짐 (놀라게 하지 않게, 느낌만)
-    if (v < 40 && !this.shadow && Math.random() < dt * (v < 15 ? 0.05 : 0.025)) {
+    if (v < 30 && !this.shadow && Math.random() < dt * (v < 15 ? 0.04 : 0.015)) {
       const left = Math.random() < 0.5;
       this.shadow = { x: left ? W * 0.06 : W * 0.94, y: H * (0.35 + Math.random() * 0.4), t: 0 };
     }
@@ -105,3 +112,7 @@ class Mind {
     return `${day}일차`;
   }
 }
+
+// 상태 카드의 말 (숫자는 끝까지 보여주지 않는다)
+const MIND_WORD = { good: ['맑음', '#9cc48a'], normal: ['괜찮음', '#c9c2a8'], low: ['무거움', '#c99a56'], verylow: ['무너지는 중', '#c8604e'] };
+const MIND_HELP = ['마음을 돌보는 법', '· 침대에서 푹 자기 (밤새우면 크게 깎인다)', '· 모닥불 곁 의자에 앉아 쉬기', '· 맑은 밤, 불빛 없는 곳에서 별 보기', '· 일기 쓰기 · 라디오 켜 두기', '· 개 길들이고 쓰다듬기', '· 텃밭 물 주기 같은 매일의 일과', '· 초콜릿·황도처럼 단 것', '깎이는 것: 어둠 속을 헤매기, 굶주림, 외로운 밤'];

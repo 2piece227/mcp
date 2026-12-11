@@ -66,10 +66,10 @@ class AnimalSystem {
     const p = this.g.player, f = DIR_VEC[p.dir] || [0, 1];
     let hitAny = false;
     for (const a of this.list) {
-      if (a.gone) continue;
+      if (a.gone || a.kind === 'friend') continue; // 곁의 개는 휘두름에 맞지 않는다 (실수로 떠나보내지 않게)
       const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
       const tl = this.g.toolInHand(), reach = (tl && CONFIG.toolReach[tl.id]) || CONFIG.swingRange;
-      if (d > reach || (d > 0.3 && (dx * f[0] + dy * f[1]) / d < 0.2)) continue;
+      if (d > reach || (d > 0.6 && (dx * f[0] + dy * f[1]) / d < 0.0)) continue;
       hitAny = true;
       a.flash = 0.18; a.vx = dx / (d || 1) * 7; a.vy = dy / (d || 1) * 7; a.state = 'knock'; a.t = 0.25;
       SND.play('boop');
@@ -102,7 +102,7 @@ class AnimalSystem {
       if (a.kind === 'lone') {
         if (!a.fedDays.includes(g.day)) a.fedDays.push(g.day);
         if (a.fedDays.length === 1) g.say(Math.random() < 0.5 ? '너도 혼자야?' : '겁먹지 마. 나도 무서워.');
-        if (a.fedDays.length >= CONFIG.tameFeedDays) { a.kind = 'friend'; a.state = 'follow'; g.say('오늘은 둘이네.'); g.mind.add(8); g.dogDays = g.dogDays || 0; }
+        if (a.fedDays.length >= CONFIG.tameFeedDays) { a.kind = 'friend'; a.state = 'follow'; a.lastFed = g.day; a.hungryDays = 0; g.say('오늘은 둘이네.'); g.mind.add(8); g.dogDays = g.dogDays || 0; g.toast('개가 따라온다. 하루에 한 번은 먹을 걸 나눠 주자. (먹을 걸 들고 E)'); }
         else g.toast('개가 경계하며 거리를 둔다. 내가 물러나면 먹을 것 같다.');
       } else { a.lastFed = g.day; a.hungryDays = 0; g.toast('개가 꼬리를 흔든다.'); }
       return;
@@ -120,7 +120,7 @@ class AnimalSystem {
     if (f) {
       if (f.lastFed < this.g.day - 1) f.hungryDays++; else f.hungryDays = 0;
       if (f.hungryDays > CONFIG.dogLeaveDays) { this.list = this.list.filter(a => a !== f); this.g.mind.add(-CONFIG.mindDogLeft); this.g.say('개가 떠났다. 내가 줄 게 없었으니까.'); }
-      else { this.g.dogDays = (this.g.dogDays || 0) + 1; const d = this.g.campDoor() || this.g.player; f.x = d.x + 1.5; f.y = d.y + 0.5; }
+      else { if (f.hungryDays > 0) this.g.toast('개가 배고픈 눈으로 나를 본다. 오늘은 먹을 걸 나눠 주자.'); this.g.dogDays = (this.g.dogDays || 0) + 1; const d = this.g.campDoor() || this.g.player; f.x = d.x + 1.5; f.y = d.y + 0.5; }
     }
     if (this.g.today === 'boar') this.spawnBoar(disasterLevel(this.g));
   }
@@ -191,6 +191,9 @@ class AnimalSystem {
         if (a.state === 'waitBowl' && a.bowl) { to(a.bowl.x, a.bowl.y, 3); if (Math.hypot(a.x - a.bowl.x, a.y - a.bowl.y) < 0.6) { a.bowl = null; a.state = 'follow'; } }
         else if (g.sleeping && g.campDoor()) { const d = g.campDoor(); to(d.x + 1.5, d.y + 0.5, 3); }
         else if (d > 3) to(p.x - 1.2, p.y + 0.6, d > 8 ? 6.5 : 4); else if (d < 1.5) away(1.5);
+        // 벽에 걸려 못 따라오면 (멀리 떨어진 채 몇 초) 화면 밖에서 조용히 따라붙는다
+        a.lagT = d > 14 ? (a.lagT || 0) + dt : 0;
+        if (a.lagT > 4 || d > 60) { for (const [ox, oy] of [[-1.2, 0.6], [1.2, 0.6], [0, 1.2], [-1.2, -0.4], [1.2, -0.4]]) if (!animalBlocked(g.map, p.x + ox, p.y + oy, 0.32)) { a.x = p.x + ox; a.y = p.y + oy; break; } a.lagT = 0; a.state = 'follow'; a.bowl = null; }
         if (a.wag > 0) a.wag -= dt;
         // 위험이 20m 안에 오면 먼저 짖는다
         const danger = this.list.find(o => (o.kind === 'pack' || o.kind === 'boar') && !o.gone && Math.hypot(o.x - p.x, o.y - p.y) < CONFIG.friendWarn);

@@ -22,8 +22,8 @@ const CONFIG = {
   runStamina: 10,                       // 초당
 
   // 정신력 (숨김, 20장)
-  mindStart: 80, mindPerHour: 0.3, mindDark: 2,
-  mindAloneNight: 4, mindSkipSleep: 10, mindSleep: 3,
+  mindStart: 80, mindPerHour: 0.15, mindDark: 1,
+  mindAloneNight: 2, mindSkipSleep: 8, mindSleep: 6,
   autoSayGap: 60,                       // 저절로 나오는 혼잣말 최소 간격(초)
   baseRadius: 14,                        // 캠프 영역(m): 캠프로 삼은 집 현관에서
   ratNight: 0.1, ratNightRats: 0.3,     // 밤마다 쥐가 먹는 비율
@@ -35,10 +35,10 @@ const CONFIG = {
   // 동물 (12장, 20장)
   dogPacks: [1, 3], dogPackSize: [3, 5], dogDetect: 15, dogThreat: 8, dogBite: 15, dogScatterSec: 4,
   dogChaseSpeed: 7.2, dogCalmSec: 3, dogIgnoreSec: 12, stanceSpeed: 0.6, raidChance: 0.4, raidChanceDogs: 0.85, raidBite: 12,
-  dogHitsToFlee: 2, swingRange: 1.6, swingStamina: 8, friendWarn: 20, tameFeedDays: 3, dogLeaveDays: 2,
+  dogHitsToFlee: 2, swingRange: 2.0, swingStamina: 8, friendWarn: 20, tameFeedDays: 3, dogLeaveDays: 2,
   boarNotice: 8, boarCharge: 9, boarHit: 35,
   mindPet: 3, mindDogLeft: 20, mindDogScared: 10,
-  toolPower: { fireaxe: 2 , spear: 1.5, saw: 2 }, toolReach: { spear: 2.6 },            // 한 번 휘두를 때 들어가는 힘 (없으면 1)
+  toolPower: { fireaxe: 2 , spear: 1.5, saw: 2 }, toolReach: { spear: 2.8, fireaxe: 2.2, axe: 2.1 },            // 한 번 휘두를 때 들어가는 힘 (없으면 1)
   treeHits: 4, treeWood: [2, 3], treeRegrowDays: 3, chopNoise: 22, branchChance: 0.7,
   toolDurability: { spear: 35, saw: 40, rod: 30, axe: 40, pipe: 40, hammer: 30, shovel: 50, umbrella: 15 },
 

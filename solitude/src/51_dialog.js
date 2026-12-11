@@ -109,7 +109,7 @@ const WEATHER_NAME = { rain: '비', wind: '강풍', fog: '안개', heat: '폭염
 
 // 왼쪽 아래 상태 카드: 날짜 · 시각 · 날씨 · 수치 막대(칸 막대)
 function drawStatusCard(game, g) {
-  const W = 460, H = 150, x = 24, y = uiStyle(game) === 'bar' ? 1080 - BOTTOM_BAR_H + 10 : 1080 - 24 - H;
+  const W = 460, H = 156, x = 24, y = uiStyle(game) === 'bar' ? 1080 - BOTTOM_BAR_H + 10 : 1080 - 24 - H;
   g.fillStyle = 'rgba(22,20,17,0.88)'; roundRect(g, x, y, W, H, 10); g.fill(); g.strokeStyle = UI.line; g.lineWidth = 1.5; g.stroke();
   g.textBaseline = 'top';
   g.fillStyle = UI.text; g.font = `700 30px ${UI_FONT_TITLE}`; const dayT = game.mind.dayText(game.day);
@@ -126,7 +126,7 @@ function drawStatusCard(game, g) {
   // 칸 막대 2×2
   const bars = [['hp', '체력', game.stats.hp, '#c8604e'], ['hunger', '배고픔', game.stats.hunger, '#c99a56'], ['thirst', '갈증', game.stats.thirst, '#6aa6c8'], ['stamina', '기력', game.player.stamina, '#a8b45a']];
   bars.forEach(([key, name, v, col], i) => {
-    const bx = x + 20 + (i % 2) * 218, by = y + 66 + Math.floor(i / 2) * 40;
+    const bx = x + 20 + (i % 2) * 218, by = y + 54 + Math.floor(i / 2) * 36;
     const low = key !== 'stamina' && v < 30 && !(key === 'hunger' && game.mind.stage() === 'verylow');
     const blink = low && Math.sin(game.realTime * 5) > 0;
     drawPixIcon(g, key, bx, by + 2, 3);
@@ -136,6 +136,18 @@ function drawStatusCard(game, g) {
       g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(sx + s * (sw + gap), by + 2, sw, 16);
       if (fill > 0) { g.fillStyle = blink ? UI.danger : col; g.fillRect(sx + s * (sw + gap), by + 2, Math.max(2, Math.round(sw * fill)), 16); }
     }
-    g.fillStyle = low ? UI.danger : UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.fillText(name, sx, by + 21);
+    g.fillStyle = low ? UI.danger : UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.fillText(name, sx, by + 20);
   });
+  // 마음 (정신력): 말로만, 오르내리면 ▲▼. 마우스를 올리면 돌보는 법
+  const my = y + 128, M = game.mind, [word, mc] = MIND_WORD[M.stage()];
+  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('마음', x + 20, my);
+  g.fillStyle = mc; g.font = `700 18px ${UI_FONT_BODY}`; g.fillText(word, x + 64, my - 1);
+  const ww = g.measureText(word).width;
+  if (M.pulse) { const a = clamp(M.pulse.t / 0.6, 0, 1); g.globalAlpha = a; g.fillStyle = M.pulse.up ? '#9cc48a' : UI.danger; g.font = `700 16px ${UI_FONT_BODY}`; g.fillText(M.pulse.up ? '▲ 가벼워졌다' : '▼ 무거워졌다', x + 76 + ww, my); g.globalAlpha = 1; }
+  g.fillStyle = 'rgba(255,255,255,0.35)'; g.font = `400 13px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('?', x + W - 20, my + 1); g.textAlign = 'left';
+  if (hovered(game, x, my - 6, W, 30)) {
+    const tw = 420, th = 24 + MIND_HELP.length * 24, tx = x, ty = y - th - 8;
+    g.fillStyle = 'rgba(22,20,17,0.95)'; roundRect(g, tx, ty, tw, th, 8); g.fill(); g.strokeStyle = UI.line; g.stroke();
+    MIND_HELP.forEach((l, i) => { g.fillStyle = i === 0 ? UI.accent : i === MIND_HELP.length - 1 ? UI.dim : UI.text; g.font = `${i === 0 ? 700 : 400} 16px ${UI_FONT_BODY}`; g.fillText(l, tx + 14, ty + 12 + i * 24); });
+  }
 }

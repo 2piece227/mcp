@@ -420,20 +420,38 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
 
 // 주인공이 깨어나는 캡슐의 상태 (시작 연출이 바꾼다). 이어하기·시드 시작이면 늘 열려 있다
 const POD = { open: true, shake: 0 };
+// 손에 든 도구: 몸 옆에 들고 있다가, 휘두르면 앞쪽으로 크게 돈다
+function drawHeldTool(ctx, pl, x, y, P) {
+  const at = SPRITES.icons; if (!at || !at.ready || at.meta.map[pl.heldTool] == null || pl.hidden || pl.action) return;
+  const v = DIR_VEC[pl.dir] || [0, 1], side = v[0] < -0.1 ? -1 : 1, i = at.meta.map[pl.heldTool], n = at.meta.size, cols = at.meta.cols;
+  const hx = x + side * P * 0.32 + v[0] * P * 0.1, hy = y - P * 0.7 + v[1] * P * 0.15, base = Math.atan2(v[1], v[0]);
+  let ang;
+  if (pl.swingFx > 0) { const t = 1 - pl.swingFx / 0.22; ang = base - 1.3 + t * 2.6; } // 앞쪽으로 크게 한 바퀴
+  else ang = side < 0 ? -2.4 : -0.75; // 평소: 날을 위로
+  const d = Math.round(P * 0.8);
+  ctx.save(); ctx.translate(Math.round(hx), Math.round(hy)); ctx.rotate(ang + Math.PI / 4);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(at.img, (i % cols) * n, Math.floor(i / cols) * n, n, n, -d * 0.15, -d * 0.85, d, d);
+  ctx.restore();
+}
 function drawPlayer(ctx, pl, sx, sy, P) {
   if (pl.hidden) return;
   const x = sx(pl.x), y = sy(pl.y);
-  if (pl.swingFx > 0) { // 휘두름: 앞쪽에 짧은 흰 호
-    const v = DIR_VEC[pl.dir] || [0, 1], a = Math.atan2(v[1], v[0]);
-    ctx.strokeStyle = `rgba(240,236,220,${pl.swingFx / 0.15 * 0.8})`; ctx.lineWidth = Math.max(2, P / 10);
-    ctx.beginPath(); ctx.arc(x, y - P * 0.8, P * 1.2, a - 0.9, a + 0.9); ctx.stroke();
+  if (pl.swingFx > 0) { // 휘두름: 앞쪽 부채꼴 (닿는 범위가 보이게)
+    const v = DIR_VEC[pl.dir] || [0, 1], a = Math.atan2(v[1], v[0]), t = pl.swingFx / 0.22, R = P * 1.9;
+    const cy0 = y - P * 0.5, sweep = (1 - t) * 2.2 - 1.1;
+    ctx.fillStyle = `rgba(240,236,220,${t * 0.16})`; ctx.beginPath(); ctx.moveTo(x, cy0); ctx.arc(x, cy0, R, a - 1.1, a + sweep); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = `rgba(250,246,230,${t * 0.85})`; ctx.lineWidth = Math.max(2, P / 7);
+    ctx.beginPath(); ctx.arc(x, cy0, R * 0.92, a - 1.1, a + sweep); ctx.stroke();
   }
+  const behind = pl.heldTool && (pl.dir === 'north' || pl.dir === 'north-east' || pl.dir === 'north-west');
+  if (behind) drawHeldTool(ctx, pl, x, y, P);
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, P * 0.42, P * 0.15, 0, 0, 6.283); ctx.fill();
   const walkFps = pl.running ? 13 : 9;
   const hasRun = SPRITES.player && SPRITES.player.meta.anims.run;
   const act = pl.action && SPRITES.player && SPRITES.player.meta.anims[pl.action] ? pl.action : (pl.moving ? (pl.running && hasRun ? 'run' : 'walk') : 'idle');
   const fr = act === 'walk' ? pl.anim * walkFps : act === 'run' ? pl.anim * 12 : act === 'eat' ? Math.min(5, pl.actT * 4) : pl.actT * 7;
-  if (drawSprite(ctx, 'player', pl.dir, act, fr, x, y, P / CONFIG.ppm)) return;
+  if (drawSprite(ctx, 'player', pl.dir, act, fr, x, y, P / CONFIG.ppm)) { if (pl.heldTool && !behind) drawHeldTool(ctx, pl, x, y, P); return; }
   const w = P * 0.8, h = P * 1.9;
   const bob = pl.moving ? Math.round(Math.sin(pl.anim * 10) * 1.5) : 0;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.55, P * 0.18, 0, 0, 6.283); ctx.fill();

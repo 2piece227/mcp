@@ -86,7 +86,7 @@ function drawBagWindow(game, g) {
   const item = sel != null ? game.bag.slots[sel] : null;
   const acts = [];
   if (item) {
-    acts.push(['쓰기', () => startUse(game, sel), !!ITEMS[item.id].use]);
+    acts.push(['쓰기', () => { startUse(game, sel); if (game.using) { game.ui.open = null; game.ui.bagSel = null; } }, !!ITEMS[item.id].use]); // 가방을 닫아 먹는 모습이 바로 보이게
     if (SALVAGE[item.id]) acts.push(['분해', () => { game.bag.take(sel, 1); for (const [id, n] of Object.entries(SALVAGE[item.id])) if (!game.bag.add(id, n)) game.dropItem(id, n); SND.play('craft'); }]);
     acts.push(['버리기', () => { const k = game.bag.take(sel, item.n); game.dropItem(item.id, k); }]);
     if (craftEntries().some(e => e.need[item.id])) acts.push(['쓰임 보기', () => { game.ui.tab = 'craft'; game.ui.craftFilter = item.id; game.ui.craftSel = null; }]);

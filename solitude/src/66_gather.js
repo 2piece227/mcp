@@ -14,12 +14,13 @@ const isAxe = tool => !!tool && (tool.id === 'axe' || tool.id === 'fireaxe');
 // 손에 든 것을 휘둘렀는데 동물을 맞히지 못했을 때 앞의 나무를 찾는다
 function treeInFront(game) {
   const p = game.player, f = DIR_VEC[p.dir] || [0, 1], m = game.map;
-  let best = null, bd = 1.9;
-  for (const t of game.nearbyTrees(4)) {
+  let best = null, bd = 2.1;
+  for (const t of game.nearbyTrees(5)) {
     if (t.felled != null) continue;
-    const cx = t.x + t.w / 2, cy = t.y + t.h / 2, dx = cx - p.x, dy = cy - (p.y - 0.2), d = Math.hypot(dx, dy);
+    // 줄기 상자의 가장 가까운 점까지 (큰 나무도 옆에 붙으면 닿는다)
+    const cx = clamp(p.x, t.x, t.x + t.w), cy = clamp(p.y - 0.2, t.y, t.y + t.h), dx = cx - p.x, dy = cy - (p.y - 0.2), d = Math.hypot(dx, dy);
     if (d > bd) continue;
-    if (d > 0.7 && (dx * f[0] + dy * f[1]) / d < 0.1) continue;
+    if (d > 0.9 && (dx * f[0] + dy * f[1]) / d < -0.1) continue;
     bd = d; best = t;
   }
   return best;
@@ -93,4 +94,24 @@ function gatherUpdate(game, dt) {
     if (t.shakeT > 0) t.shakeT -= dt;
     if (t.fallT > 0) t.fallT -= dt;
   }
+}
+
+// 휘두르기 조준: 클릭한 쪽을 바라본다. 그쪽에 아무것도 없으면 손 닿는 곳의 가장 가까운 대상(동물·나무·가구)으로 돈다
+function aimSwing(game, c) {
+  const p = game.player, v = game.view;
+  if (v && c && c.x != null) {
+    const wx = v.left + c.x / 2 / v.P, wy = v.top + c.y / 2 / v.P;
+    if (Math.hypot(wx - p.x, wy - (p.y - 0.6)) > 0.3) p.dir = dir8From(wx - p.x, wy - (p.y - 0.6));
+  }
+  const f = DIR_VEC[p.dir] || [0, 1], cands = [];
+  for (const a of game.animals.list) if (!a.gone && (a.kind === 'pack' || a.kind === 'boar' || a.kind === 'hostile')) cands.push([a.x, a.y]);
+  if (!game.inside) for (const t of game.nearbyTrees(4)) if (t.felled == null) cands.push([clamp(p.x, t.x, t.x + t.w), clamp(p.y - 0.2, t.y, t.y + t.h)]);
+  if (game.inside) for (const q of game.inside.room.furn) if (q.breakable && !q.gone) cands.push([clamp(p.x, q.x, q.x + q.w), clamp(p.y - 0.2, q.y, q.y + q.h)]);
+  let best = null, bd = 2.2, front = false;
+  for (const [x, y] of cands) {
+    const dx = x - p.x, dy = y - (p.y - 0.2), d = Math.hypot(dx, dy); if (d > 2.2) continue;
+    if (d < 0.9 || (dx * f[0] + dy * f[1]) / d > 0.35) { front = true; break; }
+    if (d < bd) { bd = d; best = [dx, dy]; }
+  }
+  if (!front && best) p.dir = dir8From(best[0], best[1]);
 }

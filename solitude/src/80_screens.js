@@ -17,7 +17,7 @@ function saveRun(game) {
     v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
     pos: interiorSavePos(game) || [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
-    today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.objects, tut: game.tut, tutPanel: game.tutPanel && !game.tutPanel.until ? { ...game.tutPanel, t0: 0, tUpd: 0 } : null,
+    today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.objects, dogs: game.animals.list.filter(a => a.kind === 'lone' || a.kind === 'friend' || a.kind === 'hostile').map(a => ({ kind: a.kind, x: a.x, y: a.y, home: a.home, fedDays: a.fedDays || [], lastFed: a.lastFed, hungryDays: a.hungryDays || 0 })), petted: game.pettedDay, dogDays: game.dogDays, tut: game.tut, tutPanel: game.tutPanel && !game.tutPanel.until ? { ...game.tutPanel, t0: 0, tUpd: 0 } : null,
   });
 }
 function loadRun(game, s) {
@@ -34,6 +34,11 @@ function loadRun(game, s) {
   for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }
   if (s.camp != null && s.camp >= 0 && m.buildings[s.camp]) game.moveBase(m.buildings[s.camp], true);
   if (s.objects) { game.objects = s.objects; rebuildObjCollision(game); }
+  if (s.dogs) { // 외톨이 개·길들인 개 (멀어진 개는 돌아오지 않는다)
+    game.animals.list = game.animals.list.filter(a => a.kind !== 'lone' && a.kind !== 'friend');
+    for (const d of s.dogs) if (d.kind !== 'hostile') game.animals.list.push(new Animal(d.kind, d.x, d.y, { home: d.home || { x: d.x, y: d.y }, fedDays: d.fedDays, lastFed: d.lastFed, hungryDays: d.hungryDays, state: d.kind === 'friend' ? 'follow' : 'wander' }));
+    game.pettedDay = s.petted; game.dogDays = s.dogDays;
+  }
   game.tut = s.tut || null; game.tutPanel = s.tutPanel ? { ...s.tutPanel, t0: game.realTime, tUpd: game.realTime } : null;
   game.say('…다시, 여기.');
 }

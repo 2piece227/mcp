@@ -293,11 +293,11 @@ function interiorUpdate(game, dt) {
 function swingAtFurniture(game, tool) {
   const S = game.inside; if (!S) return false;
   const p = game.player, f = DIR_VEC[p.dir] || [0, 1];
-  let best = null, bd = 1.8;
+  let best = null, bd = 2.1;
   for (const q of S.room.furn) {
     if (!q.breakable || q.gone) continue;
     const cx = clamp(p.x, q.x, q.x + q.w), cy = clamp(p.y - 0.2, q.y, q.y + q.h), dx = cx - p.x, dy = cy - (p.y - 0.2), d = Math.hypot(dx, dy);
-    if (d > bd || (d > 0.5 && (dx * f[0] + dy * f[1]) / d < 0.1)) continue;
+    if (d > bd || (d > 0.8 && (dx * f[0] + dy * f[1]) / d < -0.1)) continue;
     bd = d; best = q;
   }
   if (!best) return false;

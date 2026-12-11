@@ -307,8 +307,8 @@ class SolitudeGame {
     const rd = Math.abs(p.y - m.riverY(p.x));
     SND.loop('river', calm ? 0 : clamp(1 - (rd - 15) / 45, 0, 1) * 0.22);
     const mv = this.mind.v;
-    SND.setMuffle(mv >= 70 ? 0 : mv >= 40 ? 0.12 : mv >= 15 ? 0.45 : 0.75);
-    if (mv < 40 && Math.random() < dt * (mv < 15 ? 0.03 : 0.012)) SND.play(Math.random() < 0.6 ? 'phantomSteps' : 'phantomRadio');
+    SND.setMuffle(mv >= 55 ? 0 : mv >= 30 ? 0.12 : mv >= 15 ? 0.4 : 0.7);
+    if (mv < 30 && Math.random() < dt * (mv < 15 ? 0.025 : 0.008)) SND.play(Math.random() < 0.6 ? 'phantomSteps' : 'phantomRadio');
   }
 
   gameOver(text, kind) {
@@ -468,7 +468,8 @@ class SolitudeGame {
       { const qs = this.quick[this.quickSel], it = qs != null && this.bag.slots[qs] && ITEMS[this.bag.slots[qs].id];
         if (it && it.cat !== 'tool' && it.use) { startUse(this, qs); this.swingCool = 0.35; continue; } } // 손에 든 게 먹을 것·약이면 바로 쓴다
       if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 안 올라간다.'); break; }
-      this.swingCool = 0.45; this.swingFx = 0.15; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
+      this.swingCool = 0.45; this.swingFx = 0.22; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
+      aimSwing(this, c); // 마우스 쪽으로 돌아서 휘두른다 (앞에 아무것도 없으면 가장 가까운 대상)
       const tool = this.toolInHand();
       const hitAnimal = this.animals.swing();
       if (!hitAnimal) { if (!swingAtTree(this, tool)) swingAtFurniture(this, tool); continue; }
@@ -563,7 +564,7 @@ class SolitudeGame {
 
     gatherUpdate(this, dt);
     lifeUpdate(this, dt);
-    this.animals.update(dt); this.player.swingFx = this.swingFx;
+    this.animals.update(dt); this.player.swingFx = this.swingFx; { const ht = this.toolInHand(); this.player.heldTool = ht ? ht.id : null; }
     tickUse(this, dt);
     // 불에 닿으면 덴다: 피가 깎이고 한 발 밀려난다
     this.burnCool = Math.max(0, (this.burnCool || 0) - dt);
