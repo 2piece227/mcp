@@ -10,7 +10,7 @@
 const FIXED = { W: 360, H: 240, townW: 296, townH: 228 };
 // 연구소 내부(시작 방): 동쪽 숲 너머 따로 막힌 방. 비상구로 나가면 하늘산 연구소 철문 앞으로 옮겨진다
 const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
-const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice', 'liftdoor']);
+const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice', 'liftdoor', 'pipepile']);
 
 // Catmull-Rom 곡선으로 촘촘한 점 목록
 function smoothPts(pts, n = 10) {
@@ -394,6 +394,11 @@ function buildFixedMap(seed) {
     add({ kind: 'rail', x, y: RAIL.y1 - 0.3, w: 2, h: 0.2, hgt: 1.4, solid: true, horiz: true });
   }
   sign(RAIL.crossX[1] + 0.8, RAIL.y1 + 0.2, '이촌 건널목 — 경의선 · 열차 운행 중단');
+  // 공사 자재 더미: 잠긴 문을 비틀 쇠파이프를 처음 구하는 곳 (철길 보수 자재 · 운동장 보수 공사). 늘 그 자리에 파이프가 있다
+  const pile = (x, y, loot, label) => add({ kind: 'pipepile', x, y, w: 2.6, h: 0.9, hgt: 0.9, solid: true, searchable: true, size: 'small', label, loot });
+  pile(64.2, 52.2, [{ id: 'pipe', n: 1 }, { id: 'scrap', n: 2 }, { id: 'wire', n: 1 }], '철길 보수 자재');
+  pile(160, 77.2, [{ id: 'pipe', n: 1 }, { id: 'nails', n: 2 }, { id: 'scrap', n: 1 }], '운동장 공사 자재');
+  sign(68.2, 52, '경의선 보수 공사 — 자재 보관');
   // 횡단보도: 이촌역 사거리(이촌로 × 이촌역길), 서빙고로 × 이촌역길, 이촌로 × 서빙고 샛길, 건널목 앞, 강변북로 나들목
   const xw = (x, y, w, h) => add({ kind: 'crosswalk', x, y, w, h, hgt: 0.02, solid: false });
   const xwH = (k, x) => { const y = rY(k, x), r = roads[k]; xw(x - 1.6, y - r.w / 2, 3.2, r.w); }; // 가로 찻길을 남북으로 건너는 줄
@@ -403,7 +408,7 @@ function buildFixedMap(seed) {
   xwH('ring', (RAIL.crossX[0] + RAIL.crossX[1]) / 2);
   for (const x of [64, 160, 250]) xwH('gang', x);
   // 버스 정류장
-  sprProp('busstop', 112, edgeTop('ave', 112) + 0.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
+  sprProp('busstop', 114, rY('ave', 114) + roads.ave.w / 2 + 0.7, 4.6, 1, { kind: 'busstop', hgt: 2.4 }); // 이촌역 앞 정류장: 길 남쪽 보도 (가게 문 앞을 막지 않게)
   sprProp('busstop', 40, edgeBot('ring', 40) - 1.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
   sprProp('busstop', 170, edgeBot('ring', 170) - 1.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
   // 멈춘 차들 (찻길 위)
@@ -442,14 +447,17 @@ function buildFixedMap(seed) {
   sign(74, edgeBot('ring', 74) + 0.6, '하나동 주택가 — 건널목 앞 첫 집');
   sign(216, edgeBot('ring', 216) + 0.6, '하나아파트 →');
   // 사람의 흔적: 집 앞
+  // 문 앞은 비워 둔다: 드나드는 자리에 분리수거함·흔적이 놓이면 나오자마자 끼인다
+  const doorXs = b => (b.doors || [0.5]).map(f => b.x + b.w * f);
+  const nearDoor = (x, y, w) => buildings.some(b => b.enterable && doorXs(b).some(dx => x < dx + 2.2 && dx - 2.2 < x + w) && y > b.y + b.d - 1 && y < b.y + b.d + 4);
   const TRACE = ['trace_table', 'trace_laundry', 'trace_toy', 'trace_photo'];
   const laneOf = (blk, i) => (GEN_LANES.find(L => L.block.key === blk && L.i === i) || {}).k;
   [[36, laneOf('nw', 1)], [80, laneOf('nw', 2)], [140, laneOf('nc', 1)], [20, laneOf('sw', 1)], [60, laneOf('sw', 2)]].forEach(([x, k], i) => {
-    if (!k) return; const y = rY(k, x) + 2.2, kind = TRACE[i % 4];
+    if (!k) return; const y = rY(k, x) + 2.2, kind = TRACE[i % 4]; if (nearDoor(x, y, 1.8)) return;
     add({ kind, x, y, w: kind === 'trace_table' ? 1.8 : 1.4, h: 0.8, hgt: 0.9, solid: kind === 'trace_table', trace: true });
   });
   // 분리수거함 · 헌옷수거함 (골목·단지 안길)
-  for (const [x, k] of [[24, laneOf('nw', 1)], [70, laneOf('nw', 2)], [96, laneOf('sw', 1)], [170, laneOf('nc', 1)], [228, 'dn'], [200, 'ds']]) if (k) add({ kind: 'recyclebin', x, y: rY(k, x) - 3.2, w: 1.2, h: 0.8, hgt: 1, solid: true, searchable: true });
+  for (const [x, k] of [[24, laneOf('nw', 1)], [70, laneOf('nw', 2)], [96, laneOf('sw', 1)], [170, laneOf('nc', 1)], [228, 'dn'], [200, 'ds']]) if (k && !nearDoor(x, rY(k, x) - 3.2, 1.2)) add({ kind: 'recyclebin', x, y: rY(k, x) - 3.2, w: 1.2, h: 0.8, hgt: 1, solid: true, searchable: true });
 
   // 흩뿌림: 산·언덕·공원은 나무, 큰길 보도에는 가로수, 틈마다 잡초
   const occupied = (x, y, w, h) => buildings.some(b => x < b.x + b.w + 0.6 && b.x - 0.6 < x + w && y < b.y + b.d + 1.4 && b.y - 0.6 < y + h)

@@ -578,6 +578,20 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       for (let yy = p.y + 0.3; yy < p.y + p.h - 0.3; yy += 1) ctx.fillRect(x0, sy(yy), w, Math.round(P * 0.5));
       break;
     }
+    case 'pipepile': { // 공사 자재 더미: 받침목 위에 피라미드로 쌓인 쇠파이프 + 세워 둔 합판 + 주황 끈 (파이프를 가져가면 줄어든다)
+      const full = !(p.searched && !(p.loot && p.loot.some(q => q.id === 'pipe'))), ph = Math.max(4, Math.round(P * 0.26));
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x0 + 2, y1 - 4, w, 6);
+      ctx.fillStyle = '#9a8a62'; ctx.fillRect(x1 - u * 7, y1 - Math.round(P * 1.5), u * 6, Math.round(P * 1.5)); ctx.fillStyle = '#7a6a4a'; ctx.fillRect(x1 - u * 7, y1 - Math.round(P * 1.5), u * 6, 2); // 세워 둔 합판
+      ctx.fillStyle = '#5a4632'; ctx.fillRect(x0 + u * 2, y1 - ph, u * 3, ph); ctx.fillRect(x0 + Math.round(w * 0.55), y1 - ph, u * 3, ph); // 받침목
+      const rows = full ? [4, 3, 2] : [2];
+      rows.forEach((n, r) => { for (let i = 0; i < n; i++) {
+        const yy = y1 - ph * (2 + r), pw = Math.round(w * 0.78), xs = x0 + r * u * 2;
+        ctx.fillStyle = '#6e757b'; ctx.fillRect(xs, yy, pw, ph - 1); ctx.fillStyle = '#b0b6ba'; ctx.fillRect(xs, yy + 1, pw, 2);
+        ctx.fillStyle = '#2e3236'; ctx.fillRect(xs + pw - u * 2, yy, u * 2, ph - 1); ctx.fillStyle = '#4a4f54'; ctx.fillRect(xs + pw - u * 2 + 1, yy + 1, u * 2 - 2, ph - 3); // 파이프 끝 구멍
+        if (i < n - 1) break; } });
+      ctx.fillStyle = '#d06a30'; ctx.fillRect(x0 + Math.round(w * 0.3), y1 - ph * (1 + rows.length) - 2, u * 2, ph * rows.length + 2); // 묶은 끈
+      break;
+    }
     case 'barrier': { // 노란·검은 줄무늬 바리케이드
       const hh = Math.round(P * 0.9), vert = p.h > p.w;
       const bx = x0, by = vert ? y0 - hh : y1 - hh, bw2 = vert ? Math.max(w, u * 4) : w, bh2 = vert ? h : Math.round(P * 0.4);

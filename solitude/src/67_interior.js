@@ -396,7 +396,7 @@ function useRoomLink(game, prop) {
     game.search = { target: { type: 'pry', o: prop, x: prop.x + prop.w / 2, y: prop.iy, key: t.key, name: t.name }, t: 0, dur: game.shutterTool() === 'hammer' ? 2.2 : 3.2, label: '문 비트는 중' };
     SND.play('rattle'); return;
   }
-  if (t.locked) { if (!game.saidPry) { game.saidPry = true; game.toast('쇠파이프나 망치가 있으면 잠긴 문을 비틀어 열 수 있다.'); } SND.play('boop'); game.say(prop.link.up ? '옥상 문이 잠겼다.' : ['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][(prop.link.slot || 0) % 2]); return; }
+  if (t.locked) { if (!game.saidPry) { game.saidPry = true; game.toast('쇠파이프나 망치가 있으면 잠긴 문을 비틀어 열 수 있다. 공사 자재 더미(철길 건널목 옆)나 공구함을 뒤져 보자.'); } SND.play('boop'); game.say(prop.link.up ? '옥상 문이 잠겼다.' : ['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][(prop.link.slot || 0) % 2]); return; }
   syncInterior(game);
   S.stack.push({ type: S.type, key: S.key, floor: S.floor, x: game.player.x, y: prop.iy + 0.3 });
   if (t.floor) S.floor = t.floor;
@@ -438,6 +438,7 @@ function exitBuilding(game) {
   const S = game.inside; if (!S) return;
   syncInterior(game);
   const p = game.player; p.x = S.out.x; p.y = S.out.y; p.dir = 'south';
+  if (p.collides(game.map, p.x, p.y)) { const f = p.nearestFree(game.map, p.x, p.y); if (f) { p.x = f[0]; p.y = f[1]; } } // 문 앞이 막혀 있으면 바로 옆 빈 바닥으로
   game.cam.x = p.x; game.cam.y = p.y - 0.9; game.fade = 0.9;
   game.inside = null; game.ui.open = null; game.search = null;
   SND.play('open');
