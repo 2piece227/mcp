@@ -95,7 +95,7 @@ Object.assign(ROOM_TYPES, {
     ['sofa', '소파', 8.2, 6.4, 2.8, 1, 0.8, 'b1'], ['bath', '욕실 수납장', 0.3, 6.9, 1.4, 0.7, 1.4, 's'], ['drawer', '신발장', 3.2, 7.0, 1.4, 0.6, 1.1, 's'] ] },
   stairhall: { col: 3, w: 12, h: 6, floor: 'PLAZA', name: '계단실', furn: [
     ['box', '택배 상자 더미', 0.3, 4.4, 1.2, 0.9, 0.8, 's'] ],
-    links: [0.6, 3.6, 6.6].map((x, i) => ({ kind: 'unitdoor', x, y: 0.1, w: 1.3, h: 0.5, slot: i })).concat([{ kind: 'steps', x: 10.2, y: 0.2, w: 1.6, h: 3.2, up: true, label: '위층으로' }]) },
+    links: [0.6, 3.6, 6.6].map((x, i) => ({ kind: 'unitdoor', x, y: 0.1, w: 1.3, h: 0.5, slot: i, hall: true })).concat([{ kind: 'steps', x: 10.2, y: 0.2, w: 1.6, h: 3.2, up: true, hall: true, label: '위층으로' }]) },
   officeB: { col: 3, w: 14, h: 9, floor: 'PLAZA', name: '사무실 안', furn: [
     ['desk', '책상', 1, 1.6, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 3.2, 1.6, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 1, 4, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 3.2, 4, 1.6, 0.9, 0.9, 's'],
     ['cabinet', '복합기', 6.6, 0.2, 1.4, 0.8, 1.2, 's'], ['cabinet', '캐비닛', 9, 0.2, 2.4, 0.7, 2, 's'], ['fridge', '탕비실 냉장고', 12.2, 0.2, 1.4, 0.8, 2, 's'],
@@ -252,29 +252,25 @@ function villaUnits(game, b) {
 function linkTarget(game, b, L) {
   if (L.to === '@back') return { back: true };
   const S = game.inside;
-  if (S && S.type === 'stairhall') {
-    const f = S.floor || 1, top = b.floors || 3;
-    if (L.up) {
-      if (f < top) return { type: 'stairhall', key: 'F' + (f + 1), floor: f + 1, name: `${f + 1}층` };
-      if (isHomeBuilding(b)) return { type: 'rooftop', key: '옥탑', name: '옥탑방' };
-      return { locked: true, name: '옥상 문' };
-    }
-    const u = floorUnits(game, b, f)[L.slot]; return { type: u.type, key: u.key, locked: u.locked, name: u.key };
+  if (L.hall) { // 층 계단실의 문·계단 (방이 바뀌는 순간에도 링크 자체로 판단한다)
+    const f = (S && S.floor) || 1, top = b.floors || 3;
+    if (L.up) return f < top ? { type: 'stairhall', key: 'F' + (f + 1), floor: f + 1, name: `${f + 1}층` } : { roof: true, name: '옥상' };
+    const u = floorUnits(game, b, f)[L.slot]; return u ? { type: u.type, key: u.key, locked: u.locked, name: u.key } : { locked: true, name: '문' };
   }
   if (L.slot != null) { const u = villaUnits(game, b)[L.slot]; return { type: u.type, key: u.key, locked: u.locked, name: u.key }; }
-  return { type: L.to, key: L.to, name: ROOM_TYPES[L.to].name };
+  return ROOM_TYPES[L.to] ? { type: L.to, key: L.to, name: ROOM_TYPES[L.to].name } : { locked: true, name: L.label || '문' };
 }
 function linkLabel(game, L) {
   const S = game.inside; if (!S) return L.label || '들어가기';
   const t = linkTarget(game, S.b, L);
   if (t.back) return L.label;
   if (t.locked) return `${t.name} (잠겨 있다)`;
-  if (S.type === 'stairhall') return L.up ? (t.type === 'stairhall' ? `${t.name}으로 올라가기` : '옥상 옥탑방으로') : `${t.name} 들어가기`;
+  if (L.hall) return L.up ? (t.roof ? '옥상으로 올라가기' : `${t.name}으로 올라가기`) : `${t.name} 들어가기`;
   return L.slot === 5 ? '옥상 옥탑방으로' : L.slot != null ? `${t.name} 들어가기` : L.label;
 }
 function roomKeysOf(game, b) {
   if (b.roomType === 'house2') return ['house1f', 'house2f'];
-  if (stairBuilding(b)) { const k = []; for (let f = 1; f <= (b.floors || 3); f++) { k.push('F' + f); for (const u of floorUnits(game, b, f)) if (!u.locked) k.push(u.key); } if (isHomeBuilding(b)) k.push('옥탑'); return k; }
+  if (stairBuilding(b)) { const k = []; for (let f = 1; f <= (b.floors || 3); f++) { k.push('F' + f); for (const u of floorUnits(game, b, f)) if (!u.locked) k.push(u.key); } return k; }
   return [roomTypeOf(b)];
 }
 
@@ -334,6 +330,7 @@ function useRoomLink(game, prop) {
   const S = game.inside; if (!S) return;
   const t = linkTarget(game, S.b, prop.link);
   if (t.back) return leaveRoom(game);
+  if (t.roof) return roofStart(game);
   if (t.locked) { SND.play('boop'); game.say(prop.link.up ? '옥상 문이 잠겼다.' : ['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][(prop.link.slot || 0) % 2]); return; }
   syncInterior(game);
   S.stack.push({ type: S.type, key: S.key, floor: S.floor, x: game.player.x, y: prop.iy + 0.3 });
@@ -374,11 +371,33 @@ function exitBuilding(game) {
   if (near) game.say('…밖에 뭔가 있다.');
 }
 
+// 옥상 (2026-12-11): 맨 위층 계단 → 옥상에서 동네를 내려다본다. 카메라가 건물의 실제 자리로 가서 크게 물러난다
+const ROOF_LINES = {
+  day: ['바람이 세다. 저 멀리 하늘타워가 보인다. 저기서 깨어났지.', '지붕들이 끝없이 이어진다. 저 많은 집에 사람이 하나도 없다.', '빨래가 아직 널려 있다. 다섯 달째 마르는 중이다.', '높은 데 오니 숨이 트인다. 길이 한눈에 보인다.'],
+  night: ['불 켜진 창이 하나도 없다. 도시가 통째로 잠들어 있다.', '별이 이렇게 많았나. 도시에 불이 꺼지니 보인다.', '어둠 속에 하늘타워 윤곽만 남았다.'],
+};
+function roofStart(game) {
+  const S = game.inside; if (!S) return;
+  const b = S.b, m = typeof ASSET_DATA !== 'undefined' && ASSET_DATA[b.sprite] ? ASSET_DATA[b.sprite].meta : null;
+  const x = b.x + b.w / 2, y = b.y + b.d - (m ? m.h / CONFIG.ppm : 6) + 2.5;
+  game.roofView = { b, x, y, t: 0 };
+  game.cam.x = x; game.cam.y = y; game.fade = 0.9; game.search = null; SND.play('open');
+  if (game.minimap && game.minimap.reveal) game.minimap.reveal(x, y, 110);
+  const hr = game.hour(), night = hr >= 19 || hr < 6, L = night ? ROOF_LINES.night : ROOF_LINES.day;
+  const packs = game.animals.list.filter(a => a.kind === 'pack' && !a.gone && Math.hypot(a.x - x, a.y - y) < 90);
+  const dirName = a => { const dx = a.x - x, dy = a.y - y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '동쪽' : '서쪽') : (dy > 0 ? '남쪽' : '북쪽'); };
+  game.say(packs.length && !night ? `들개 무리가 보인다: ${[...new Set(packs.map(dirName))].join(', ')}.` : L[(game.day + game.map.buildings.indexOf(b)) % L.length]);
+  if (game.roofDay !== game.day) { game.roofDay = game.day; game.mind.add(3); }
+  game.toast(`${b.floors || 3}층 건물 옥상. (이동 키나 E로 내려간다)`);
+}
+function roofEnd(game) { if (!game.roofView) return; game.roofView = null; game.fade = 0.7; SND.play('step', { surface: 'stair' }); }
+
 // 매 프레임: 문간으로 걸어 나가면 밖으로
 function interiorUpdate(game, dt) {
   // 페이드는 안팎 모두에서 걷혀야 한다 (나간 뒤에도 0.9로 남아 화면이 어두워지던 버그)
   if (game.fade > 0 && !game.sleeping) game.fade = Math.max(0, game.fade - dt * 2.5);
-  const S = game.inside; if (!S) return;
+  const S = game.inside; if (!S) { game.roofView = null; return; }
+  if (game.roofView) { game.roofView.t += dt; if (game.roofView.t > 0.5 && game.player.moving) roofEnd(game); return; }
   if (!S.room.noDoor && game.player.y > S.room.y1 + 0.5) leaveRoom(game);
 }
 
@@ -408,7 +427,7 @@ function swingAtFurniture(game, tool) {
 
 // 건물 안: 방 밖은 검게, 낮에도 조금 어둡게
 function interiorDrawWorld(game, g, view) {
-  const S = game.inside; if (!S) return;
+  const S = game.inside; if (!S || game.roofView) return;
   const r = S.room, P = view.P, x0 = (r.x0 - 1 - view.left) * P, y0 = (r.y0 - 1.2 - view.top) * P, x1 = (r.x1 + 1 - view.left) * P, y1 = (r.y1 + 0.6 - view.top) * P;
   g.fillStyle = '#060606';
   g.fillRect(0, 0, CONFIG.viewW, Math.max(0, y0 - P * 3)); g.fillRect(0, y1, CONFIG.viewW, CONFIG.viewH);

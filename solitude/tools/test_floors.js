@@ -10,16 +10,18 @@ const { chromium } = require('playwright');
     out.oob = R.filter(r => r.x1 + 1 > game.map.W || r.y1 + 2 > game.map.H).map(r => r.type);
     const bd = game.map.buildings.find(b => b.enterable && roomTypeOf(b) === 'stairhall' && b.roomType === 'villa');
     enterBuilding(game, bd); out.floors = bd.floors;
-    const up = () => game.inside.room.links.find(l => l.link.up);
+    const hallUp = game.map.rooms.stairhall.links.find(l => l.link.up); const up = () => game.inside.type === 'stairhall' ? game.inside.room.links.find(l => l.link.up) : hallUp;
     const seen = [];
-    for (let k = 0; k < 10; k++) { const u = up(); seen.push(game.inside.type + ':' + game.inside.key + ':' + (game.inside.floor)); if (game.inside.type !== 'stairhall') break; useRoomLink(game, u); }
+    for (let k = 0; k < 10; k++) { const u = up(); seen.push(game.inside.type + ':' + game.inside.key + ':' + (game.inside.floor)); if (game.inside.type !== 'stairhall' || game.roofView) break; useRoomLink(game, u); }
     out.path = seen;
+    out.roof = !!game.roofView; out.camNear = game.roofView ? Math.hypot(game.cam.x - (bd.x + bd.w / 2), game.cam.y - (bd.y + bd.d)) < 20 : false;
+    roofEnd(game); out.roofEnded = !game.roofView;
     out.depth = game.inside.stack.length;
-    leaveRoom(game); // 옥탑 → 맨 위층 계단실
     out.back = game.inside.key + ':' + game.inside.floor;
     const door = game.inside.room.links.find(l => l.link.slot === 0 && !linkTarget(game, bd, l.link).locked) || game.inside.room.links.find(l => l.link.slot === 1);
     out.label = linkLabel(game, door.link);
     useRoomLink(game, door); out.unit = game.inside.type + ' ' + game.inside.key;
+    out.labelInUnit = linkLabel(game, up().link); // 방이 바뀐 순간 계단실 링크 이름을 물어도 터지지 않는다 (배포판 오류)
     while (game.inside) leaveRoom(game);
     out.outside = !game.inside;
     // 사무실 빌딩
@@ -29,6 +31,6 @@ const { chromium } = require('playwright');
     return out;
   });
   console.log(JSON.stringify(r, null, 1));
-  const ok = !r.overlap.length && !r.oob.length && r.outside && r.path.length >= 3 && !errs.length;
+  const ok = r.roof && r.camNear && r.roofEnded && !r.overlap.length && !r.oob.length && r.outside && r.path.length >= 3 && !errs.length;
   console.log(ok ? 'PASS' : 'FAIL', errs.join('|')); await b.close(); process.exit(ok ? 0 : 1);
 })();

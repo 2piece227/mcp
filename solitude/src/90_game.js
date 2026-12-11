@@ -386,7 +386,7 @@ class SolitudeGame {
     // 계단에서는 카메라가 물러나 아래 동네가 내려다보인다 (천천히 바뀐다)
     const stairNow = !this.inside && onStairs(this.map, this.player.x, this.player.y);
     if (stairNow && stairNow.main && !this.saidStairs) { this.saidStairs = true; this.say('동네가 한눈에 보인다. 불 켜진 창이… 하나도 없다.'); }
-    const wantZoom = this.onTower ? 0.3 : stairNow ? Math.min(this.zoomPick, 0.625) : this.zoomPick;
+    const wantZoom = this.onTower || this.roofView ? 0.3 : stairNow ? Math.min(this.zoomPick, 0.625) : this.zoomPick;
     this.cam.zoom = Math.abs(this.cam.zoom - wantZoom) < 0.004 ? wantZoom : lerp(this.cam.zoom, wantZoom, 1 - Math.exp(-dt * 2.4));
     this.stairLook = lerp(this.stairLook || 0, stairNow ? 5 : 0, 1 - Math.exp(-dt * 2));
 
@@ -531,6 +531,7 @@ class SolitudeGame {
     this.dogTarget = dogFirst ? dogNear : null; // 문·물건이 더 가까우면 그쪽이 먼저 (개에게 밥을 잘못 주지 않게)
     if (inp.hit('KeyE') && !introLock) {
       if (this.ui.open === 'container') this.ui.open = null;
+      else if (this.roofView) { if (this.roofView.t > 0.3) roofEnd(this); }
       else if (this.fishing) fishingPress(this);
       else if (this.onTower && !(this.target && this.target.type === 'obj' && this.target.o === this.onTower.o)) leaveTower(this);
     else if (this.sitting && !(this.target && this.target.type === 'obj' && this.target.o === this.sitting.o)) standUp(this);
@@ -584,8 +585,8 @@ class SolitudeGame {
 
     // 카메라: 살짝 늦게 따라오고, 맵 밖을 비추지 않는다
     const k = 1 - Math.exp(-dt / CONFIG.camLag);
-    const IR = this.inside && this.inside.room; // 집 안: 방 가운데를 비춘다 (작은 방이 잘리지 않게)
-    const ctx0 = IR ? (IR.x0 + IR.x1) / 2 : p.x, cty0 = IR ? (IR.y0 + IR.y1) / 2 - 0.6 : p.y - 0.9 + (this.stairLook || 0);
+    const IR = !this.roofView && this.inside && this.inside.room; // 집 안: 방 가운데를 비춘다 (작은 방이 잘리지 않게)
+    const RV = this.roofView, ctx0 = RV ? RV.x : IR ? (IR.x0 + IR.x1) / 2 : p.x, cty0 = RV ? RV.y : IR ? (IR.y0 + IR.y1) / 2 - 0.6 : p.y - 0.9 + (this.stairLook || 0);
     this.cam.x = lerp(this.cam.x, ctx0, k); this.cam.y = lerp(this.cam.y, cty0, k);
     const P = CONFIG.ppm * this.cam.zoom, hw = CONFIG.viewW / 2 / P, hh = CONFIG.viewH / 2 / P;
     this.cam.x = clamp(this.cam.x, hw, this.map.W - hw); this.cam.y = clamp(this.cam.y, hh, this.map.H - hh);
@@ -612,6 +613,10 @@ class SolitudeGame {
     const extras = this.drops.map(d => ({ y: d.y - 0.2, h: 0.2, draw: (ctx, sx, sy, P) => drawLootDrop(ctx, d, sx, sy, P, this) }));
     for (const d of this.animals.drawables()) extras.push(d);
     for (const d of wildDrawables(this)) extras.push(d);
+    if (this.roofView) { // 옥상에 선 주인공: 건물 그림 바로 다음에 그린다 (지붕 위에 보이게)
+      const RV = this.roofView, pl = this.player;
+      extras.push({ y: RV.b.y + RV.b.d + 0.01, h: 0.01, draw: (ctx, sx, sy, P) => { drawSprite(ctx, 'player', pl.dir === 'north' ? 'north' : 'south', 'idle', 0, sx(RV.x), sy(RV.y), P / CONFIG.ppm); } });
+    }
     for (const o of this.objects) if (objHere(this, o)) extras.push({ y: o.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawObject(ctx, o, sx, sy, P, this) });
     // 아래 고정 띠가 화면 아래를 가리므로, 남은 화면 가운데에 캐릭터가 오게 살짝 내려 본다
     const barOff = uiStyle(this) === 'bar' && !(this.intro && this.intro.phase === 'title') ? (BOTTOM_BAR_H / 2) * (CONFIG.viewH / 1080) / (CONFIG.ppm * this.cam.zoom) : 0;
@@ -628,8 +633,8 @@ class SolitudeGame {
     VINE_LEVEL = Math.min(0.5, (this.day - 1) * 0.025);
     const L = lightAt(this.hour());
     const dtR = Math.min(0.05, this.realTime - (this.lastRenderT || this.realTime)); this.lastRenderT = this.realTime;
-    if (!this.inside) this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
-    if (!this.inside) disaster2Draw(this, g, view, dtR);
+    if (!this.inside || this.roofView) this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
+    if (!this.inside || this.roofView) disaster2Draw(this, g, view, dtR);
     const m = this.map, OPEN = this.today === 'rain' || this.today === 'fog' ? new Set() : OPEN_SKY; // 흐린 날은 별이 안 보인다
     const openSky = (sx, sy) => {
       const wx = view.left + sx / view.P, wy = view.top + sy / view.P + 4; // 지붕 아래가 아닌, 하늘이 트인 땅
