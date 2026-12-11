@@ -207,6 +207,8 @@ function drawPauseScreen(game, g) {
   });
   button(game, g, 760 - 160, 582, 320, 52, '저장하고 타이틀로', () => { saveRun(game); game.paused = false; game.mode = 'title'; });
   button(game, g, 760 - 160, 648, 320, 52, `동물 테두리: ${game.settings.outlines !== false ? '켜짐' : '꺼짐'}`, () => { game.settings.outlines = game.settings.outlines === false; });
-  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('저장은 매일 아침 06:00에도 자동으로 된다', 760, 730);
+  let ny = 730;
+  if (SND.musicTracks().length) { ny = 796; button(game, g, 760 - 160, 714, 320, 52, `배경음악: ${SND.musicOn ? '켜짐' : '꺼짐'}`, () => { SND.musicOn = !SND.musicOn; const m = storeGet(META_KEY) || {}; m.music = SND.musicOn; storeSet(META_KEY, m); }); }
+  g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('저장은 매일 아침 06:00에도 자동으로 된다', 760, ny);
   g.textAlign = 'left';
 }

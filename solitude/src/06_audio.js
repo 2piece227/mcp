@@ -2,7 +2,7 @@
 // 소리의 중심은 음악이 아니라 '사람 소리가 없는 도시의 소리'. 갑자기 큰 소리로 놀라게 하지 않는다.
 class SoundEngine {
   constructor() {
-    this.ctx = null; this.enabled = true; this.volume = 0.7; this.loops = {}; this.muffle = 0;
+    this.ctx = null; this.enabled = true; this.volume = 0.7; this.loops = {}; this.muffle = 0; this.musicOn = true;
     const unlock = () => this.start();
     window.addEventListener('keydown', unlock); window.addEventListener('mousedown', unlock);
   }
@@ -27,6 +27,29 @@ class SoundEngine {
     this.muffle = m; this.lp.frequency.setTargetAtTime(18000 * Math.pow(0.06, m), this.ctx.currentTime, 0.5);
   }
   ok() { return this.ctx && this.enabled && this.ctx.state === 'running'; }
+
+  // 배경음악 (assets/bgm). 파일이 없으면 조용히 아무것도 안 한다. name이 바뀌면 천천히 엇갈려 바뀐다
+  musicTracks() { return typeof AUDIO_DATA === 'undefined' ? [] : Object.keys(AUDIO_DATA); }
+  music(name, level) {
+    if (!this.ctx) return;
+    const c = this.ctx, have = this.musicTracks();
+    if (name && !have.includes(name)) name = have.includes('main') ? 'main' : have[0] || null;
+    if (!this.musicOn) name = null;
+    this.mus = this.mus || {};
+    if (!this.musBus) { this.musBus = c.createGain(); this.musBus.gain.value = 1; this.musBus.connect(this.lp); }
+    for (const [k, M] of Object.entries(this.mus)) { // 다른 곡은 줄여서 끄기
+      const want = k === name ? level : 0;
+      if (Math.abs(M.level - want) > 0.005) { M.level = want; M.g.gain.setTargetAtTime(want, c.currentTime, want > 0 ? 1.2 : 0.8); }
+    }
+    if (!name || level <= 0 || this.mus[name] || (this.musLoading && this.musLoading[name])) return;
+    (this.musLoading = this.musLoading || {})[name] = true;
+    let bytes; try { const b64 = AUDIO_DATA[name].split(',')[1], bin = atob(b64); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch (e) { return; }
+    c.decodeAudioData(bytes.buffer).then(buf => {
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+      const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.musBus); src.start();
+      this.mus[name] = { src, g, level: 0 };
+    }).catch(() => { /* 읽지 못하는 파일이면 음악 없이 */ });
+  }
 
   // 짧은 노이즈 한 번 (필터 + 감쇠)
   burst({ type = 'bandpass', freq = 1200, q = 1, dur = 0.08, gain = 0.3, buf = 'white', attack = 0.004, pan = 0, sweep = 0, delay = 0 }) {
@@ -97,6 +120,35 @@ class SoundEngine {
       case 'title': [[220, 0], [330, 0.4], [440, 0.9], [554, 1.5], [659, 2.2]].forEach(([f, d]) => this.tone({ freq: f, dur: 5 - d, gain: 0.04, delay: d })); this.tone({ freq: 110, dur: 6, gain: 0.05, delay: 0 }); break;
       // 환청: 먼 발소리, 라디오 잡음 (느낌만)
       case 'phantomSteps': { const pan = Math.random() < 0.5 ? -0.8 : 0.8; for (let i = 0; i < 4; i++) this.burst({ freq: 1300, q: 1.2, dur: 0.05, gain: 0.025, pan, delay: i * 0.45 }); break; }
+      // 동물 소리 (거리 opt.d에 따라 작아진다)
+      case 'squeak': { // 쥐: 찍찍 (짧고 높은 두세 번)
+        const g = clamp(0.06 - (opt.d || 0) * 0.004, 0.012, 0.06), n = 2 + (Math.random() < 0.5 ? 1 : 0), pan = opt.pan || 0;
+        for (let i = 0; i < n; i++) { const f = 3400 + Math.random() * 900; this.tone({ freq: f, to: f * 1.25, dur: 0.045, gain: g, type: 'triangle', delay: i * 0.085, pan }); this.tone({ freq: f * 1.5, to: f * 1.3, dur: 0.03, gain: g * 0.4, type: 'sine', delay: i * 0.085 + 0.01, pan }); }
+        break;
+      }
+      case 'flap': { // 비둘기 떼가 날아오르는 날갯짓: 퍼덕퍼덕 + 구구
+        const g = clamp(0.13 - (opt.d || 0) * 0.004, 0.02, 0.13), n = opt.n || 5;
+        for (let i = 0; i < 10; i++) { const k = 1 - i / 11; this.burst({ type: 'bandpass', freq: 520 + Math.random() * 260, q: 0.9, dur: 0.055, gain: g * k * (0.7 + Math.random() * 0.5), buf: 'brown', attack: 0.004, delay: i * 0.072 + Math.random() * 0.02, pan: (Math.random() - 0.5) * 0.6 }); }
+        for (let b = 1; b < Math.min(n, 4); b++) for (let i = 0; i < 6; i++) this.burst({ type: 'bandpass', freq: 600 + Math.random() * 300, q: 0.9, dur: 0.05, gain: g * 0.45 * (1 - i / 7), buf: 'brown', delay: 0.03 * b + i * 0.08, pan: (Math.random() - 0.5) * 0.8 });
+        this.burst({ type: 'highpass', freq: 2400, dur: 0.3, gain: g * 0.18, attack: 0.03, delay: 0.02 });
+        break;
+      }
+      case 'coo': { // 비둘기 구구
+        const g = clamp(0.035 - (opt.d || 0) * 0.002, 0.008, 0.035);
+        this.tone({ freq: 330, to: 410, dur: 0.16, gain: g, type: 'sine' }); this.tone({ freq: 400, to: 300, dur: 0.3, gain: g, type: 'sine', delay: 0.18 });
+        break;
+      }
+      case 'caw': { // 까마귀: 까악 (거친 톱니 + 잡음)
+        const g = clamp(0.07 - (opt.d || 0) * 0.002, 0.015, 0.07), n = opt.n || (1 + (Math.random() * 2 | 0)), pan = opt.pan || 0;
+        for (let i = 0; i < n; i++) { const f = 470 + Math.random() * 90, dl = i * 0.32; this.tone({ freq: f, to: f * 0.78, dur: 0.22, gain: g, type: 'sawtooth', delay: dl, pan }); this.tone({ freq: f * 2.02, to: f * 1.5, dur: 0.2, gain: g * 0.35, type: 'square', delay: dl, pan }); this.burst({ freq: 1400, q: 2, dur: 0.2, gain: g * 0.5, delay: dl, pan }); }
+        break;
+      }
+      case 'meow': { // 고양이: 야옹
+        const g = clamp(0.05 - (opt.d || 0) * 0.003, 0.01, 0.05);
+        this.tone({ freq: 560, to: 860, dur: 0.16, gain: g, type: 'triangle' }); this.tone({ freq: 860, to: 470, dur: 0.32, gain: g, type: 'triangle', delay: 0.15 }); this.tone({ freq: 1720, to: 940, dur: 0.3, gain: g * 0.25, type: 'sine', delay: 0.15 });
+        break;
+      }
+      case 'hiss': this.burst({ type: 'highpass', freq: 3000, dur: 0.45, gain: 0.05, attack: 0.03 }); break; // 고양이가 놀라 달아날 때
       case 'phantomRadio': this.burst({ freq: 1800, q: 0.6, dur: 0.9, gain: 0.03, attack: 0.15, pan: Math.random() * 1.6 - 0.8 }); break;
     }
   }
@@ -135,4 +187,4 @@ class SoundEngine {
   stopAll() { for (const k of Object.keys(this.loops)) this.loop(k, 0); }
 }
 const SND = new SoundEngine();
-try { const m = JSON.parse(localStorage.getItem('solitude.meta.v1') || '{}'); if (m.volume != null) { SND.volume = m.volume || 0.0001; SND.enabled = m.volume > 0; } } catch (e) { /* 저장소가 막혀 있으면 기본값 */ }
+try { const m = JSON.parse(localStorage.getItem('solitude.meta.v1') || '{}'); if (m.volume != null) { SND.volume = m.volume || 0.0001; SND.enabled = m.volume > 0; } if (m.music === false) SND.musicOn = false; } catch (e) { /* 저장소가 막혀 있으면 기본값 */ }

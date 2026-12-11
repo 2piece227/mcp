@@ -361,17 +361,17 @@ function buildFixedMap(seed) {
   const wall = (x, y, w, h, hgt) => add({ kind: 'labwall', x, y, w, h, hgt: hgt || 3, solid: true });
   wall(LAB.x0 - 1, LAB.y0 - 1, LAB.x1 - LAB.x0 + 2, 1.2, 3.2);
   wall(LAB.x0 - 1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1); wall(LAB.x1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1);
-  wall(LAB.x0 - 1, LAB.y1, 13, 1, 2); wall(LAB.x0 + 15, LAB.y1, LAB.x1 - LAB.x0 - 14, 1, 2);
+  wall(LAB.x0 - 1, LAB.y1, 13.75, 1, 2); wall(LAB.x0 + 14.25, LAB.y1, LAB.x1 - LAB.x0 - 13.25, 1, 2);
   const box = (kind, x, y, w, h, label, opt = {}) => add({ kind, x, y, w, h, hgt: opt.hgt || 1.2, solid: opt.solid !== false, label, searchable: !!opt.search, color: opt.color });
   // 동면 캡슐: 주인공이 깨어나는 것(시작 연출에서 E 연타로 열린다) + 비어 있는 둘
   add({ kind: 'pod_me', x: 330, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
   add({ kind: 'capsule', spr: 'cp_pod_empty', x: 336, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
   add({ kind: 'capsule', spr: 'cp_pod_empty', x: 342, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
-  box('desk', 347, 26, 4, 1.6, '책상', { color: '#5a5048', hgt: 1 });
-  add({ kind: 'elevator', x: 349, y: 14.2, w: 4.5, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
+  box('desk', 348, 26, 2, 1.4, '책상', { color: '#5a5048', hgt: 1 }); props[props.length - 1].spr = 'prop_labdesk';
+  add({ kind: 'elevator', x: 350.25, y: 14.2, w: 2, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
   add({ kind: 'flashlight', x: 337.6, y: 25.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 25.9 });
   add({ kind: 'bottle_lab', x: 344.2, y: 29.4, w: 0.6, h: 0.5, hgt: 0.3, solid: false, label: '빈 병', color: '#9ab8c0', act: 'labbottle', actLabel: '빈 병 줍기', iy: 29.8 });
-  add({ kind: 'labexit', x: LAB.x0 + 12, y: LAB.y1 - 0.2, w: 3, h: 1.2, hgt: 2.4, solid: true, label: '비상구', color: '#3f6a4a', act: 'labexit', actLabel: '밖으로 나가기', iy: LAB.y1 - 0.9 });
+  add({ kind: 'labexit', x: LAB.x0 + 12.75, y: LAB.y1 - 0.2, w: 1.5, h: 1.2, hgt: 2.4, solid: true, label: '비상구', color: '#3f6a4a', act: 'labexit', actLabel: '밖으로 나가기', iy: LAB.y1 - 0.9 });
   add({ kind: 'labdoor', invisible: true, x: LAB.outDoor.x, y: LAB.outDoor.y, w: LAB.outDoor.w, h: LAB.outDoor.h, hgt: 3, solid: false, act: 'labdoor', actLabel: '문을 연다', iy: LAB.outDoor.y + 1.6 });
 
   // 하늘산: 약수터, 벤치, 쓰러진 나무, 등산 배낭, 이정표

@@ -310,6 +310,7 @@ class SolitudeGame {
     SND.loop('crickets', !calm && !rain && season <= 1 && night ? 0.04 : 0);
     const rd = Math.abs(p.y - m.riverY(p.x));
     SND.loop('river', calm ? 0 : clamp(1 - (rd - 15) / 45, 0, 1) * 0.22);
+    SND.music(night ? 'night' : 'day', this.sleeping ? 0 : this.inside ? 0.22 : 0.3); // 배경음악 (assets/bgm에 파일이 있을 때만)
     const mv = this.mind.v;
     SND.setMuffle(mv >= 55 ? 0 : mv >= 30 ? 0.12 : mv >= 15 ? 0.4 : 0.7);
     if (mv < 30 && Math.random() < dt * (mv < 15 ? 0.025 : 0.008)) SND.play(Math.random() < 0.6 ? 'phantomSteps' : 'phantomRadio');
@@ -333,7 +334,7 @@ class SolitudeGame {
       if (c.button !== 0) continue;
       for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { SND.play('click'); c.ui = true; r.fn(); break; } }
     }
-    if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); this.title.update(inp); inp.endFrame(); return; }
+    if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); SND.music('title', 0.35); this.title.update(inp); inp.endFrame(); return; }
     if (inp.hit('F3')) this.debug = !this.debug;
     if (this.debug && inp.hit('F1')) this.timeScale = this.timeScale === 1 ? 10 : 1;
     if (this.debug && inp.hit('KeyN')) { this.newRun(randomSeed()); inp.endFrame(); return; }

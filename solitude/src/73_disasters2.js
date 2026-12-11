@@ -39,6 +39,10 @@ function disaster2Tick(game, gh, dt) {
     p.stamina = Math.max(0, p.stamina - dt * 1.2 * k);
     if (!game.saidDust) { game.saidDust = true; game.say(mask ? '천으로 입을 막았다. 그래도 목이 칼칼하다.' : '콜록… 입을 막을 천이라도 있었으면.'); }
   }
+  if (t === 'crows' && !game.inside) { // 머리 위에서 들리는 까악 소리
+    game.cawT = (game.cawT == null ? 2 : game.cawT) - dt;
+    if (game.cawT <= 0) { game.cawT = 3 + Math.random() * 6; SND.play('caw', { d: 10 + Math.random() * 15, pan: Math.random() * 1.4 - 0.7 }); }
+  }
   if (t === 'crows' && out && !inBase) {
     game.crowT = (game.crowT || 0) + gh;
     if (game.crowT > 1.2) {
@@ -46,7 +50,7 @@ function disaster2Tick(game, gh, dt) {
       const slots = game.bag.slots.map((s, i) => s && isFoodItem(s.id) ? i : -1).filter(i => i >= 0);
       if (slots.length && Math.random() < 0.45) {
         const i = slots[Math.floor(Math.random() * slots.length)], name = ITEMS[game.bag.slots[i].id].name;
-        game.bag.take(i, 1); SND.play('boop'); game.crowDive = 1.2;
+        game.bag.take(i, 1); SND.play('caw', { n: 2 }); SND.play('flap', { n: 2 }); game.crowDive = 1.2;
         game.toast(`까마귀가 내려와 ${name}을(를) 채 갔다!`);
         if (!game.saidCrow) { game.saidCrow = true; game.say('야! …먹을 건 건물 안에서 꺼내자.'); }
       }
@@ -89,6 +93,9 @@ function disaster2Draw(game, g, view, dt) {
       const a = time * (0.25 + (i % 4) * 0.05) + i * 0.45, r = 140 + (i % 5) * 40;
       let x = cx + Math.cos(a) * r * 1.6, y = cy + Math.sin(a) * r * 0.45 - 40;
       if (dive && i < 3) { x = lerp(x, W / 2, 1 - dive); y = lerp(y, H / 2 - 20, 1 - dive); }
+      const goingRight = Math.sin(a) < 0; // 타원을 도는 방향 (위쪽 절반에서 오른쪽으로)
+      if (typeof drawStrip === 'function' && drawStrip(g, 'wl_crow', 'fly', time + i * 0.37, 10, x, y + 8, i % 3 ? 0.5 : 0.62, dive && i < 3 ? x > W / 2 : !goingRight)) continue;
+      g.fillStyle = '#1a1a20';
       const f = Math.sin(time * 9 + i) > 0 ? 3 : -1;
       g.fillRect(x - 6, y - f, 5, 2); g.fillRect(x + 1, y - f, 5, 2); g.fillRect(x - 1, y, 3, 3);
     }

@@ -43,7 +43,7 @@ function wildUpdate(game, dt) {
       f.state = 'fly'; f.t = 0;
       const ax = f.x - p.x, ay = f.y - p.y, al = Math.hypot(ax, ay) || 1;
       for (const b of f.birds) { b.vx = (ax / al) * R.range(5, 8) + R.range(-2, 2); b.vy = (ay / al) * R.range(5, 8) + R.range(-2, 2); b.dir = b.vx < 0 ? -1 : 1; }
-      if (d < 30) SND.burst({ type: 'lowpass', freq: 900, dur: 0.5, gain: 0.12, buf: 'brown', attack: 0.02 }), SND.burst({ type: 'bandpass', freq: 2200, q: 2, dur: 0.35, gain: 0.05, delay: 0.05 });
+      if (d < 30) SND.play('flap', { d, n: f.birds.length });
     }
     f.t += dt;
     for (const b of f.birds) {
@@ -51,6 +51,14 @@ function wildUpdate(game, dt) {
       if (f.state === 'fly') { b.x += b.vx * dt; b.y += b.vy * dt; b.h = Math.min(6, b.h + dt * 4); }
       else if (R.next() < dt * 0.6) { b.x += R.range(-0.25, 0.25); b.dir = R.next() < 0.5 ? -1 : 1; }
     }
+  }
+  // 가끔 들리는 소리: 앉아 있는 비둘기 구구, 고양이 야옹
+  W.ambT = (W.ambT || R.range(4, 9)) - dt;
+  if (W.ambT <= 0) {
+    W.ambT = R.range(5, 11);
+    const gf = W.flocks.filter(f => f.state === 'ground'), sc = W.cats.filter(c => c.state === 'sit' && c.alpha > 0.5);
+    if (sc.length && R.next() < 0.35) { const c = sc[0]; SND.play('meow', { d: Math.hypot(c.x - p.x, c.y - p.y) }); }
+    else if (gf.length) { const f = gf[0], d = Math.hypot(f.x - p.x, f.y - p.y); if (d < 22) SND.play('coo', { d }); }
   }
   W.flocks = W.flocks.filter(f => !(f.state === 'fly' && f.t > 3) && Math.hypot(f.x - p.x, f.y - p.y) < 55);
   // 고양이
@@ -60,7 +68,7 @@ function wildUpdate(game, dt) {
     if (c.state === 'sit' || c.state === 'wary') {
       c.calm = p.moving ? Math.max(0, c.calm - dt) : Math.min(3, c.calm + dt);
       c.state = d < 7 ? 'wary' : 'sit';
-      if ((running && d < 10) || (d < 3.2 && p.moving && c.calm < 1) || game.swingFx > 0 && d < 5) { c.state = 'flee'; c.t = 0; const al = d || 1; c.vx = (c.x - p.x) / al * 6.5; c.vy = (c.y - p.y) / al * 6.5; }
+      if ((running && d < 10) || (d < 3.2 && p.moving && c.calm < 1) || game.swingFx > 0 && d < 5) { c.state = 'flee'; c.t = 0; SND.play('hiss'); const al = d || 1; c.vx = (c.x - p.x) / al * 6.5; c.vy = (c.y - p.y) / al * 6.5; }
     } else if (c.state === 'flee') {
       const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
       if (!isBlocked(m, nx, ny)) { c.x = nx; c.y = ny; } else { c.vx = -c.vy; c.vy = c.vx; }
@@ -85,7 +93,7 @@ function catLabel(game) { return heldFood(game) ? '고양이에게 먹이 주기
 function feedCat(game, c) {
   const s = heldFood(game); if (!s) { game.say('먹을 걸 들고 오면 받아 줄까.'); return; }
   game.bag.takeId(s.id, 1); c.state = 'fed'; c.t = 0;
-  game.mind.add(4); SND.play('pickup');
+  game.mind.add(4); SND.play('pickup'); SND.play('meow');
   const fed = game.catsFed = (game.catsFed || 0) + 1;
   game.say(fed === 1 ? '…천천히 먹어. 아무도 안 뺏어 가.' : fed < 4 ? '또 왔구나. 기다렸어.' : '이 동네엔 너랑 나밖에 없나 보다.');
 }
@@ -103,7 +111,7 @@ function ratsUpdate(game, W, dt) {
   }
   for (const k of W.rats) {
     k.t += dt; if (k.t < 0) continue;
-    if (!k.squeak) { k.squeak = true; SND.burst({ type: 'bandpass', freq: 3800, q: 8, dur: 0.07, gain: 0.05 }); SND.burst({ type: 'bandpass', freq: 4200, q: 8, dur: 0.05, gain: 0.04, delay: 0.1 }); }
+    if (!k.squeak) { k.squeak = true; SND.play('squeak', { d: Math.hypot(k.x - game.player.x, k.y - game.player.y), pan: clamp((k.x - game.player.x) / 8, -0.8, 0.8) }); }
     k.x += k.dir * 7 * dt;
   }
   W.rats = W.rats.filter(k => k.dir > 0 ? k.x < k.tx : k.x > k.tx);
@@ -138,20 +146,35 @@ function wildDrawables(game) {
   return out;
 }
 
+// 옆모습 스프라이트 띠(wl_*): 오른쪽을 보는 그림. flip이면 왼쪽으로 뒤집는다. 발(foot)을 (x, y)에 맞춘다
+function drawStrip(ctx, name, anim, t, fps, x, y, scale, flip) {
+  const s = SPRITES[name]; if (!s || !s.ready) return false;
+  const m = s.meta, cols = m.anims[anim] || Object.values(m.anims)[0], col = cols[Math.floor(t * fps) % cols.length];
+  const [cw, ch] = m.cell, [fx, fy] = m.foot, w = cw * scale, h = ch * scale;
+  ctx.imageSmoothingEnabled = false;
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(s.img, col * cw, 0, cw, ch, Math.round(-fx * scale), Math.round(-fy * scale), Math.round(w), Math.round(h));
+  ctx.restore(); return true;
+}
 function drawBird(ctx, b, sx, sy, P) {
-  const x = sx(b.x), y = sy(b.y), u = Math.max(1, P / 10), lift = b.h * P;
+  const x = sx(b.x), y = sy(b.y), u = Math.max(1, P / 10), lift = b.h * P, k = P / CONFIG.ppm;
   if (b.h < 3) { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x - 2 * u, y - u * 0.5, 4 * u, u); }
+  const fly = b.h > 0;
+  if (drawStrip(ctx, 'wl_pigeon', fly ? 'fly' : 'peck', b.ph, fly ? 0.6 : 0.9, x, y - lift, k * 0.6, b.dir < 0)) return;
   const by = y - lift - (b.h > 0 ? 0 : Math.abs(Math.sin(b.ph)) * u);
   ctx.fillStyle = '#55555c'; ctx.fillRect(x - 2.5 * u, by - 3 * u, 5 * u, 2.5 * u);
   ctx.fillStyle = '#7a7a84'; ctx.fillRect(x + b.dir * 2 * u - u, by - 4 * u, 2 * u, 2 * u);
   if (b.h > 0) { const w = Math.sin(b.ph) * 3 * u; ctx.fillStyle = '#6a6a72'; ctx.fillRect(x - 5 * u, by - 3 * u - w, 3 * u, u); ctx.fillRect(x + 2 * u, by - 3 * u - w, 3 * u, u); }
 }
 function drawCat(ctx, c, sx, sy, P, game) {
-  const x = sx(c.x), y = sy(c.y), u = Math.max(1, P / 11), [dark, light] = c.col, f = c.face;
+  const x = sx(c.x), y = sy(c.y), u = Math.max(1, P / 11), [dark, light] = c.col, f = c.face, k = P / CONFIG.ppm;
   ctx.globalAlpha = c.alpha;
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 5 * u, 1.5 * u, 0, 0, 6.283); ctx.fill();
   const run = c.state === 'flee' || c.state === 'leave';
-  if (run) { // 길게 뻗은 몸
+  const t = game.realTime + c.x * 0.37;
+  if (drawStrip(ctx, 'wl_cat', run ? 'walk' : 'sit', t, c.state === 'leave' ? 9 : run ? 16 : 5, x, y, k, c.state === 'leave' ? f > 0 : run ? c.vx < 0 : f < 0)) {
+    // 그림 위에 기분 표시만
+  } else if (run) { // 길게 뻗은 몸
     ctx.fillStyle = dark; ctx.fillRect(x - 5 * u, y - 4 * u, 10 * u, 3 * u);
     ctx.fillStyle = light; ctx.fillRect(x + (c.vx > 0 ? 4 : -7) * u, y - 6 * u, 3 * u, 3 * u);
   } else { // 앉은 자세: 몸 + 머리 + 귀 + 꼬리
@@ -161,6 +184,8 @@ function drawCat(ctx, c, sx, sy, P, game) {
     ctx.fillStyle = '#1a1a18'; ctx.fillRect(x + (f > 0 ? 0 : -2) * u, y - 9 * u, u, u); ctx.fillRect(x + (f > 0 ? 2 : 0) * u - u, y - 9 * u, u, u);
     const sw = Math.sin(game.realTime * 2 + c.x) > 0 ? 1 : 0;
     ctx.fillStyle = dark; ctx.fillRect(x - f * 3 * u - (f > 0 ? 3 : 0) * u, y - (2 + sw) * u, 3 * u, u);
+  }
+  if (!run) {
     if (c.state === 'wary') { ctx.fillStyle = '#d8b84a'; ctx.font = `bold ${Math.max(8, Math.round(P * 0.35))}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('…', x, y - 12 * u); ctx.textAlign = 'left'; }
     if (c.state === 'fed') { ctx.fillStyle = '#6ab06a'; ctx.font = `bold ${Math.max(8, Math.round(P * 0.35))}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('♥', x, y - 12 * u); ctx.textAlign = 'left'; }
   }
@@ -168,6 +193,7 @@ function drawCat(ctx, c, sx, sy, P, game) {
 }
 function drawRat(ctx, k, sx, sy, P) {
   const x = sx(k.x), y = sy(k.y), u = Math.max(1, P / 12);
+  if (drawStrip(ctx, 'wl_rat', 'run', k.t, 14, x, y, P / CONFIG.ppm * 0.6, k.dir < 0)) return;
   ctx.fillStyle = '#4a4038'; ctx.fillRect(x - 3 * u, y - 2.5 * u, 6 * u, 2.5 * u);
   ctx.fillStyle = '#5a4e44'; ctx.fillRect(x + k.dir * 3 * u - (k.dir > 0 ? 0 : 2 * u), y - 2.5 * u, 2 * u, 2 * u);
   ctx.fillStyle = '#7a6a5e'; ctx.fillRect(x - k.dir * 3 * u - (k.dir > 0 ? 4 * u : 0), y - u, 4 * u, 0.6 * u);
