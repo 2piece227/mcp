@@ -96,6 +96,7 @@ class Hud {
     g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_TITLE}`; g.textAlign = 'center';
     g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
     g.textAlign = 'left';
+    drawKeyCard(game, g, mx - 6, my + mmH + 58, mmW + 12);
     // 아래 가운데: 퀵슬롯 5칸
     const qs = 64, bar = uiStyle(game) === 'bar', qx = bar ? 1330 : 1920 / 2 - (qs * 5 + 8 * 4) / 2, qy = bar ? 1080 - BOTTOM_BAR_H / 2 - qs / 2 : 1080 - 24 - qs;
     for (let i = 0; i < 5; i++) {
@@ -194,4 +195,29 @@ class Hud {
     }
     g.restore();
   }
+}
+
+// 오른쪽: 늘 보이는 조작 안내 (H로 접기). 처음 하는 사람이 키를 잊어도 화면에서 찾을 수 있게
+const KEY_CARD = [['WASD', '이동'], ['Shift', '달리기'], ['E', '조사·줍기·들어가기'], ['Tab', '가방·제작'], ['우클릭', '손에 든 것 먹기·쓰기'], ['좌클릭', '휘두르기'], ['1~5', '손에 들 것 고르기'], ['B', '짓기 (캠프)'], ['F', '손전등'], ['M', '지도'], ['Esc', '일시정지·전체 조작']];
+function drawKeyCard(game, g, x, y, w) {
+  if (game.settings.keyCard === false) {
+    panel(g, x, y, w, 34); g.textBaseline = 'middle';
+    keycap(g, x + 12, y + 17, 'H'); g.fillStyle = UI.dim; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText('조작법 보기', x + 46, y + 17);
+    g.textBaseline = 'top'; return;
+  }
+  const lh = 27, h = 44 + KEY_CARD.length * lh;
+  panel(g, x, y, w, h); g.textBaseline = 'middle';
+  g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText('조작법 · H 숨기기', x + 12, y + 18);
+  KEY_CARD.forEach(([k, v], i) => {
+    const yy = y + 44 + i * lh;
+    const kw = keycap(g, x + 12, yy, k);
+    g.fillStyle = UI.text; g.font = `400 16px ${UI_FONT_BODY}`; g.fillText(v, x + 12 + Math.max(kw, 58) + 10, yy);
+  });
+  g.textBaseline = 'top';
+}
+function keycap(g, x, y, k) {
+  g.font = `600 14px ${UI_FONT_BODY}`; const w = Math.max(26, g.measureText(k).width + 14);
+  g.fillStyle = 'rgba(232,220,190,0.14)'; g.fillRect(x, y - 11, w, 22); g.strokeStyle = 'rgba(232,220,190,0.45)'; g.lineWidth = 1; g.strokeRect(x + 0.5, y - 10.5, w - 1, 21);
+  g.fillStyle = UI.accent; g.textAlign = 'center'; g.fillText(k, x + w / 2, y + 1); g.textAlign = 'left';
+  return w;
 }

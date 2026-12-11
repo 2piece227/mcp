@@ -75,8 +75,35 @@ function searchDuration(t) {
   return SEARCH_SEC[LOOT[kind].size];
 }
 
+// 먹기·마시기·치료는 시간이 걸린다 (막대가 차는 동안 움직이면 취소)
+function useDuration(it) {
+  const u = it.use; if (!u || u.burner || u.diary || u.candle || u.backpack || u.torch || u.battery) return 0;
+  if (it.cat === 'water') return 1.3;
+  if (u.heal || u.cure) return 2.2;
+  if (u.hunger) return 1.8;
+  return 1.2;
+}
+function startUse(game, slot) {
+  const s = game.bag.slots[slot]; if (!s) return false;
+  const it = ITEMS[s.id];
+  if (game.using) return false;
+  const dur = useDuration(it); if (!dur) return useItem(game, slot);
+  const label = it.cat === 'water' ? '마시는 중' : (it.use.heal || it.use.cure) ? '치료하는 중' : it.cat === 'food' ? '먹는 중' : '쓰는 중';
+  game.using = { id: s.id, slot, t: 0, dur, label: label + ' · ' + it.name };
+  game.sfx(it.cat === 'water' ? 'drink' : 'use');
+  return true;
+}
+function tickUse(game, dt) {
+  const u = game.using; if (!u) return;
+  if (game.player.moving || game.search) { game.using = null; game.say('…나중에 먹자.'); return; }
+  u.t += dt; if (u.t < u.dur) return;
+  game.using = null;
+  let i = game.bag.slots[u.slot] && game.bag.slots[u.slot].id === u.id ? u.slot : game.bag.slots.findIndex(s => s && s.id === u.id);
+  if (i >= 0) useItem(game, i, true);
+}
+
 // 아이템 사용 (먹기·마시기·치료·건전지)
-function useItem(game, slot) {
+function useItem(game, slot, quiet) {
   const s = game.bag.slots[slot]; if (!s) return false;
   const it = ITEMS[s.id], u = it.use; if (!u) { game.say(it.cat === 'food' ? '그냥은 먹을 수 없다.' : '지금은 쓸 수 없다.'); return false; }
   if (u.burner) return useBurner(game);
@@ -105,6 +132,6 @@ function useItem(game, slot) {
   if (s.id === 'medicine') { S.flu = 0; if (S.infect) S.infect = 'treated'; }
   game.bag.take(slot, 1);
   if (it.leaves) { if (!game.bag.add(it.leaves, 1)) game.dropItem(it.leaves, 1); }
-  game.sfx(it.cat === 'water' ? 'drink' : 'use');
+  if (!quiet) game.sfx(it.cat === 'water' ? 'drink' : 'use');
   return true;
 }

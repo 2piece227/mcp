@@ -86,7 +86,7 @@ function drawBagWindow(game, g) {
   const item = sel != null ? game.bag.slots[sel] : null;
   const acts = [];
   if (item) {
-    acts.push(['쓰기', () => useItem(game, sel), !!ITEMS[item.id].use]);
+    acts.push(['쓰기', () => startUse(game, sel), !!ITEMS[item.id].use]);
     if (SALVAGE[item.id]) acts.push(['분해', () => { game.bag.take(sel, 1); for (const [id, n] of Object.entries(SALVAGE[item.id])) if (!game.bag.add(id, n)) game.dropItem(id, n); SND.play('craft'); }]);
     acts.push(['버리기', () => { const k = game.bag.take(sel, item.n); game.dropItem(item.id, k); }]);
     if (craftEntries().some(e => e.need[item.id])) acts.push(['쓰임 보기', () => { game.ui.tab = 'craft'; game.ui.craftFilter = item.id; game.ui.craftSel = null; }]);
@@ -216,12 +216,14 @@ function drawContainerWindow(game, g) {
 // 대상 위 안내 ("E 뒤지기")와 진행 막대
 function drawWorldPrompts(game, g, view) {
   const k = 1920 / CONFIG.viewW, toUI = (wx, wy) => [(wx - view.left) * view.P * k, (wy - view.top) * view.P * k];
-  if (game.search) {
+  const prog = game.search || game.using;
+  if (prog) {
     const p = game.player, [x, y] = toUI(p.x, p.y + 1.1); // 발밑 아래 (말풍선과 겹치지 않게)
-    const f = clamp(game.search.t / game.search.dur, 0, 1);
-    panel(g, x - 80, y - 30, 160, 40);
-    g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText(game.search.label, x, y - 24); g.textAlign = 'left';
-    g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x - 64, y - 2, 128, 6); g.fillStyle = UI.accent; g.fillRect(x - 64, y - 2, 128 * f, 6);
+    const f = clamp(prog.t / prog.dur, 0, 1);
+    g.font = `400 15px ${UI_FONT_BODY}`; const w = Math.max(160, g.measureText(prog.label).width + 40);
+    panel(g, x - w / 2, y - 30, w, 40);
+    g.fillStyle = UI.dim; g.textAlign = 'center'; g.fillText(prog.label, x, y - 24); g.textAlign = 'left';
+    g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(x - 64, y - 2, 128, 6); g.fillStyle = game.using ? '#8fc98a' : UI.accent; g.fillRect(x - 64, y - 2, 128 * f, 6);
   } else if ((game.target || game.dogTarget) && !game.ui.open) {
     const dog = game.dogTarget, t = dog ? { x: dog.x, y: dog.y - 0.4 } : game.target, [x, y] = toUI(t.x, t.y - (!dog && game.target.type === 'bldg' ? 2.4 : 1.6));
     const held = game.bag.slots[game.quick[game.quickSel]], food = held && ITEMS[held.id].cat === 'food' && ITEMS[held.id].use;

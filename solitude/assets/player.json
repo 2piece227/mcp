@@ -1,1 +1,1 @@
-{"cell": [112, 112], "foot": [56, 110], "dirs": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"], "anims": {"idle": [0], "search": [1, 2, 4, 2], "walk": [6, 7, 8, 9, 10, 11]}}
+{"cell": [112, 112], "foot": [56, 110], "dirs": ["south", "south-east", "east", "north-east", "north", "north-west", "west", "south-west"], "anims": {"idle": [0], "eat": [1, 2, 3, 4, 5, 6], "run": [7, 8, 9, 10, 11, 12], "search": [13, 14, 16, 14], "walk": [18, 19, 20, 21, 22, 23]}}

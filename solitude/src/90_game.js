@@ -37,7 +37,7 @@ class SolitudeGame {
     this.quick = [0, 1, null, null, null]; this.quickSel = 0;   // 퀵슬롯 = 가방 칸 번호
     this.drops = []; this.nearbyProps = []; this.collected = {};
     this.ui = { open: null, regions: [], bagSel: null, container: null };
-    this.search = null; this.target = null; this.speech = null;
+    this.search = null; this.using = null; this.target = null; this.speech = null;
     this.fade = 0; this.sleeping = null; this.paused = false; this.over = null;
     this.hud = new Hud(this);
     this.currentPlace = null;
@@ -81,7 +81,7 @@ class SolitudeGame {
     // 징조는 어디서든 읽는다 (캠프는 선택 사항)
     this.cards = { ids, hidden: false, sel: null, t0: this.realTime };
     for (let i = 0; i < 3; i++) SND.burst({ type: 'highpass', freq: 1200, dur: 0.22, gain: 0.07, sweep: 3, attack: 0.03, delay: 0.2 + i * 0.35 });
-    this.ui.open = null; this.search = null;
+    this.ui.open = null; this.search = null; this.using = null;
   }
   chooseCard(i) {
     const c = this.cards; if (!c) return;
@@ -316,7 +316,7 @@ class SolitudeGame {
     const prevBest = recordBest(this.day);
     storeDel(SAVE_KEY); // 부활은 없다
     this.over = { t0: this.realTime, text, kind, days: this.day, place: this.placeName() || '하나시', prevBest };
-    this.ui.open = null; this.search = null; this.cards = null; this.sleeping = null; this.fade = 0;
+    this.ui.open = null; this.search = null; this.using = null; this.cards = null; this.sleeping = null; this.fade = 0;
   }
 
   update(dtRaw) {
@@ -446,6 +446,7 @@ class SolitudeGame {
 
     // 가방(Tab), 퀵슬롯(1~5), 소비품 사용(마우스 오른쪽)
     if (inp.hit('Tab')) this.ui.open = this.ui.open === 'bag' ? null : (this.ui.open ? null : 'bag');
+    if (inp.hit('KeyH')) { this.settings.keyCard = this.settings.keyCard === false; }
     if (inp.hit('KeyM')) this.ui.open = this.ui.open === 'map' ? null : 'map';
     if (inp.hit('KeyB') && !introActive(this)) buildToggle(this);
     const buildUsed = buildUpdate(this, inp);
@@ -461,7 +462,7 @@ class SolitudeGame {
     this.swingCool -= dt; this.swingFx = Math.max(0, this.swingFx - dt);
     for (const c of inp.clicks) if (c.button === 0 && !this.build && !buildUsed && !this.ui.open && !c.ui && this.swingCool <= 0) {
       { const qs = this.quick[this.quickSel], it = qs != null && this.bag.slots[qs] && ITEMS[this.bag.slots[qs].id];
-        if (it && it.cat !== 'tool' && it.use) { useItem(this, qs); this.swingCool = 0.35; continue; } } // 손에 든 게 먹을 것·약이면 바로 쓴다
+        if (it && it.cat !== 'tool' && it.use) { startUse(this, qs); this.swingCool = 0.35; continue; } } // 손에 든 게 먹을 것·약이면 바로 쓴다
       if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 안 올라간다.'); break; }
       this.swingCool = 0.45; this.swingFx = 0.15; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
       const tool = this.toolInHand();
@@ -473,7 +474,7 @@ class SolitudeGame {
     }
     for (const c of inp.clicks) if (c.button === 2 && !this.ui.open && !this.build && !buildUsed) {
       const slot = this.quick[this.quickSel];
-      if (slot != null && this.bag.slots[slot]) useItem(this, slot); else this.say('손에 든 게 없다.');
+      if (slot != null && this.bag.slots[slot]) startUse(this, slot); else this.say('손에 든 게 없다.');
     }
 
     // 이동 (창을 열어도 움직일 수 있다. 뒤지는 중에 움직이면 취소)
@@ -559,7 +560,8 @@ class SolitudeGame {
     gatherUpdate(this, dt);
     lifeUpdate(this, dt);
     this.animals.update(dt); this.player.swingFx = this.swingFx;
-    p.action = this.search ? 'search' : null; p.actT = this.search ? (p.actT || 0) + dt : 0;
+    tickUse(this, dt);
+    p.action = this.search ? 'search' : this.using ? (SPRITES.player && SPRITES.player.meta.anims.eat ? 'eat' : null) : null; p.actT = (this.search || this.using) ? (p.actT || 0) + dt : 0;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     // 소리: 발소리, 뒤지는 소리, 환경음, 정신력에 따른 먹먹함과 환청
     this.updateSound(dt);

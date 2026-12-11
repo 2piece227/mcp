@@ -12,7 +12,7 @@ const SP = process.argv[2] || '.';
   console.log('lantern at noon', JSON.stringify(lamp)); if (lamp.on || !lamp.said) errs.push('lantern stays on in daylight');
   // 2. 손에 든 통조림: 왼쪽 클릭으로 먹는다
   const before = await p.evaluate(() => { game.bag.add('canned', 1); const slot = game.bag.slots.findIndex(s => s && s.id === 'canned'); game.quick[0] = slot; game.quickSel = 0; game.stats.hunger = 30; return game.stats.hunger; });
-  await p.mouse.click(640, 300); await p.waitForTimeout(300);
+  await p.mouse.click(640, 300); await p.waitForTimeout(2300); // 먹는 데 1.8초
   const after = await p.evaluate(() => game.stats.hunger);
   console.log('hunger', before, '->', after); if (!(after > before)) errs.push('click did not eat');
   // 3. 문 앞에 서 있으면 E는 문 (곁에 떠돌이 개가 있어도)
