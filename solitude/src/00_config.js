@@ -84,6 +84,7 @@ const DONGS = {
   villachon: { name: '빌라촌',   residential: true,  fixedOnly: true },
   sijang:    { name: '하나전통시장', residential: false, fixedOnly: true },
   jungang:   { name: '중앙대로', residential: false, fixedOnly: true },
+  danji:     { name: '하나아파트', residential: true, fixedOnly: true },
   gaecheon:  { name: '하나천',   residential: true,  fixedOnly: true },
   gongwon:   { name: '하나근린공원', residential: false, fixedOnly: true },
 };

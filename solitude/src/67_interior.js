@@ -96,6 +96,32 @@ Object.assign(ROOM_TYPES, {
   stairhall: { col: 3, w: 12, h: 6, floor: 'PLAZA', name: '계단실', furn: [
     ['box', '택배 상자 더미', 0.3, 4.4, 1.2, 0.9, 0.8, 's'] ],
     links: [0.6, 3.6, 6.6].map((x, i) => ({ kind: 'unitdoor', x, y: 0.1, w: 1.3, h: 0.5, slot: i, hall: true })).concat([{ kind: 'steps', x: 10.2, y: 0.2, w: 1.6, h: 3.2, up: true, hall: true, label: '위층으로' }]) },
+  // (2026-12-12) 하나아파트 12층 판상형 계단실형: 라인마다 1층 현관 → 층마다 계단참(두 집 · 엘리베이터 · 계단).
+  // 엘리베이터는 전기가 없어 멈췄다. 집 문은 대부분 잠겼고, 쇠파이프·망치로 비틀어 열 수 있다.
+  aptlobby: { col: 1, w: 14, h: 8, floor: 'PLAZA', name: '아파트 1층 현관', furn: [
+    ['mailbox', '우편함', 0.3, 3.0, 0.9, 2.6, 1.6, 's'], ['hose', '소화전함', 12.9, 3.0, 0.8, 1.2, 1.4, 's'], ['box', '택배 상자 더미', 10.2, 5.6, 1.4, 1, 0.9, 's'] ],
+    props: [{ kind: 'elevator', x: 4.4, y: 0.1, w: 2, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', act: 'aptelev', actLabel: '엘리베이터 버튼 누르기', iy: 1.9 },
+      { kind: 'notice', x: 2.4, y: 0.05, w: 1.4, h: 0.3, hgt: 1.6, solid: true, act: 'read', actLabel: '게시판 읽기', iy: 1.0,
+        text: '[관리사무소] 승강기 정기 점검 — 12월 2일 10시~12시. 같은 날 저녁 8시, 단지 방송으로 중요한 안내가 있겠습니다. 꼭 들어 주십시오.' }],
+    links: [{ kind: 'unitdoor', x: 0.6, y: 0.1, w: 1.3, h: 0.5, slot: 0, hall: true }, { kind: 'steps', x: 7.6, y: 0.2, w: 1.8, h: 3.4, up: true, hall: true, label: '위층으로' },
+      { kind: 'unitdoor', x: 11.8, y: 0.1, w: 1.3, h: 0.5, slot: 1, hall: true }] },
+  apthall: { col: 1, w: 14, h: 6, floor: 'PLAZA', name: '아파트 계단실', furn: [
+    ['box', '현관 앞 택배', 2.2, 0.3, 1, 0.7, 0.6, 's'], ['hose', '소화전함', 12.9, 2.4, 0.8, 1.2, 1.4, 's'] ],
+    props: [{ kind: 'elevator', x: 4.4, y: 0.1, w: 2, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', act: 'aptelev', actLabel: '엘리베이터 버튼 누르기', iy: 1.9 }],
+    links: [{ kind: 'unitdoor', x: 0.6, y: 0.1, w: 1.3, h: 0.5, slot: 0, hall: true }, { kind: 'steps', x: 7.6, y: 0.2, w: 1.8, h: 3.0, up: true, hall: true, label: '위층으로' },
+      { kind: 'unitdoor', x: 11.8, y: 0.1, w: 1.3, h: 0.5, slot: 1, hall: true }] },
+  // 24평 계단실형 한 집: 위가 남쪽 베란다, 거실 · 안방(오른쪽 위) · 작은방(왼쪽 아래) · 주방 · 현관 · 욕실
+  aptunit: { col: 1, w: 15, h: 10, floor: 'ALLEY', name: '아파트 집 안', wallH: 1.1, /* 방 칸막이는 낮게: 방이 한눈에 보이게 */
+    walls: [[0, 1.8, 4.6, 0.3], [6.6, 1.8, 4.4, 0.3], [13.0, 1.8, 2.0, 0.3], [10, 2.1, 0.3, 0.9], [10, 4.3, 0.3, 2.0], [10.3, 6.0, 4.7, 0.3],
+      [0, 6.0, 1.0, 0.3], [2.4, 6.0, 1.3, 0.3], [3.4, 6.3, 0.3, 3.7], [12.4, 6.3, 0.3, 2.0]],
+    furn: [
+    ['rack', '빨래 건조대', 0.4, 0.3, 2.2, 0.8, 1.2, 's'], ['fridge', '김치냉장고', 7.2, 0.3, 1.2, 0.8, 1.2, 's'], ['box', '베란다 수납 상자', 13.2, 0.3, 1.4, 0.9, 0.8, 's'],
+    ['sofa', '소파', 0.4, 4.4, 2.8, 1, 0.8, 'b1'], ['tvstand', 'TV장', 7.0, 2.3, 2.6, 0.6, 0.9, 's'],
+    ['wardrobe', '장롱', 10.5, 5.2, 1.6, 0.7, 2.2, 's'], ['bedf', '안방 침대', 12.6, 2.3, 2.2, 2.6, 0.6, ''], ['drawer', '화장대', 13.2, 5.3, 1.4, 0.6, 1.1, 's'],
+    ['desk', '공부 책상', 0.2, 8.2, 1.5, 0.8, 0.9, 's'], ['cabinet', '책장', 2.3, 8.6, 1.0, 1.2, 1.6, 's'],
+    ['fridge', '냉장고', 3.9, 6.4, 1.2, 0.8, 2, 's'], ['sink', '싱크대', 5.3, 6.4, 2, 0.7, 1, 's'], ['cupboard', '찬장', 7.5, 6.4, 2, 0.7, 1.4, 's'],
+    ['table', '식탁', 4.6, 8.0, 2.0, 1.0, 0.8, 'b2'], ['chair', '의자', 5.2, 9.1, 0.6, 0.6, 0.8, 'b1'],
+    ['drawer', '신발장', 10.5, 9.2, 1.4, 0.6, 1.1, 's'], ['bath', '욕실 수납장', 13.4, 6.5, 1.4, 0.7, 1.4, 's'], ['toilet', '변기', 13.6, 8.6, 0.8, 0.8, 0.8, ''] ] },
   officeB: { col: 3, w: 14, h: 9, floor: 'PLAZA', name: '사무실 안', furn: [
     ['desk', '책상', 1, 1.6, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 3.2, 1.6, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 1, 4, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 3.2, 4, 1.6, 0.9, 0.9, 's'],
     ['cabinet', '복합기', 6.6, 0.2, 1.4, 0.8, 1.2, 's'], ['cabinet', '캐비닛', 9, 0.2, 2.4, 0.7, 2, 's'], ['fridge', '탕비실 냉장고', 12.2, 0.2, 1.4, 0.8, 2, 's'],
@@ -130,6 +156,11 @@ Object.assign(ROOM_TYPES, {
 });
 // 가구 안 물건 (fac = 그 가게의 물건 표를 1~3번 뽑는다)
 const FURN_LOOT = {
+  // 아파트 (2026-12-12)
+  mailbox: { size: 'tiny', rolls: [0, 2], table: [['plastic', 2], ['cloth', 0.5], ['battery', 0.5]] },
+  hose: { size: 'tiny', rolls: [0, 1], table: [['rope', 2], ['tape', 1]] },
+  rack: { size: 'tiny', rolls: [0, 2], table: [['cloth', 4], ['rope', 0.5]] },
+  tvstand: { size: 'small', rolls: [0, 2], table: [['battery', 2], ['candle', 1], ['tape', 0.5], ['snack', 1], ['radio_broken', 0.2]] },
   fridge: { size: 'tiny', rolls: [0, 2], table: [['spoiled', 4], ['water', 2], ['sausage', 1], ['coffee', 1], ['canned', 1], ['rice', 1]] },
   cupboard: { size: 'small', rolls: [1, 3], table: [['tuna', 1], ['spam', 1], ['peach', 1], ['can', 0.5], ['rice', 3], ['ramen', 3], ['cupramen', 2], ['instantrice', 2], ['canned', 2], ['snack', 2], ['coffee', 1], ['bottle', 1]] },
   sink: { size: 'tiny', rolls: [0, 2], table: [['bottle', 3], ['digestive', 1], ['dirty', 1]] },
@@ -167,6 +198,7 @@ const FURN_LOOT = {
 function roomTypeOf(b) {
   if (b.roomType === 'house2') return 'house1f';
   if (b.roomType && ROOM_TYPES[b.roomType]) return b.roomType;
+  if (b.roomType === 'aptslab') return 'aptlobby';
   if (stairBuilding(b)) return 'stairhall';
   const k = lootKind(b);
   if (k === 'home') return HOME_VARIANTS[(Math.floor(b.x * 7 + b.y * 13)) % HOME_VARIANTS.length]; // 집마다 다른 구조
@@ -179,9 +211,20 @@ const HOME_VARIANTS = ['home', 'homeB', 'homeC', 'homeD'];
 // 층마다 계단실을 두는 건물: 빌라·아파트·오피스 빌딩 (3층 이상)
 function stairBuilding(b) { return b.roomType === 'villa' || ((b.kind === 'tower' || b.kind === 'apt') && (b.floors || 1) >= 3); }
 const isHomeBuilding = b => b.roomType === 'villa' || b.kind === 'apt';
+const isSlab = b => b.roomType === 'aptslab';
+// 층 계단실 방 틀과 열쇠: 판상형 아파트는 1층 현관 · 위층 계단참, 라인(출입구)마다 따로
+function hallType(b, f) { return isSlab(b) ? (f === 1 ? 'aptlobby' : 'apthall') : 'stairhall'; }
+function hallKey(game, b, f) { const ln = (game.inside && game.inside.line) || 0; return isSlab(b) ? `${ln + 1}라인 ${f}층` : 'F' + f; }
+const isHall = type => type === 'stairhall' || type === 'aptlobby' || type === 'apthall';
+// 쇠파이프·망치로 딴 문 (건물마다 기억한다)
+function pried(b, key) { return !!(b.interior && b.interior.pried && b.interior.pried.includes(key)); }
 // 이 층의 세 집(또는 사무실). 건물·층마다 다르게, 늘 같게
 function floorUnits(game, b, f) {
   const bi = game.map.buildings.indexOf(b), H = (s) => hash2(bi * 37 + f, s, 4242);
+  if (isSlab(b)) { // 한 층에 두 집 (라인마다 호수가 다르다): 대부분 잠겼다
+    const ln = (game.inside && game.inside.line) || 0, Hl = (s) => hash2(bi * 37 + f * 3 + ln, s, 4343);
+    return [0, 1].map(s => { const no = ln * 2 + s + 1; return { key: `${b.aptNo || 101}동 ${f}0${no}호`, short: `${f}0${no}호`, type: 'aptunit', locked: Hl(s + 10) < 0.72 }; });
+  }
   if (isHomeBuilding(b)) {
     const pool = ['home', 'homeB', 'homeC', 'homeD', 'oneroom', 'homeB'];
     const u = [0, 1, 2].map(s => ({ key: `${f}0${s + 1}호`, type: pool[Math.floor(H(s) * pool.length)], locked: H(s + 10) < 0.3 }));
@@ -208,12 +251,13 @@ function addInteriorRooms(ctx) {
     const wall = (x, yy, w, h, hgt) => add({ kind: 'labwall', x, y: yy, w, h, hgt: hgt || 3, solid: true, room: type, wallTone: T.floor });
     wall(x0 - 1, y0 - 1.2, T.w + 2, 1.2, 3); wall(x0 - 1, y0, 1, T.h + 1); wall(x1, y0, 1, T.h + 1);
     if (T.noDoor) wall(x0, y1, T.w, 0.6, 1.6); else { wall(x0, y1, T.w / 2 - 1, 0.6, 1.6); wall(dx + 1, y1, T.w / 2 - 1, 0.6, 1.6); }
-    for (const [wx, wy, ww, wh] of T.walls || []) wall(x0 + wx, y0 + wy, ww, wh, 2.2).inner = true; // 방을 나누는 벽
+    for (const [wx, wy, ww, wh] of T.walls || []) wall(x0 + wx, y0 + wy, ww, wh, T.wallH || 2.2).inner = true; // 방을 나누는 벽
     const room = { type, x0, y0, x1, y1, door: T.noDoor ? { x: x0 + T.arrive[0], y: y0 + T.arrive[1] } : { x: dx, y: y1 - 0.6 }, furn: [], links: [], name: T.name, noDoor: !!T.noDoor };
     for (const L of T.links || []) { // 계단·호수 문: E로 다른 칸으로
       const flat = L.kind === 'steps';
       room.links.push(add({ kind: L.kind, x: x0 + L.x, y: y0 + L.y, w: L.w, h: L.h, hgt: flat ? 0.05 : 2.2, solid: !flat, room: type, act: 'roomlink', link: L, actLabel: L.label || '들어가기', iy: flat ? y0 + L.y + L.h * 0.5 : y0 + L.y + L.h + 0.7, landings: [] }));
     }
+    for (const P of T.props || []) add({ ...P, x: x0 + P.x, y: y0 + P.y, iy: P.iy != null ? y0 + P.iy : undefined, room: type, color: '#6a6a66' });
     T.furn.forEach(([key, label, fx, fy, w, h, hgt, flags], i) => {
       const p = add({ kind: 'furn', furn: key, x: x0 + fx, y: y0 + fy, w, h, hgt, solid: true, label, color: FURN_COLOR[key] || '#6a5e50', room: type, fi: i,
         searchable: flags.includes('s'), fac: flags.includes('fac'), size: (FURN_LOOT[key] || { size: 'small' }).size });
@@ -237,6 +281,9 @@ const FURN_COLOR = { toybox: '#c07050', toilet: '#d0d4d0', mailbox: '#7a7e80', r
 
 // 처음 들어갈 때 한마디 (방 구조마다)
 const ROOM_ENTER = {
+  aptunit: ['현관에 신발이 가지런하다. 어느 집이나 구조가 똑같다.', '베란다 너머로 옆 동이 보인다. 불 켜진 창은 하나도 없다.', '달력에 동그라미. 그날 무슨 약속이 있었을까.'],
+  aptlobby: ['우편함마다 고지서가 삐져나와 있다.', '엘리베이터 버튼에 불이 꺼져 있다. 계단으로 가야겠다.'],
+  apthall: ['계단실 창으로 단지가 내려다보인다.', '층마다 현관문 앞에 택배가 쌓여 있다.'],
   oneroom: ['원룸. 문 앞에 택배 상자가 탑처럼 쌓여 있다.', '혼자 살던 방이다. 나처럼.'],
   banjiha: ['반지하. 곰팡이 냄새가 코를 찌른다.', '창밖으로 사람 발 대신 잡초가 지나간다.'],
   rooftop: ['옥탑방. 문틈으로 바람이 샌다.', '여기선 남산 타워가 잘 보였겠다.'],
@@ -258,23 +305,23 @@ function linkTarget(game, b, L) {
   const S = game.inside;
   if (L.hall) { // 층 계단실의 문·계단 (방이 바뀌는 순간에도 링크 자체로 판단한다)
     const f = (S && S.floor) || 1, top = b.floors || 3;
-    if (L.up) return f < top ? { type: 'stairhall', key: 'F' + (f + 1), floor: f + 1, name: `${f + 1}층` } : { roof: true, name: '옥상' };
-    const u = floorUnits(game, b, f)[L.slot]; return u ? { type: u.type, key: u.key, locked: u.locked, name: u.key } : { locked: true, name: '문' };
+    if (L.up) return f < top ? { type: hallType(b, f + 1), key: hallKey(game, b, f + 1), floor: f + 1, name: `${f + 1}층` } : { roof: true, name: '옥상' };
+    const u = floorUnits(game, b, f)[L.slot]; return u ? { type: u.type, key: u.key, locked: u.locked && !pried(b, u.key), name: u.short || u.key } : { locked: true, name: '문' };
   }
-  if (L.slot != null) { const u = villaUnits(game, b)[L.slot]; return { type: u.type, key: u.key, locked: u.locked, name: u.key }; }
+  if (L.slot != null) { const u = villaUnits(game, b)[L.slot]; return { type: u.type, key: u.key, locked: u.locked && !pried(b, u.key), name: u.key }; }
   return ROOM_TYPES[L.to] ? { type: L.to, key: L.to, name: ROOM_TYPES[L.to].name } : { locked: true, name: L.label || '문' };
 }
 function linkLabel(game, L) {
   const S = game.inside; if (!S) return L.label || '들어가기';
   const t = linkTarget(game, S.b, L);
   if (t.back) return L.label;
-  if (t.locked) return `${t.name} (잠겨 있다)`;
+  if (t.locked) return game.shutterTool() && !L.up ? `${t.name} 잠김 · 비틀어 열기` : `${t.name} (잠겨 있다)`;
   if (L.hall) return L.up ? (t.roof ? '옥상으로 올라가기' : `${t.name}으로 올라가기`) : `${t.name} 들어가기`;
   return L.slot === 5 ? '옥상 옥탑방으로' : L.slot != null ? `${t.name} 들어가기` : L.label;
 }
 function roomKeysOf(game, b) {
   if (b.roomType === 'house2') return ['house1f', 'house2f'];
-  if (stairBuilding(b)) { const k = []; for (let f = 1; f <= (b.floors || 3); f++) { k.push('F' + f); for (const u of floorUnits(game, b, f)) if (!u.locked) k.push(u.key); } return k; }
+  if (stairBuilding(b)) { const k = [], S0 = game.inside, keep = S0 && S0.line; for (const ln of isSlab(b) ? [0, 1] : [0]) { if (S0) S0.line = ln; for (let f = 1; f <= (b.floors || 3); f++) { k.push(hallKey(game, b, f)); for (const u of floorUnits(game, b, f)) if (!u.locked || pried(b, u.key)) k.push(u.key); } } if (S0) S0.line = keep; return k; }
   return [roomTypeOf(b)];
 }
 
@@ -326,12 +373,14 @@ function loadRoom(game, b, type, key, at) {
   }
 }
 
-function enterBuilding(game, b) {
+function enterBuilding(game, b, door) {
   const type = roomTypeOf(b); if (!game.map.rooms[type]) return;
-  game.inside = { b, room: null, key: null, type: null, stack: [], out: { x: b.x + b.w / 2, y: b.y + b.d + 0.6 } }; game.stairLook = 0;
+  const dx = b.doors ? b.x + b.w * b.doors[door || 0] : b.x + b.w / 2;
+  game.inside = { b, room: null, key: null, type: null, stack: [], out: { x: dx, y: b.y + b.d + 0.6 }, line: door || 0 }; game.stairLook = 0;
   game.inside.floor = 1;
-  loadRoom(game, b, type, type === 'stairhall' ? 'F1' : type);
+  loadRoom(game, b, type, isHall(type) ? hallKey(game, b, 1) : type);
   if (type === 'stairhall') game.toast(`1층 계단실 · ${b.floors || 3}층 건물`);
+  if (type === 'aptlobby') game.toast(`하나아파트 ${b.aptNo || 101}동 ${(door || 0) * 2 + 1}·${(door || 0) * 2 + 2}호 라인 · ${b.floors}층`);
   SND.play('open');
   game.showHint('inside');
 }
@@ -342,13 +391,27 @@ function useRoomLink(game, prop) {
   const t = linkTarget(game, S.b, prop.link);
   if (t.back) return leaveRoom(game);
   if (t.roof) return roofStart(game);
-  if (t.locked) { SND.play('boop'); game.say(prop.link.up ? '옥상 문이 잠겼다.' : ['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][(prop.link.slot || 0) % 2]); return; }
+  if (t.locked && !prop.link.up && game.shutterTool()) { // 쇠파이프·망치로 문틈을 비틀어 연다: 시간이 걸리고 소리가 난다
+    game.search = { target: { type: 'pry', o: prop, x: prop.x + prop.w / 2, y: prop.iy, key: t.key, name: t.name }, t: 0, dur: game.shutterTool() === 'hammer' ? 2.2 : 3.2, label: '문 비트는 중' };
+    SND.play('rattle'); return;
+  }
+  if (t.locked) { if (!game.saidPry) { game.saidPry = true; game.toast('쇠파이프나 망치가 있으면 잠긴 문을 비틀어 열 수 있다.'); } SND.play('boop'); game.say(prop.link.up ? '옥상 문이 잠겼다.' : ['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][(prop.link.slot || 0) % 2]); return; }
   syncInterior(game);
   S.stack.push({ type: S.type, key: S.key, floor: S.floor, x: game.player.x, y: prop.iy + 0.3 });
   if (t.floor) S.floor = t.floor;
-  loadRoom(game, S.b, t.type, t.key, t.type === 'stairhall' ? { x: S.room.x0 + 9.4, y: S.room.y0 + 2.2 } : undefined);
-  if (t.type === 'stairhall') game.toast(`${t.floor}층`);
+  loadRoom(game, S.b, t.type, t.key, isHall(t.type) ? hallArrive(game.map.rooms[t.type]) : undefined);
+  if (isHall(t.type)) game.toast(`${t.floor}층`);
   SND.play(prop.kind === 'steps' ? 'step' : 'open', { surface: 'stair' });
+}
+// 계단으로 올라오면 계단 바로 아래에 선다
+function hallArrive(room) { const L = room.links.find(q => q.link.up); return L ? { x: L.x + L.w / 2, y: L.y + L.h + 0.6 } : { x: room.x0 + 9.4, y: room.y0 + 2.2 }; }
+// 쇠파이프로 딴 문: 이 건물에서 늘 열려 있다
+function pryDone(game, t) {
+  const b = game.inside && game.inside.b; if (!b) return;
+  b.interior = b.interior || { rooms: {} }; (b.interior.pried || (b.interior.pried = [])).push(t.key);
+  const tool = game.bag.slots.find(s => s && s.id === game.shutterTool()); wearTool(game, tool);
+  game.noise(game.player.x, game.player.y, 25); SND.play('slam'); game.shake = Math.max(game.shake || 0, 0.25);
+  game.say(['…철컥. 문틀이 휘었다. 미안합니다.', '열렸다. 문고리가 덜렁거린다.', '빠각. 들어가도… 되겠지.'][(t.key.length + (game.day || 0)) % 3]);
 }
 // 아래 문으로 나가거나 계단을 내려가면 한 칸 뒤로, 맨 처음 칸이면 밖으로
 function leaveRoom(game) {
@@ -358,7 +421,7 @@ function leaveRoom(game) {
   const back = S.stack.pop();
   if (back.floor) S.floor = back.floor;
   loadRoom(game, S.b, back.type, back.key, { x: back.x, y: back.y });
-  if (back.type === 'stairhall' && S.type === 'stairhall') game.toast(`${S.floor}층`);
+  if (isHall(back.type) && isHall(S.type)) game.toast(`${S.floor}층`);
   SND.play('open');
 }
 

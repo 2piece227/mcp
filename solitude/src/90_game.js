@@ -523,7 +523,8 @@ class SolitudeGame {
         if (this.search.t >= this.search.dur) {
           const t = this.search.target; this.search = null;
           if (t.type === 'bldg' && t.o.state === 'shuttered') { t.o.state = 'opened'; this.noise(p.x, p.y, 35); SND.play('slam'); this.say('…쾅. 너무 컸다. 누가 들었을까.'); }
-          if (t.type === 'bldg' && this.map.rooms) enterBuilding(this, t.o);
+          if (t.type === 'pry') pryDone(this, t);
+          else if (t.type === 'bldg' && this.map.rooms) enterBuilding(this, t.o, t.door);
           else if (t.type === 'prop' || t.type === 'bldg') { t.o.searched = true; spillLoot(this, t); }
           else this.openContainer(t);
         }
@@ -564,7 +565,7 @@ class SolitudeGame {
         else if (label === '여기를 캠프로 삼기') { if (this.camp() && !this.ui.confirmCamp) { this.ui.confirmCamp = this.realTime; { this.say('여기로 옮길까…'); this.toast('캠프를 이 집으로 옮기려면 한 번 더 E.'); }; } else { this.ui.confirmCamp = null; this.moveBase(this.inside.b); } }
         else if (label.startsWith('침대')) this.say('아직 해가 있다. 눕기엔 아깝다.');
         else if (label.startsWith('셔터가')) { this.say('셔터가 내려져 있다. 꿈쩍도 안 한다.'); this.toast('쇠파이프나 망치가 있으면 셔터를 비틀어 열 수 있다.'); }
-        else if (label.startsWith('들어가기') || label === '캠프로 들어가기') enterBuilding(this, t.o);
+        else if (label.startsWith('들어가기') || label === '캠프로 들어가기') enterBuilding(this, t.o, t.door);
         else {
           let dur = searchDuration(t);
           if (t.type === 'bldg' && t.o.state === 'shuttered') dur = this.shutterTool() === 'hammer' ? CONFIG.shutterHammer : CONFIG.shutterPipe;
@@ -729,7 +730,7 @@ function drawSleepScreen(game, g) {
 }
 function lerpColor(a, b, k) { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], clamp(k, 0, 1)))).join(',')})`; }
 const MORNING_LINES = ['…아침이다. 살아 있다.', '새소리. 그거 하나는 여전하네.', '눈 떴다. 오늘 할 일부터.', '아침 공기가 차다. 정신이 든다.', '또 아침. 다행이다, 아마도.'];
-const PLACE_FIRST = { bital: '비탈길에 집들이 다닥다닥. 다들 이 계단을 매일 오르내렸겠지.', villachon: '빌라촌. 베란다마다 빨래가 그대로 걸려 있다.', sijang: '시장이다. 천막 아래 좌판이 그대로다. 냄새는… 상상에 맡기자.', jungang: '중앙대로. 차선이 이렇게 넓었나. 차가 없으니 바다 같다.', gaecheon: '물소리. 개천이 아직 흐른다.', gongwon: '공원. 그네가 바람에 혼자 흔들린다.', haneulsan: '산 냄새. 저 위가 내가 나온 곳이다.' };
+const PLACE_FIRST = { bital: '비탈길에 집들이 다닥다닥. 다들 이 계단을 매일 오르내렸겠지.', villachon: '빌라촌. 베란다마다 빨래가 그대로 걸려 있다.', sijang: '시장이다. 천막 아래 좌판이 그대로다. 냄새는… 상상에 맡기자.', jungang: '중앙대로. 차선이 이렇게 넓었나. 차가 없으니 바다 같다.', danji: '아파트 단지. 베란다마다 빨래가 그대로다. 수천 명이 살던 곳인데, 놀이터 그네만 삐걱인다.', gaecheon: '물소리. 개천이 아직 흐른다.', gongwon: '공원. 그네가 바람에 혼자 흔들린다.', haneulsan: '산 냄새. 저 위가 내가 나온 곳이다.' };
 const TRACE_LINES = {
   trace_table: ['식탁 위에 숟가락이 그대로 놓여 있다.', '이 집 사람들은 저녁을 먹다 말았구나.'],
   trace_laundry: ['빨래가 그대로 걸려 있다. 바랬다.', '누군가 걷으러 올 줄 알았겠지.'],

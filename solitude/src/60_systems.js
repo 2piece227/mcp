@@ -27,6 +27,7 @@ function findInteractable(game) {
   for (const b of m.buildings) {
     if (!b.enterable || game.inside || b.packed) continue;
     if (Math.abs(b.x + b.w / 2 - p.x) > 30 || Math.abs(b.y + b.d - p.y) > 4) continue;
+    if (b.doors) { b.doors.forEach((f, i) => { const dx = b.x + b.w * f; consider({ type: 'bldg', o: b, x: dx, y: b.y + b.d, door: i }, dx, b.y + b.d + 0.4); }); continue; } // 판상형 아파트: 라인마다 출입구
     consider({ type: 'bldg', o: b, x: b.x + b.w / 2, y: b.y + b.d }, b.x + b.w / 2, b.y + b.d + 0.4);
   }
   for (const pr of game.nearbyProps) if (pr.kind === 'furn' && pr.furn === 'bedf') { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy + 0.35); }
@@ -40,6 +41,7 @@ function findInteractable(game) {
 }
 
 function interactLabel(game, t) {
+  if (t.type === 'pry') return '문 비트는 중';
   if (t.type === 'drop') return dropLabel(t.o);
   if (t.type === 'cat') return catLabel(game);
   if (t.type === 'obj') return objectLabel(game, t.o);
@@ -47,7 +49,7 @@ function interactLabel(game, t) {
   if (t.type === 'sky') return '하늘 보기';
   if (t.type === 'prop' && t.o.furn === 'bedf') return game.canSleep() ? '잠자기' : game.inside && game.inside.b !== game.camp() && CAMP_KINDS.includes(game.inside.b.kind) ? '여기를 캠프로 삼기' : '침대 (21시부터)';
   if (t.type === 'prop' && t.o.act === 'roomlink') return linkLabel(game, t.o.link);
-  if (t.type === 'prop' && t.o.act === 'roomexit') return game.inside && game.inside.stack.length ? (game.inside.b.roomType === 'villa' ? '계단실로 나가기' : '나가기') : '밖으로 나가기';
+  if (t.type === 'prop' && t.o.act === 'roomexit') return game.inside && game.inside.stack.length ? (game.inside.type === 'apthall' ? '아래층으로 내려가기' : game.inside.b.roomType === 'villa' || game.inside.b.roomType === 'aptslab' ? '계단실로 나가기' : '나가기') : '밖으로 나가기';
   if (t.type === 'prop' && t.o.act) return t.o.actLabel;
   if (t.type === 'prop') return t.o.searched ? '다시 열기' : '뒤지기';
   const b = t.o;

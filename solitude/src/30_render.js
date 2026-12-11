@@ -498,6 +498,12 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       if (hash2(p.x | 0, p.y | 0, 5) > 0.4) { ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0 + Math.round(w * 0.3), y1, Math.round(P * 1.4), Math.round(face * 0.7)); } // 덩굴
       break;
     }
+    case 'notice': { // 아파트 1층 게시판: 코르크판에 공고문 몇 장
+      const hh = Math.round(P * 1.0), top = y1 - Math.round(P * 1.7);
+      ctx.fillStyle = '#5a4a36'; ctx.fillRect(x0 - u, top - u, w + u * 2, hh + u * 2); ctx.fillStyle = '#b08a5a'; ctx.fillRect(x0, top, w, hh);
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = ['#efe8d6', '#f4e2a0', '#dfe8ef'][i]; ctx.fillRect(x0 + Math.round(w * (0.08 + i * 0.31)), top + Math.round(hh * (0.15 + (i % 2) * 0.2)), Math.round(w * 0.26), Math.round(hh * 0.55)); }
+      break;
+    }
     case 'gapwall': { // 집과 집 사이 시멘트 담 (위에 깨진 기와 한 줄)
       const hh = Math.round(P * (p.hgt || 1.8));
       ctx.fillStyle = '#8f8a80'; ctx.fillRect(x0, y1 - hh, w, hh);

@@ -98,6 +98,8 @@ function introAct(game, o) {
       guide(game, '좋아요. 통조림은 Tab 가방에서 바로 먹을 수 있어요. 이제 화살표를 따라 비상구로 나가요.', 'WASD 이동 · E 열기');
       return;
     }
+    case 'aptelev': { SND.play('click'); const f = (game.inside && game.inside.floor) || 1;
+      game.say(['버튼을 눌러도 불이 안 들어온다. 계단이다.', `층 표시등이 꺼져 있다. 마지막으로 멈춘 층은… 모르겠다.`, '문틈으로 깜깜한 승강로가 보인다. 바람 소리만 올라온다.'][f % 3]); return; }
     case 'elevator': game.say(game.lantern.have ? '버튼을 눌러도 아무 반응이 없다. 전기가 끊겼다.' : '어두워서 잘 보이지 않는다.'); SND.play('click'); return;
     case 'labexit':
       if (!game.lantern.have) { game.say('너무 어둡다. 저기 빛나는 것부터…'); return; }
