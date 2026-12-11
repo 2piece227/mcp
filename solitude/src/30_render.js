@@ -750,6 +750,7 @@ function drawVecGround(g, m, x0, y0, B, P) {
   for (let ty = 0; ty < B; ty++) for (let tx = 0; tx < B; tx++) {
     const x = x0 + tx, y = y0 + ty; if (x >= m.W || y >= m.H) continue;
     const gt = m.ground[y * m.W + x]; if (gt !== 12 && gt !== 4 && gt !== 7) continue;
+    if (m.town && x >= m.town.x1) continue; // 동네 바깥(실내 방 자리)에는 풀숲 얼룩을 번지게 하지 않는다
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const n = m.ground[(y + dy) * m.W + x + dx]; if (n === gt || n == null) continue;
       g.fillStyle = pat(VG_GROUND[gt]); const h = hash2(x, y, dx * 3 + dy);
@@ -791,7 +792,7 @@ function drawVecGround(g, m, x0, y0, B, P) {
   // 3) 개천: 물가 돌 + 물결
   if (m.stream) {
     const S = m.stream;
-    for (let x = x0 - 1; x < x0 + B + 1; x++) {
+    for (let x = x0 - 1; x < Math.min(x0 + B + 1, m.town ? m.town.x1 : m.W); x++) {
       const c = S.y(x + 0.5);
       if (c + S.half + 1 < y0 || c - S.half - 1 > y0 + B) continue;
       g.fillStyle = '#6f6a5e'; g.fillRect(x * P, (c - S.half - 0.35) * P, P + 1, 0.35 * P); g.fillRect(x * P, (c + S.half) * P, P + 1, 0.35 * P);
@@ -799,8 +800,9 @@ function drawVecGround(g, m, x0, y0, B, P) {
     }
   }
   // 3b) 철길: 자갈 둑 + 침목 + 레일 두 줄 (건널목은 고무 판)
-  if (m.rail && y0 * 1 < m.rail.y1 + 1 && (y0 + B) > m.rail.y0 - 1) {
-    const R = m.rail, xa = x0 - 1, xb = x0 + B + 1;
+  const railX1 = m.town ? m.town.x1 : m.W; // 철길은 동네 안에만 (동쪽 바깥은 실내 방들이 놓인 자리)
+  if (m.rail && x0 < railX1 && y0 < m.rail.y1 + 1 && (y0 + B) > m.rail.y0 - 1) {
+    const R = m.rail, xa = x0 - 1, xb = Math.min(x0 + B + 1, railX1);
     g.fillStyle = vgPattern(g, 'rubble', 64, VG_PAINT.rubble); g.fillRect(xa * P, (R.y0 + 0.6) * P, (xb - xa) * P, (R.y1 - R.y0 - 1.2) * P);
     for (const ty of [R.y0 + 1.5, R.y0 + 3.7]) {
       for (let x = Math.floor(xa); x < xb; x += 0.6) { g.fillStyle = hash2(x * 10 | 0, ty | 0, 3) < 0.5 ? '#4a3d30' : '#54453a'; g.fillRect(x * P, (ty - 0.2) * P, 0.32 * P, 1.85 * P); }
