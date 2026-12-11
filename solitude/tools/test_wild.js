@@ -30,7 +30,7 @@ const SP = process.argv[2] || '.';
   console.log('passers', await p.evaluate(() => game.wild.passers.length));
   await p.screenshot({ path: SP + '/wild_pack.png' });
   // 집 안 쥐
-  await p.evaluate(() => { const t = game.map.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === 'home'); t.state = 'looted'; enterBuilding(game, t); });
+  await p.evaluate(() => { const t = game.map.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === 'home') || game.map.buildings.find(b => b.enterable && !b.isBase && ['oldhouse', 'banjiha', 'house1f'].includes(roomTypeOf(b))); t.state = 'looted'; enterBuilding(game, t); });
   await p.waitForTimeout(1500);
   console.log('rats', await p.evaluate(() => game.wild.rats.length));
   console.log('errors', errs.length ? errs : 'none');

@@ -71,7 +71,7 @@ function objectLabel(game, o) {
   switch (o.kind) {
     case 'campfire':
       if (!o.lit && o.ash > 0) return `숯 줍기 (${o.ash})`;
-      if (!o.lit) return game.bag.has('lighter') ? '불 붙이기' : '라이터가 필요하다';
+      if (!o.lit) return !game.bag.has('lighter') ? '라이터가 필요하다' : o.fuel > 0.1 ? '불 붙이기' : game.bag.has('wood') ? '나무 넣고 불 붙이기' : '태울 나무가 없다';
       if (held && held.id === 'dirty') return '물 끓이기';
       if (held && COOK[held.id]) return COOK[held.id].label;
       return game.bag.has('wood') ? '나무 넣기' : '몸 녹이는 중';
@@ -94,7 +94,12 @@ function useObject(game, o) {
   switch (o.kind) {
     case 'campfire':
       if (!o.lit && o.ash > 0) { const k = game.bag.add('charcoal', o.ash); o.ash -= k; game.toast(k ? `숯 ${k}개를 주웠다.` : '가방에 자리가 없다.'); return; }
-      if (!o.lit) { if (game.bag.has('lighter')) { o.lit = true; SND.play('fire'); game.say('불이 붙었다.'); } else game.say('라이터가 있어야 한다.'); return; }
+      if (!o.lit) { // 다 타서 꺼진 불은 나무를 하나 넣어야 다시 붙는다
+        if (!game.bag.has('lighter')) { game.say('라이터가 있어야 한다.'); return; }
+        if (o.fuel <= 0.1) { if (!game.bag.takeId('wood', 1)) { game.say('태울 게 없다. 나무가 있어야 한다.'); return; } o.fuel = CONFIG.fireHoursPerWood; }
+        if (game.today === 'rain' && !underShelter(game, o.x, o.y)) { game.say('비 때문에 붙지 않는다. 지붕이 있어야 한다.'); return; }
+        o.lit = true; SND.play('fire'); game.say('불이 붙었다.'); return;
+      }
       if (held && held.id === 'dirty') { game.bag.take(hi, 1); o.boil++; game.toast('물을 끓인다. (30분)'); return; }
       if (held && COOK[held.id]) {
         const out = COOK[held.id].out;
@@ -147,7 +152,36 @@ function objectsMorning(game, ended) {
   }
 }
 
+// 만든 물건 그림 (PixelLab). 상태에 따라 그림이 맞지 않으면(빈 건조대·빈 장작더미) 예전 그림으로 그린다
+const OBJ_SPR_H = { workbench: 1.0, campfire: 0.5, storage: 0.9, bed: 0.3, collector: 1.0, woodpile: 1.3, chair: 1.3, radio: 0.9, rack: 1.4, filter: 1.6, tower: 6.8 };
+function drawObjSprite(ctx, o, sx, sy, P, game) {
+  const H = OBJ_SPR_H[o.kind], s = H && SPRITES['ob_' + o.kind]; if (!s || !s.ready) return false;
+  if (o.kind === 'rack' && !((o.fish || []).length + (o.dried || 0))) return false;
+  if (o.kind === 'woodpile' && !(o.wood > 0)) return false;
+  const r = objRect(o); if (!r) return false;
+  const rock = o.kind === 'chair' && game.sitting && game.sitting.o === o ? Math.sin(game.realTime * 2.2) * P * 0.05 : 0;
+  ctx.save(); if (rock) ctx.translate(0, rock);
+  drawFurnSprite(ctx, { x: r.x, y: r.y, w: r.w, h: r.d, hgt: H }, s, sx, sy, P);
+  ctx.restore();
+  const x = sx(o.x), y = sy(o.y);
+  if (o.kind === 'campfire') {
+    if (o.lit && o.fuel > 0) drawFlame(ctx, x, y - P * 0.28, P, game.realTime, 1);
+    else if (o.ash > 0) { ctx.fillStyle = 'rgba(200,90,40,0.6)'; for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(x - P * 0.2 + i * P * 0.18), Math.round(y - P * 0.3), 2, 2); }
+  }
+  if (o.kind === 'radio' && o.on) { ctx.fillStyle = 'rgba(240,220,160,0.75)'; const k = (game.realTime * 1.5) % 1; ctx.fillRect(x + P * 0.4 + k * P * 0.5, y - P * (1.0 + k * 0.5), 2, 2); }
+  if (o.kind === 'filter' && o.dirty > 0 && Math.sin(game.realTime * 6) > 0.6) { ctx.fillStyle = '#a0c0d0'; ctx.fillRect(x - 1, y - P * 0.6, 2, 3); }
+  return true;
+}
+// 일렁이는 불꽃: 바깥(주황)·속(노랑) 혀 몇 갈래 + 튀는 불티
+function drawFlame(ctx, x, y, P, t, k) {
+  const tongue = (cx, w, h, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.quadraticCurveTo(cx - w * 0.6, y - h * 0.5, cx + Math.sin(t * 9 + cx) * w * 0.4, y - h); ctx.quadraticCurveTo(cx + w * 0.6, y - h * 0.5, cx + w, y); ctx.fill(); };
+  for (const [dx, ph] of [[-0.18, 0], [0.18, 1.7], [0, 3.1]]) tongue(x + dx * P * k, P * 0.2 * k, P * k * (0.75 + Math.sin(t * 11 + ph) * 0.15 + (dx ? 0 : 0.25)), '#e07a30');
+  for (const [dx, ph] of [[-0.08, 0.5], [0.08, 2.2]]) tongue(x + dx * P * k, P * 0.12 * k, P * k * (0.5 + Math.sin(t * 13 + ph) * 0.12), '#f6c860');
+  ctx.fillStyle = '#fff0b0'; ctx.fillRect(Math.round(x - P * 0.05 * k), Math.round(y - P * 0.22 * k), Math.max(2, P * 0.1 * k), Math.max(2, P * 0.12 * k));
+  for (let i = 0; i < 3; i++) { const q = (t * 0.8 + i * 0.37) % 1; ctx.fillStyle = `rgba(255,180,80,${1 - q})`; ctx.fillRect(Math.round(x + Math.sin(t * 3 + i * 2) * P * 0.25 * k), Math.round(y - P * k * (0.6 + q * 1.1)), 2, 2); }
+}
 function drawObject(ctx, o, sx, sy, P, game) {
+  if (drawObjSprite(ctx, o, sx, sy, P, game)) return;
   if (drawBuildPiece(ctx, o, sx, sy, P, game)) return;
   const x = sx(o.x), y = sy(o.y);
   ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x, y, P * 0.55, P * 0.18, 0, 0, 6.283); ctx.fill();

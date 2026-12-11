@@ -1,0 +1,11 @@
+workbench 593c41f7-dd92-49a2-ae8a-e88ce9ca569c
+storage dac615e1-0eb0-4c26-84ec-6935d7d14bfd
+woodpile c32c35fa-5d85-44ca-9bd5-533bc8034d1e
+campfire ddc03a74-1a7c-4a62-8ca0-fd7e820ec9fc
+bed bd3e20fc-788c-4b9f-8ec6-1eca59c60d40
+collector 69039d4d-490e-4911-8335-ee3614a7eb9d
+chair f43487ed-dff3-444e-9ebb-a4bdf25a9148
+radio d7abaa5d-ce45-41b9-82bc-db403bcd7e6a
+rack 44b57cda-7164-46a9-aeb5-b82b25f9d4a2
+filter 08d7e06f-513e-4c1d-afd2-ed2d882a094a
+tower e9310f7c-c089-4ae5-aaf8-9091db3b23bc

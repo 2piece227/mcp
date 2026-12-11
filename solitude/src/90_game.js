@@ -561,6 +561,16 @@ class SolitudeGame {
     lifeUpdate(this, dt);
     this.animals.update(dt); this.player.swingFx = this.swingFx;
     tickUse(this, dt);
+    // 불에 닿으면 덴다: 피가 깎이고 한 발 밀려난다
+    this.burnCool = Math.max(0, (this.burnCool || 0) - dt);
+    for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0 && objHere(this, o)) {
+      const dx = p.x - o.x, dy = p.y - (o.y - 0.15), d = Math.hypot(dx, dy);
+      if (d < 0.5 && this.burnCool <= 0) {
+        this.burnCool = 0.8; this.hurt(7, '앗, 뜨거워! 불에 데었다.'); this.shake = Math.max(this.shake || 0, 0.25);
+        const ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 1;
+        for (const k of [0.75, 0.6]) { const nx = o.x + ux * k, ny = o.y - 0.15 + uy * k; if (!p.collides(this.map, nx, ny)) { p.x = nx; p.y = ny; break; } }
+      }
+    }
     p.action = this.search ? 'search' : this.using ? (SPRITES.player && SPRITES.player.meta.anims.eat ? 'eat' : null) : null; p.actT = (this.search || this.using) ? (p.actT || 0) + dt : 0;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     // 소리: 발소리, 뒤지는 소리, 환경음, 정신력에 따른 먹먹함과 환청
