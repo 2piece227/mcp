@@ -156,13 +156,14 @@ class Hud {
       }
     }
     // 안내 문구 (아래 가운데, 약 7초)
-    if (game.hint && (game.hint.sticky || game.realTime - game.hint.t0 < 7)) {
+    if (game.hint && !game.tutPanel && (game.hint.sticky || game.realTime - game.hint.t0 < 7)) {
       const a = game.hint.sticky ? 1 : Math.min(1, (7 - (game.realTime - game.hint.t0)) / 0.8);
       g.globalAlpha = a; g.font = `400 18px ${UI_FONT_BODY}`;
       const w = g.measureText(game.hint.text).width + 40;
       panel(g, 960 - w / 2, 20, w, 40); // 위 가운데 (아래는 대화 상자 자리)
       g.fillStyle = UI.text; g.textAlign = 'center'; g.fillText(game.hint.text, 960, 30); g.textAlign = 'left'; g.globalAlpha = 1;
     }
+    drawTutPanel(game, g);
     drawStargaze(game, g);
     drawToasts(game, g);
     if (game.ui.open === 'map') drawBigMap(game, g);

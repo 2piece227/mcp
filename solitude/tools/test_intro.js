@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const S = process.argv[2] || '.'; const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto('file://' + process.cwd() + '/web/index.html?seed=42&intro'); await p.evaluate(() => localStorage.clear());
-  const st = () => p.evaluate(() => ({ phase: game.intro && game.intro.phase, step: game.tut && game.tut.step, x: +game.player.x.toFixed(1), y: +game.player.y.toFixed(1), clock: game.clockText(), target: game.target && (game.target.o.actLabel || game.target.o.label || game.target.type), bag: game.bag.slots.filter(Boolean).map(s => s.id + s.n).join(','), dlg: game.dlg.cur && game.dlg.cur.kind + ':' + game.dlg.cur.text, mark: game.tut && game.tut.mark && game.tut.mark.label }));
+  const st = () => p.evaluate(() => ({ phase: game.intro && game.intro.phase, step: game.tut && game.tut.step, x: +game.player.x.toFixed(1), y: +game.player.y.toFixed(1), clock: game.clockText(), target: game.target && (game.target.o.actLabel || game.target.o.label || game.target.type), bag: game.bag.slots.filter(Boolean).map(s => s.id + s.n).join(','), dlg: game.dlg.cur && game.dlg.cur.kind + ':' + game.dlg.cur.text, panel: game.tutPanel && game.tutPanel.n + ' ' + game.tutPanel.title, mark: game.tut && game.tut.mark && game.tut.mark.label }));
   const tp = (x, y) => p.evaluate(([x, y]) => { game.player.x = x; game.player.y = y; game.player.dir = 'north'; }, [x, y]);
   const E = async () => { await p.keyboard.press('KeyE'); await p.waitForTimeout(500); };
   const log = async (n, shot) => { const s = await st(); console.log(n, JSON.stringify(s)); if (shot) await p.screenshot({ path: `${S}/in_${n}.png` }); return s; };
@@ -26,8 +26,8 @@ const { chromium } = require('playwright');
   // 약수터까지는 진짜로 걸어 본다 (길이 막혀 있으면 여기서 걸린다)
   const sp = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'spring'); return [o.x + o.w / 2, o.iy + 0.2]; });
   for (let i = 0; i < 600; i++) { const s = await p.evaluate(() => ({ x: game.player.x, y: game.player.y })); const dx = sp[0] - s.x, dy = sp[1] - s.y; if (Math.hypot(dx, dy) < 0.6) break; const keys = []; if (dx > 0.3) keys.push('KeyD'); if (dx < -0.3) keys.push('KeyA'); if (dy > 0.3) keys.push('KeyS'); if (dy < -0.3) keys.push('KeyW'); for (const k of keys) await p.keyboard.down(k); await p.waitForTimeout(50); for (const k of keys) await p.keyboard.up(k); }
-  await log('at_spring', 1); await E(); await p.waitForTimeout(500); await log('close', 1);
-  await p.waitForTimeout(1900); await log('title0', 1); await p.waitForTimeout(2500); await log('title', 1);
+  await log('at_spring', 1); await E(); await p.waitForTimeout(500); await log('drink', 1); await p.waitForTimeout(3300); await log('close_a', 1); await p.waitForTimeout(1300); await log('close', 1);
+  await p.waitForTimeout(1700); await log('title0', 1); await p.waitForTimeout(2500); await log('title', 1);
   await p.waitForTimeout(5000); await log('after', 1); await p.waitForTimeout(2500); await log('after2', 1);
   const fh = await p.evaluate(() => { const f = game.map.firstHouse; return [f.x + f.w / 2, f.y + f.d + 2.5]; });
   await tp(fh[0], fh[1] + 6); await p.waitForTimeout(400); await log('house_arrow', 1);

@@ -373,6 +373,8 @@ function buildFixedMap(seed) {
   street('blvd', -1, 9, 92, 196); street('blvd', 1, 9, 96, 196);
   street('ave', -1, 10, 8, 290); street('ring', 1, 11, 10, 290); street('side', 1, 10, 60, 150);
 
+  // 도시 테두리: 보이지 않는 벽 (길 끝·개천 끝으로 지도 밖이나 동쪽 방 틀 쪽으로 빠져나가지 못하게)
+  for (const [x, y, w, h] of [[0, 0, 2, TH + 6], [TW - 2, 0, 8, H], [0, 0, TW, 2.5], [0, TH, TW, H - TH]]) props.push({ kind: 'edge', invisible: true, x, y, w, h, hgt: 0, solid: true });
   const start = { x: LAB.exitTo.x, y: LAB.exitTo.y };
   const rooms = addInteriorRooms({ rect, add, G }); // 건물 안 (동쪽 숲 속 방 틀)
   const map = { W, H, ground, regions, buildings, props, start, base: null, startRegion: regions[0], riverY: x => STREAM.y(x), bridges, tunnels: [], G, fixed: true, lab: LAB, rooms,

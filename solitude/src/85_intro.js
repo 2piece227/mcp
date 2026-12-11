@@ -4,7 +4,8 @@
 // phase: lab(시간 멈춤) → outside → close(조여 닫힘) → title(입력 잠김, 카메라가 도시를 비춘다) → done
 // 안내는 두 갈래: 대화 상자의 '안내'(친절한 말투, 무엇을 할지) + 화면 위 화살표(어디로 갈지). 혼잣말은 따로.
 const INTRO_TITLE_SEC = 8;    // 타이틀 연출 길이(실제 초)
-const INTRO_CLOSE_SEC = 1.6;  // 클로즈 아웃 길이
+const INTRO_CLOSE_SEC = 2.6;  // 클로즈 아웃 길이
+const INTRO_DRINK_SEC = 3.6;  // 물을 마시고 숨 돌리는 시간 (카메라가 천천히 다가간다)
 const INTRO_VIEW = { x: 150, y: 112 }; const INTRO_ZOOM = 0.28; // 타이틀 때 카메라가 내려다보는 곳 (도시 가운데)
 
 function introStart(game) {
@@ -21,17 +22,52 @@ function introStart(game) {
   game.tut = { step: 'flash', mark: null };
 }
 // 안내: 대화 상자에 '안내'로, 화면 위에는 짧게 조작키를 붙여 둔다
+// 튜토리얼 패널 (2026-12-11): 화면 위 가운데 큰 카드. 단계가 끝날 때까지 계속 떠 있다. 대화 상자는 혼잣말 몫.
+const TUT_STEPS = ['flash', 'bottle', 'exit', 'spring', 'house', 'search', 'pick', 'claim', 'bench', 'fire'];
+const TUT_TITLE = { flash: '손전등을 줍자', bottle: '빈 병 챙기기', exit: '밖으로', spring: '약수터에서 물 마시기', house: '빈집 찾기', search: '집 안 뒤지기', pick: '물건 줍기', claim: '캠프 정하기', bench: '작업대 놓기', fire: '모닥불 피우기', end: '준비 끝' };
 function guide(game, text, keys) {
-  const d = game.dlg; // 새 안내가 오면 지난 안내는 접는다
-  if (d) { d.queue = d.queue.filter(q => q.kind !== 'guide'); if (d.cur && d.cur.kind === 'guide') d.cur = null; }
-  dlgPush(game, text, 'guide');
-  game.hint = keys ? { text: keys, t0: game.realTime, sticky: true, tut: true } : null;
+  const step = game.tut ? game.tut.step : 'end', i = TUT_STEPS.indexOf(step);
+  const same = game.tutPanel && game.tutPanel.step === step;
+  game.tutPanel = { step, title: TUT_TITLE[step] || '', text, keys: keys || '', n: i >= 0 ? i + 1 : TUT_STEPS.length, t0: same ? game.tutPanel.t0 : game.realTime, tUpd: game.realTime, until: step === 'end' ? game.realTime + 16 : null };
+  if (!same) SND.play('chime');
+  if (game.hint && game.hint.tut) game.hint = null;
+}
+function drawTutPanel(game, g) {
+  const P = game.tutPanel; if (!P || game.cards || game.sleeping || game.ui.open === 'map') return;
+  if (introActive(game) && (game.intro.phase === 'title' || game.intro.phase === 'close' || game.intro.phase === 'drink')) return;
+  const now = game.realTime; if (P.until && now > P.until) { game.tutPanel = null; return; }
+  const age = now - P.t0, pop = Math.min(1, age / 0.35), fadeOut = P.until ? clamp((P.until - now) / 1, 0, 1) : 1;
+  const W = game.inside ? 470 : 900, x = game.inside ? 24 : 960 - W / 2, y = 24 - (1 - smooth(pop)) * 30; // 집 안: 방을 가리지 않게 왼쪽 위
+  g.save(); g.globalAlpha = smooth(pop) * fadeOut; g.font = `400 26px ${UI_FONT_BODY}`;
+  const lines = wrapLines(g, P.text, W - 80), H = 96 + lines.length * 36 + (P.keys ? 62 : 8);
+  // 새 단계: 테두리가 몇 번 반짝인다
+  const glow = age < 2.4 ? 0.5 + 0.5 * Math.sin(age * 9) : 0;
+  g.fillStyle = 'rgba(14,22,17,0.94)'; roundRect(g, x, y, W, H, 14); g.fill();
+  g.lineWidth = 3; g.strokeStyle = `rgba(127,196,154,${0.55 + glow * 0.45})`; g.stroke();
+  if (glow) { g.shadowColor = '#7fc49a'; g.shadowBlur = 24 * glow; g.stroke(); g.shadowBlur = 0; }
+  g.textBaseline = 'top'; g.textAlign = 'left';
+  g.fillStyle = '#7fc49a'; g.font = `700 18px ${UI_FONT_BODY}`; g.fillText(P.step === 'end' ? '튜토리얼 완료' : `튜토리얼  ${P.n} / ${TUT_STEPS.length}`, x + 40, y + 22);
+  g.fillStyle = '#f2f6ef'; g.font = `700 32px ${UI_FONT_TITLE}`; g.fillText(P.title, x + 40, y + 46);
+  g.fillStyle = '#d4ecd9'; g.font = `400 26px ${UI_FONT_BODY}`; lines.forEach((ln, i) => g.fillText(ln, x + 40, y + 96 + i * 36));
+  if (P.keys) { // 키캡
+    let kx = x + 40; const ky = y + 96 + lines.length * 36 + 12;
+    for (const seg of P.keys.split(' · ')) {
+      const sp = seg.indexOf(' '), key = sp > 0 ? seg.slice(0, sp) : seg, label = sp > 0 ? seg.slice(sp + 1) : '';
+      g.font = `700 20px ${UI_FONT_BODY}`; const kw = Math.max(40, g.measureText(key).width + 22);
+      g.fillStyle = '#e8e2d0'; roundRect(g, kx, ky, kw, 36, 6); g.fill(); g.fillStyle = '#9a9484'; g.fillRect(kx + 3, ky + 31, kw - 6, 3);
+      g.fillStyle = '#1a1814'; g.textAlign = 'center'; g.fillText(key, kx + kw / 2, ky + 7); g.textAlign = 'left'; kx += kw + 10;
+      if (label) { g.fillStyle = '#c9d8cc'; g.font = `400 20px ${UI_FONT_BODY}`; g.fillText(label, kx, ky + 7); kx += g.measureText(label).width + 26; }
+    }
+  }
+  // 단계가 길어지면 (25초) '여기예요' 하고 한 번 더 조른다
+  if (game.tut && game.tut.mark && !game.inside && now - P.tUpd > 25 && Math.sin(now * 4) > 0) { g.fillStyle = '#ffd890'; g.font = `700 20px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('화살표를 따라가요 ▶', x + W - 30, y + 24); }
+  g.restore();
 }
 function tutMark(game, o, label) { if (game.tut) game.tut.mark = o ? { x: o.x + (o.w || 0) / 2, y: o.y + (o.h || o.d || 0), label } : null; }
 function labProp(game, act) { return game.map.props.find(p => p.act === act && !p.gone); }
 function introActive(game) { return !!game.intro && game.intro.phase !== 'done'; }
 function inLab(game) { const L = game.map.lab, p = game.player; return !!L && p.x >= L.x0 - 1 && p.x <= L.x1 + 1 && p.y >= L.y0 - 1 && p.y <= L.y1 + 1; }
-function introTimeFrozen(game) { return !!game.intro && (game.intro.phase === 'lab' || game.intro.phase === 'close' || game.intro.phase === 'title'); }
+function introTimeFrozen(game) { return !!game.intro && (game.intro.phase === 'lab' || game.intro.phase === 'drink' || game.intro.phase === 'close' || game.intro.phase === 'title'); }
 
 // 연구소·철문 소품의 상호작용 (E)
 function introAct(game, o) {
@@ -104,6 +140,12 @@ function introUpdate(game, dt) {
     }
     return false;
   }
+  if (I.phase === 'drink') { // 마시고 숨 돌리기: 잠깐 서서, 내려다본다
+    game.player.moving = false;
+    if (!I.drinkSaid && I.t > 1.8) { I.drinkSaid = true; game.say('…이제 좀 살겠다. 근데 여긴 어디지.'); }
+    if (I.t >= INTRO_DRINK_SEC) { I.phase = 'close'; I.t = 0; }
+    return true;
+  }
   if (I.phase === 'close') { // 클로즈 아웃: 화면이 동그랗게 조여 닫힌다
     game.player.moving = false;
     if (I.t >= INTRO_CLOSE_SEC + 0.6) { I.phase = 'title'; I.t = 0; SND.play('title'); dlgClear(game); }
@@ -126,7 +168,12 @@ function introUpdate(game, dt) {
 
 // 카메라 (game.update의 카메라 계산 뒤에 덮어쓴다)
 function introCamera(game) {
-  const I = game.intro; if (!I || I.phase !== 'title') return;
+  const I = game.intro; if (!I) return;
+  if (I.phase === 'drink' || I.phase === 'close') { // 천천히 주인공에게 다가간다
+    const k = I.phase === 'drink' ? smooth(I.t / INTRO_DRINK_SEC) : 1;
+    game.cam.zoom = CONFIG.zoomDefault * (1 + 0.35 * k); game.cam.x = game.player.x; game.cam.y = game.player.y - 0.9; return;
+  }
+  if (I.phase !== 'title') return;
   // 검은 화면이 걷히면 이미 도시 위: 천천히 옆으로 흘러간다 (끝은 다시 검게 → 주인공에게)
   const t = I.t;
   game.cam.zoom = INTRO_ZOOM + t * 0.004;
@@ -167,9 +214,9 @@ function introDrawUI(game, g) {
   if (I.phase === 'close') {
     const v = game.view, k2 = 1920 / CONFIG.viewW, p = game.player;
     const cx = v ? (p.x - v.left) * v.P * k2 : 960, cy = v ? (p.y - 0.9 - v.top) * v.P * k2 : 540;
-    const r = 1200 * (1 - smooth(I.t / INTRO_CLOSE_SEC));
+    const t = I.t, r = t < 1.5 ? lerp(1200, 120, smooth(t / 1.5)) : t < 2.0 ? 120 : lerp(120, 0, smooth((t - 2.0) / (INTRO_CLOSE_SEC - 2.0))); // 주인공만 남기고 조였다가, 잠깐 멈춘 뒤 닫힌다
     g.save(); g.fillStyle = '#000'; g.beginPath(); g.rect(0, 0, 1920, 1080);
-    if (r > 1) g.arc(cx, cy, r, 0, 6.283, true);
+    if (r > 1) { g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, Math.PI * 2); } // evenodd라 방향 상관없이 구멍 (반시계 0→6.283은 거의 0도짜리 호가 된다)
     g.fill('evenodd'); g.restore();
     return;
   }
@@ -203,8 +250,8 @@ function springAct(game, o) {
     SND.play('drink'); game.stats.thirst = Math.min(100, game.stats.thirst + 45);
     game.bag.add('water', 1); // 한 병 더 받아 둔다
     game.say('…차다. 살 것 같다.');
-    game.hint = null; tutMark(game, null); game.tut.step = 'title';
-    I.phase = 'close'; I.t = 0;
+    game.hint = null; tutMark(game, null); game.tut.step = 'title'; game.tutPanel = null;
+    I.phase = 'drink'; I.t = 0; game.player.moving = false;
     return;
   }
   if (game.season && game.season() === 'winter' && game.today === 'cold') { game.say('약수가 얼어붙었다.'); return; }

@@ -51,7 +51,7 @@ class SolitudeGame {
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
     this.mode = 'play';
     this.hint = null; this.hintsShown = new Set();
-    this.intro = null; this.tut = null; this.shake = 0;
+    this.intro = null; this.tut = null; this.tutPanel = null; this.shake = 0;
     if (!loading) {
       this.say('…아침이다.'); this.showHint('start');
     }

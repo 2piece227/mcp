@@ -155,7 +155,7 @@ function drawCraftTab(game, g, x0, y0, W, H) {
     drawEntryIcon(g, game, e, dx, gy + 10, 120);
     g.fillStyle = UI.text; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(e.name, dx + 132, gy + 24);
     g.fillStyle = UI.dim; g.font = `400 15px ${UI_FONT_BODY}`;
-    g.fillText(e.B ? (e.bench ? '짓기(B) · 작업대 곁에서' : '짓기(B) · 밖 어디서든') : e.bench ? '작업대 앞에서' : '가방에서 바로', dx + 132, gy + 66);
+    g.fillText(e.B ? (INDOOR.has(e.B.id) ? '짓기(B) · 캠프 집 안' : '짓기(B) · 캠프 현관 앞') + (e.bench ? ' · 작업대 필요' : '') : e.bench ? '작업대 앞에서' : '가방에서 바로', dx + 132, gy + 66);
     g.fillStyle = UI.text; g.font = `400 16px ${UI_FONT_BODY}`; wrapText(g, e.desc || '', dx, gy + 148, dw - 10, 23);
     g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.fillText('재료 (누르면 그 재료의 쓰임)', dx, gy + 214);
     Object.entries(e.need).forEach(([id, n], k) => {
@@ -172,8 +172,9 @@ function drawCraftTab(game, g, x0, y0, W, H) {
       button(game, g, dx, gy + 350, 180, 46, game.crafting ? '만드는 중…' : '만들기', () => craft(game, e.r), ok && !game.crafting);
       if (why) { g.fillStyle = UI.danger; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText(why, dx + 196, gy + 364); }
     } else {
-      const why = game.inside ? '밖에서만 지을 수 있다' : !mats ? '재료가 모자라다' : (e.bench && !game.nearObject('workbench', 4)) ? '작업대 곁에서 지어야 한다' : null;
-      button(game, g, dx, gy + 350, 200, 46, '짓기 모드로 (B)', () => { game.ui.open = null; game.build = { sel: e.bi, rot: false, ghost: null }; game.showHint('build'); }, !game.inside);
+      const indoor = INDOOR.has(e.B.id), place = !game.camp() ? '먼저 캠프를 정해야 한다' : game.inside && !indoor ? '밖(캠프 현관 앞)에 지어야 한다' : game.inside && !game.inCampHouse() ? '캠프 집에서만 지을 수 있다' : null;
+      const why = place || (!mats ? '재료가 모자라다' : (e.bench && !campHasBench(game)) ? '캠프에 작업대가 먼저 있어야 한다' : null);
+      button(game, g, dx, gy + 350, 200, 46, '짓기 모드로 (B)', () => { game.ui.open = null; buildToggle(game); if (game.build) game.build.sel = e.bi; }, !place);
       if (why) { g.fillStyle = UI.danger; g.font = `400 15px ${UI_FONT_BODY}`; g.fillText(why, dx + 214, gy + 364); }
     }
   }

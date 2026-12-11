@@ -2,7 +2,7 @@
 // 울타리·문·횃대·비가림 천막으로 캠프가 눈에 보이게 커지고, 지을수록 캠프 영역이 넓어진다.
 // 기존 설치물(작업대·모닥불·보관함·잠자리·빗물받이·화분)도 여기서 짓는다.
 
-// w·d: 바닥 크기(m, 회전 전). solid: 길을 막는다(들개도). bench: 작업대 3m 안에서만
+// w·d: 바닥 크기(m, 회전 전). solid: 길을 막는다(들개도). bench: 캠프에 작업대가 있어야
 const BUILD = [
   { id: 'fence', name: '나무 울타리', need: { wood: 2 }, w: 2, d: 0.4, solid: true, rot: true, score: 1, desc: '들개가 넘지 못한다' },
   { id: 'gate', name: '울타리 문', need: { wood: 3, scrap: 1 }, w: 2, d: 0.4, solid: true, rot: true, score: 2, desc: 'E로 여닫는다' },
@@ -18,6 +18,11 @@ const BUILD = [
 ];
 const BUILD_BY = Object.fromEntries(BUILD.map(b => [b.id, b]));
 // 방 안에 둔 물건은 그 집 그 칸에서만 보인다 (방 틀을 같은 종류 건물끼리 같이 쓰므로)
+// 캠프에 작업대가 하나라도 있으면 (집 안이든 현관 앞이든) 큰 것을 지을 수 있다. 작업대는 집 안, 모닥불은 밖이라 '작업대 곁' 조건은 둘 수 없다.
+function campHasBench(game) {
+  const base = game.map.base; if (!base) return false; const bi = game.map.buildings.indexOf(base);
+  return game.objects.some(q => q.kind === 'workbench' && (q.room ? q.room.bi === bi : game.inBaseArea(q.x, q.y)));
+}
 function roomTag(game) { const S = game.inside; return S ? { bi: game.map.buildings.indexOf(S.b), key: S.key } : null; }
 function objHere(game, o) {
   if (!o.room) return true;
@@ -94,7 +99,7 @@ function buildBlockReason(game, B, o) {
   if (!buildCanAfford(game, B)) return '재료가 모자라다.';
   if (game.inside && !INDOOR.has(B.id)) return '이건 밖에 지어야 한다.';
   if (!game.inside && !game.inBaseArea(o.x, o.y)) return '캠프에서 너무 멀다. (현관에서 14m 안)';
-  if (B.bench && !game.objects.some(q => q.kind === 'workbench' && Math.hypot(q.x - p.x, q.y - p.y) < 4)) return '작업대 가까이에서 지어야 한다.';
+  if (B.bench && !campHasBench(game)) return '캠프에 작업대가 있어야 한다. (캠프 집 안이나 현관 앞에 먼저 작업대)';
   if (Math.hypot(o.x - p.x, o.y - r.d / 2 - p.y) > 4.5) return '너무 멀다.';
   const m = game.map;
   for (let y = r.y + 0.05; y < r.y + r.d; y += 0.25) for (let x = r.x + 0.05; x < r.x + r.w; x += 0.25) {
@@ -256,7 +261,7 @@ function buildDrawUI(game, g) {
     const need = Object.entries(B.need), iw = 26, step = Math.min(42, (cw - 8) / need.length);
     need.forEach(([id, k], j) => { const ix = x + (cw - step * need.length) / 2 + j * step, have = game.bag.count(id);
       drawItemIcon(g, id, ix - 2, y0 + 98, iw); g.fillStyle = have >= k ? UI.text : UI.danger; g.font = `600 12px ${UI_FONT_BODY}`; g.fillText(String(k), ix + iw - 6, y0 + 114); });
-    if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('작업대', x + cw - 6, y0 + 5); g.textAlign = 'left'; }
+    if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(campHasBench(game) ? '작업대 ✓' : '작업대 필요', x + cw - 6, y0 + 5); g.textAlign = 'left'; }
     g.globalAlpha = 1;
   });
   const B = BUILD[S.sel];

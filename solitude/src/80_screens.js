@@ -17,7 +17,7 @@ function saveRun(game) {
     v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
     pos: interiorSavePos(game) || [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
-    today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.objects, tut: game.tut,
+    today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.objects, tut: game.tut, tutPanel: game.tutPanel && !game.tutPanel.until ? { ...game.tutPanel, t0: 0, tUpd: 0 } : null,
   });
 }
 function loadRun(game, s) {
@@ -34,7 +34,7 @@ function loadRun(game, s) {
   for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }
   if (s.camp != null && s.camp >= 0 && m.buildings[s.camp]) game.moveBase(m.buildings[s.camp], true);
   if (s.objects) { game.objects = s.objects; rebuildObjCollision(game); }
-  game.tut = s.tut || null;
+  game.tut = s.tut || null; game.tutPanel = s.tutPanel ? { ...s.tutPanel, t0: game.realTime, tUpd: game.realTime } : null;
   game.say('…다시, 여기.');
 }
 function bestRecord() { const m = storeGet(META_KEY); return m && m.best ? m.best : 0; }
