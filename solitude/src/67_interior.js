@@ -208,7 +208,7 @@ function addInteriorRooms(ctx) {
     const wall = (x, yy, w, h, hgt) => add({ kind: 'labwall', x, y: yy, w, h, hgt: hgt || 3, solid: true, room: type, wallTone: T.floor });
     wall(x0 - 1, y0 - 1.2, T.w + 2, 1.2, 3); wall(x0 - 1, y0, 1, T.h + 1); wall(x1, y0, 1, T.h + 1);
     if (T.noDoor) wall(x0, y1, T.w, 0.6, 1.6); else { wall(x0, y1, T.w / 2 - 1, 0.6, 1.6); wall(dx + 1, y1, T.w / 2 - 1, 0.6, 1.6); }
-    for (const [wx, wy, ww, wh] of T.walls || []) wall(x0 + wx, y0 + wy, ww, wh, 2.2); // 방을 나누는 벽
+    for (const [wx, wy, ww, wh] of T.walls || []) wall(x0 + wx, y0 + wy, ww, wh, 2.2).inner = true; // 방을 나누는 벽
     const room = { type, x0, y0, x1, y1, door: T.noDoor ? { x: x0 + T.arrive[0], y: y0 + T.arrive[1] } : { x: dx, y: y1 - 0.6 }, furn: [], links: [], name: T.name, noDoor: !!T.noDoor };
     for (const L of T.links || []) { // 계단·호수 문: E로 다른 칸으로
       const flat = L.kind === 'steps';
@@ -220,6 +220,10 @@ function addInteriorRooms(ctx) {
       const bm = /b(\d)/.exec(flags); if (bm) { p.breakable = +bm[1]; p.hp = 2; }
       room.furn.push(p);
     });
+    if (HOME_LIKE.has(type)) for (let i = 0; i < DECO_SLOTS; i++) { // 덧놓을 살림 자리 (68_households.js)
+      const fi = room.furn.length;
+      room.furn.push(add({ kind: 'furn', furn: 'box', x: x0 + 1, y: y0 + 1, w: 1, h: 0.7, hgt: 0.8, solid: true, label: '상자', color: '#9a8060', room: type, fi, deco: i + 1, gone: true, searchable: true, size: 'small' }));
+    }
     if (!T.noDoor) add({ kind: 'roomexit', x: dx - 1, y: y1 + 0.4, w: 2, h: 0.6, hgt: 0.1, solid: false, room: type, act: 'roomexit', actLabel: '밖으로 나가기', iy: y1 - 0.3 });
     rooms[type] = room;
     yc[col] = y1 + 2 + 3.2;
@@ -281,10 +285,14 @@ function interiorOf(game, b, key, type) {
   const R = b.interior.rooms;
   if (R[key]) return R[key];
   const room = game.map.rooms[type], bi = game.map.buildings.indexOf(b), salt = [...key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+  const H = householdOf(game, b, key, type);
   const f = room.furn.map((p, i) => {
-    if (!p.searchable) return null;
+    let fk = p.furn;
+    if (p.deco) { const D = H && H.deco[p.deco - 1]; if (!D) return null; fk = D[0]; }
+    else if (!p.searchable) return null;
     const seed = (game.map.seed * 31 + bi * 977 + i * 131 + salt) >>> 0;
-    const spec = p.fac ? { rolls: [1, 3], table: LOOT[lootKind(b)].table } : FURN_LOOT[p.furn];
+    let spec = p.fac ? { rolls: [1, 3], table: LOOT[lootKind(b)].table } : FURN_LOOT[fk];
+    if (H && H.extra[fk] && spec.table) spec = { ...spec, table: spec.table.concat(H.extra[fk]) }; // 살던 사람 몫
     if (spec.fixed) return { loot: spec.fixed.map(([id, n]) => ({ id, n })), searched: false }; // 늘 그 자리에 있는 물건
     return { loot: rollLoot(spec, b.state, seed), searched: false };
   });
@@ -295,10 +303,12 @@ function interiorOf(game, b, key, type) {
 // 방 틀에 이 칸의 상태를 싣고 들어선다
 function loadRoom(game, b, type, key, at) {
   const room = game.map.rooms[type], I = interiorOf(game, b, key, type), p = game.player;
+  const H = applyHousehold(game, b, key, type, I);
   room.furn.forEach((q, i) => {
     q.loot = I.f[i] ? I.f[i].loot : null; q.searched = I.f[i] ? I.f[i].searched : false;
     const broken = !!I.broken[i];
     if (q.breakable) { q.gone = broken; q.hp = 2; setCollision(game.map, q.x, q.y, q.w, q.h, broken ? 0 : 1); }
+    if (q.deco && !q.gone && !I.f[i]) { q.gone = true; setCollision(game.map, q.x, q.y, q.w, q.h, 0); } // 옛 저장: 이 자리에 물건 기록이 없다
   });
   const S = game.inside; S.room = room; S.key = key; S.type = type;
   roomObjCollision(game);
@@ -310,8 +320,9 @@ function loadRoom(game, b, type, key, at) {
   if (!b.visitedRooms[key]) {
     b.visitedRooms[key] = true;
     const first = ROOM_ENTER[type], bi = game.map.buildings.indexOf(b);
-    const line = b.state === 'looted' && !S.stack.length ? '엉망이다. 사람이 뒤진 게 아니다. 이빨 자국.' : b.state === 'flooded' && !S.stack.length ? '물 비린내가 난다. 바닥이 질척하다.' : b.state === 'opened' ? '셔터 안은 시간이 멈춘 것 같다.' : first ? first[(bi + key.length) % first.length] : null;
+    const line = b.state === 'looted' && !S.stack.length ? '엉망이다. 사람이 뒤진 게 아니다. 이빨 자국.' : b.state === 'flooded' && !S.stack.length ? '물 비린내가 난다. 바닥이 질척하다.' : b.state === 'opened' ? '셔터 안은 시간이 멈춘 것 같다.' : H && !b.first ? H.line : first ? first[(bi + key.length) % first.length] : null;
     if (line) game.say(line);
+    if (H && !b.first) game.toast(/호$/.test(key) ? `${key} · ${H.name}` : H.name);
   }
 }
 

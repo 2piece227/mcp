@@ -771,7 +771,8 @@ function nearRoadTile(m, x, y) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1]
 const FURN_BY_LABEL = { '깔아 둔 요': 'yo', '아랫목 이불': 'yo', '자개장': 'jagae', '행거': 'hanger', '밥상': 'bapsang', '앉은뱅이 밥상': 'bapsang',
   'TV 장식장': 'tvstand', '책장': 'bookshelf', '신발장': 'shoecab', '화장대': 'vanity', '약 진열대': 'shelf_med', '공구 선반': 'shelf_tool',
   '바 카운터': 'barcounter', '쇼케이스 냉장고': 'showcase', '캐비닛': 'filecab', '대기 의자': 'waitbench', '안방 침대': 'bed_double', '아이 침대': 'bed_kid',
-  '업소용 냉장고': 'fridge_steel', '주방 개수대': 'sink_steel', '식재료 선반': 'shelf_food', '냉장 코너': 'fridge_open', '부뚜막 찬장': 'cupboard_old', '반닫이': 'bandaji' };
+  '업소용 냉장고': 'fridge_steel', '주방 개수대': 'sink_steel', '식재료 선반': 'shelf_food', '냉장 코너': 'fridge_open', '부뚜막 찬장': 'cupboard_old', '반닫이': 'bandaji',
+  '빨래 건조대': 'hanger', '옷 행거': 'hanger', '작은 책장': 'bookshelf', '매트리스': 'yo', '접이식 밥상': 'bapsang', '이불 더미': 'futon', '약 바구니': 'medcab' };
 const FURN_BY_KEY = { bedf: 'bed', shelf: 'shelf_snack', cabinet: 'filecab' };
 function furnSprite(p) {
   if (p._fs !== undefined) return p._fs && p._fs.ready ? p._fs : null;

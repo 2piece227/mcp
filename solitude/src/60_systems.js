@@ -59,6 +59,7 @@ function interactLabel(game, t) {
 function containerOf(game, t) { // 대상의 물건 목록 (처음 열 때 만든다)
   const o = t.o;
   if (t.type === 'drop') return o.items;
+  if (!o.loot && o.kind === 'furn') return (o.loot = []); // 방 가구는 들어설 때 물건이 정해진다 (기록이 없으면 빈 칸)
   if (!o.loot) {
     const kind = t.type === 'bldg' ? lootKind(o) : o.kind;
     const seed = (game.map.seed * 31 + Math.floor(o.x * 7) * 131 + Math.floor(o.y * 3)) >>> 0;

@@ -408,7 +408,7 @@ function buildCollision(map) {
       if (cx >= 0 && cy >= 0 && cx < CW && cy < CH) col[cy * CW + cx] = 1;
   };
   for (const b of map.buildings) mark(b.x, b.y, b.w, b.d);
-  for (const p of map.props) if (p.solid) mark(p.x, p.y, p.w, p.h);
+  for (const p of map.props) if (p.solid && !p.gone) mark(p.x, p.y, p.w, p.h);
   map.col = col; map.colW = CW; map.colH = CH; map.colS = S;
 }
 

@@ -22,10 +22,10 @@ const SP = process.argv[2] || '.';
     console.log('inside?', await p.evaluate(() => !!game.inside && game.inside.room.type + ' at ' + game.player.x.toFixed(1) + ',' + game.player.y.toFixed(1)));
     await p.screenshot({ path: SP + `/in_${want}.png` });
     // 뒤질 수 있는 가구마다 다가가 E
-    const furn = await p.evaluate(() => game.inside.room.furn.filter(q => q.searchable).length);
+    const furn = await p.evaluate(() => game.inside.room.furn.filter(q => q.searchable && !q.gone).length);
     let got = 0;
     for (let i = 0; i < furn; i++) {
-      const ok = await p.evaluate((i) => { const q = game.inside.room.furn.filter(q => q.searchable)[i]; const pl = game.player; pl.x = q.x + q.w / 2; pl.y = q.y + q.h + 0.45; return q.label; }, i);
+      const ok = await p.evaluate((i) => { const q = game.inside.room.furn.filter(q => q.searchable && !q.gone)[i]; const pl = game.player; pl.x = q.x + q.w / 2; pl.y = q.y + q.h + 0.45; return q.label; }, i);
       await p.waitForTimeout(80); await p.keyboard.press('KeyE');
       await p.waitForTimeout(3400);
       const r = await p.evaluate(() => ({ open: game.ui.open, n: game.ui.container ? game.ui.container.items.reduce((a, e) => a + e.n, 0) : -1, t: game.ui.container && game.ui.container.title }));
@@ -47,7 +47,7 @@ const SP = process.argv[2] || '.';
   console.log('saved interiors', sv);
   // 같은 방 틀을 다른 집으로: 가구가 새것인지
   const other = await p.evaluate(() => { const m = game.map; const t = m.buildings.filter(b => b.enterable && !b.isBase && b.state !== 'shuttered' && ['home', 'oldhouse'].includes(roomTypeOf(b)))[1]; enterBuilding(game, t);
-    const r = game.inside.room.furn.filter(q => q.searchable).map(q => q.searched ? 1 : 0).join(''); const g2 = game.inside.room.furn.filter(q => q.gone).length; exitBuilding(game); return r + ' gone=' + g2; });
+    const r = game.inside.room.furn.filter(q => q.searchable && !q.gone).map(q => q.searched ? 1 : 0).join(''); const g2 = game.inside.room.furn.filter(q => q.gone && !q.deco).length; exitBuilding(game); return r + ' gone=' + g2; });
   console.log('other home furniture searched flags', other);
   await p.waitForTimeout(1200);
   const fd = await p.evaluate(() => game.fade);
