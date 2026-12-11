@@ -6,7 +6,7 @@ const SP = process.argv[2] || '.';
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + process.cwd() + '/web/index.html?seed=11'); await p.waitForTimeout(700);
   const info = await p.evaluate(() => { for (const a of game.animals.list) a.x += 500;
-    const t = game.map.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === 'home'); if (t.state === 'shuttered') t.state = 'opened'; t.state = 'intact'; enterBuilding(game, t);
+    const t = game.map.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === 'home') || game.map.buildings.find(b => b.enterable && roomTypeOf(b) === 'home'); if (t.state === 'shuttered') t.state = 'opened'; t.state = 'intact'; enterBuilding(game, t);
     const f = game.inside.room.furn.filter(q => q.searchable); const q = f[0];
     // 물건이 있게 미리 채운다
     q.loot = [{ id: 'canned', n: 1 }, { id: 'water', n: 2 }, { id: 'cloth', n: 1 }];

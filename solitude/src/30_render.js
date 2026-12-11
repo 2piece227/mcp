@@ -364,6 +364,7 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
     ctx.globalAlpha = 1; return;
   }
   if (CODE_PROPS.has(p.kind)) { drawCodeProp(ctx, p, sx, sy, P); ctx.globalAlpha = 1; return; }
+  if (p.kind === 'furn') { const fs = furnSprite(p); if (fs) { drawFurnSprite(ctx, p, fs, sx, sy, P); ctx.globalAlpha = 1; return; } }
   if (p.label) { drawPlaceholder(ctx, p.x, p.y, p.w, p.h, p.hgt || 1, p.label, p.color || '#7a7468', sx, sy, P, alpha, p.kind === 'camptent', p.searched); ctx.globalAlpha = 1; return; }
   const x = sx(p.x), y = sy(p.y), w = Math.max(1, p.w * P), h = Math.max(1, p.h * P);
   switch (p.kind) {
@@ -737,3 +738,37 @@ function drawVecGround(g, m, x0, y0, B, P) {
   g.restore();
 }
 function nearRoadTile(m, x, y) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = m.ground[(y + dy) * m.W + x + dx]; if (n === 1 || n === 2) return true; } return false; }
+
+// 실내 가구 그림: 가구 종류 + 이름으로 고른다 (같은 '옷장'이라도 단칸집의 자개장, 원룸의 행거는 다른 그림)
+const FURN_BY_LABEL = { '깔아 둔 요': 'yo', '아랫목 이불': 'yo', '자개장': 'jagae', '행거': 'hanger', '밥상': 'bapsang', '앉은뱅이 밥상': 'bapsang',
+  'TV 장식장': 'tvstand', '책장': 'bookshelf', '신발장': 'shoecab', '화장대': 'vanity', '약 진열대': 'shelf_med', '공구 선반': 'shelf_tool',
+  '바 카운터': 'barcounter', '쇼케이스 냉장고': 'showcase', '캐비닛': 'filecab', '대기 의자': 'waitbench', '안방 침대': 'bed_double', '아이 침대': 'bed_kid',
+  '업소용 냉장고': 'fridge_steel', '주방 개수대': 'sink_steel', '식재료 선반': 'shelf_food', '냉장 코너': 'fridge_open', '부뚜막 찬장': 'cupboard_old', '반닫이': 'bandaji' };
+const FURN_BY_KEY = { bedf: 'bed', shelf: 'shelf_snack', cabinet: 'filecab' };
+function furnSprite(p) {
+  if (p._fs !== undefined) return p._fs && p._fs.ready ? p._fs : null;
+  const want = ['fu_' + (FURN_BY_LABEL[p.label] || ''), 'fu_' + (FURN_BY_KEY[p.furn] || p.furn)];
+  const n = want.find(k => SPRITES[k]); p._fs = n ? SPRITES[n] : null;
+  return p._fs && p._fs.ready ? p._fs : null;
+}
+function drawFurnSprite(ctx, p, spr, sx, sy, P) {
+  const iw = spr.img.width, ih = spr.img.height;
+  // 바닥 너비에 맞추되 배율은 0.5 단위로 (화면이 2배 확대되므로 픽셀이 고르게 정수배가 된다)
+  const k = P / CONFIG.ppm, maxH = (p.hgt + p.h) * P * 1.2;
+  let sc = Math.min(p.w * P / iw, maxH / ih) / k; sc = Math.max(1, Math.round(sc * 2 - 0.25) / 2);
+  const w = iw * sc * k, h = ih * sc * k;
+  const x = Math.round(sx(p.x + p.w / 2) - w / 2), y = Math.round(sy(p.y + p.h) - h);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x + 3, Math.round(sy(p.y + p.h)) - 3, Math.round(w), 5);
+  ctx.imageSmoothingEnabled = false;
+  let img = spr.img;
+  if (p.searched && !(p.loot && p.loot.length)) { // 다 뒤진 가구는 조금 어둡게 (어디를 봤는지 한눈에)
+    if (!spr.dim) { const c = document.createElement('canvas'); c.width = iw; c.height = ih; const g = c.getContext('2d'); g.drawImage(spr.img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(10,10,14,0.38)'; g.fillRect(0, 0, iw, ih); spr.dim = c; }
+    img = spr.dim;
+  }
+  if (p.h >= 2.5 && p.h > p.w * 1.8) { // 긴 진열대(통로): 앞에서 본 진열대를 안쪽에서부터 여러 개 겹쳐 세운다
+    const n = Math.max(2, Math.round(p.h / 1.3)), y0 = sy(p.y + 1.0) - h, y1 = y;
+    for (let i = 0; i < n; i++) ctx.drawImage(img, x, Math.round(y0 + (y1 - y0) * i / (n - 1)), Math.round(w), Math.round(h));
+    return;
+  }
+  ctx.drawImage(img, x, y, Math.round(w), Math.round(h));
+}
