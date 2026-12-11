@@ -54,7 +54,7 @@ function rebuildObjCollision(game) { for (const o of game.objects) if (objSolid(
 function buildCanAfford(game, B) { return Object.entries(B.need).every(([id, n]) => game.bag.count(id) >= n); }
 
 function buildToggle(game) {
-  if (game.build) { game.build = null; return; }
+  if (game.build) { if (game.build.moving) cancelMove(game); game.build = null; return; }
   if (!game.camp()) { { game.say('어디 머물 데부터 정하자.'); game.toast('아무 빈집에 들어가 침대에서 E — 그 집이 캠프가 된다.'); }; return; }
   if (game.inside && !game.inCampHouse()) { { game.say('남의 집에 못 박을 순 없지.'); game.toast('짓기는 캠프로 삼은 집 안, 또는 그 현관 앞 14m 안에서.'); }; return; }
   game.ui.open = null;
@@ -65,41 +65,44 @@ function buildToggle(game) {
 // 매 프레임. 짓기 모드에서 쓴 클릭은 true (휘두르기로 넘기지 않는다)
 function buildUpdate(game, inp) {
   const S = game.build; if (!S) return false;
-  if (game.inside && !game.inCampHouse()) { game.build = null; return false; }
+  if (game.inside && !game.inCampHouse()) { if (S.moving) cancelMove(game); game.build = null; return false; }
   for (let i = 0; i < 10; i++) if (inp.hit('Digit' + ((i + 1) % 10)) && BUILD[i]) S.sel = i;
   { const L = buildCardLayout(); for (const c of inp.clicks) if (c.button === 0) for (let i = 0; i < BUILD.length; i++) { const q = buildCardPos(L, i); if (inp.mouse.x >= q.x && inp.mouse.x <= q.x + L.cw && inp.mouse.y >= q.y && inp.mouse.y <= q.y + L.ch) { S.sel = i; c.card = true; } } }
   if (inp.wheel) S.sel = (S.sel + (inp.wheel > 0 ? 1 : -1) + BUILD.length) % BUILD.length;
   if (inp.hit('KeyR')) S.rot = !S.rot;
-  if (inp.hit('Escape')) { game.build = null; return true; }
-  const B = BUILD[S.sel], v = game.view;
+  if (inp.hit('Escape')) { if (S.moving) cancelMove(game); else game.build = null; return true; }
+  const M = S.moving, B = M ? moveSpec(M) : BUILD[S.sel], v = game.view;
   if (!v) return false;
   // 마우스 → 월드 (월드 캔버스는 UI의 절반 해상도)
   const mx = v.left + inp.mouse.x / 2 / v.P, my = v.top + inp.mouse.y / 2 / v.P;
   const snap = 0.5, gx = Math.round(mx / snap) * snap, gy = Math.round(my / snap) * snap;
   const o = { kind: B.id, x: gx, y: gy, rot: B.rot ? S.rot : false };
-  S.ghost = o; S.why = buildBlockReason(game, B, o);
+  if (M) Object.assign(o, M, { x: gx, y: gy, rot: o.rot }); // 그리기용: 옮기는 물건 그대로 (불·작물 상태 포함)
+  S.ghost = o; S.why = buildBlockReason(game, B, o, !!M);
   // 지어진 것 위에 마우스: X로 허물기
   S.hover = game.objects.find(q => { if (!objHere(game, q)) return false; const r = objRect(q) || { x: q.x - 0.5, y: q.y - 0.6, w: 1, d: 0.6 }; return mx >= r.x - 0.2 && mx <= r.x + r.w + 0.2 && my >= r.y - 0.4 && my <= r.y + r.d + 0.2; }) || null;
-  if (inp.hit('KeyX') && S.hover) { demolish(game, S.hover); return true; }
+  if (inp.hit('KeyX') && S.hover && !M) { demolish(game, S.hover); return true; }
+  if (inp.hit('KeyG')) { if (M) { cancelMove(game); return true; } if (S.hover) { pickUpObject(game, S.hover); return true; } }
   let used = false;
   for (const c of inp.clicks) {
-    if (c.button === 2) { game.build = null; return true; }
-    if (c.card) { used = true; continue; }
+    if (c.button === 2) { if (M) cancelMove(game); else game.build = null; return true; }
+    if (c.card) { used = true; if (M) cancelMove(game); continue; }
     if (c.button !== 0 || c.ui) continue;
     used = true;
     if (S.why) { game.say(S.why); SND.play('boop'); continue; }
+    if (M) { dropMoved(game, o); continue; }
     for (const [id, n] of Object.entries(B.need)) game.bag.takeId(id, n);
     placeObject(game, o);
   }
   return used;
 }
 
-function buildBlockReason(game, B, o) {
-  const p = game.player, r = objRect(o);
-  if (!buildCanAfford(game, B)) return '재료가 모자라다.';
+function buildBlockReason(game, B, o, moving) {
+  const p = game.player, r = objRect(o) || { x: o.x - 0.5, y: o.y - 0.6, w: 1, d: 0.6 };
+  if (!moving && !buildCanAfford(game, B)) return '재료가 모자라다.';
   if (game.inside && !INDOOR.has(B.id)) return '이건 밖에 지어야 한다.';
   if (!game.inside && !game.inBaseArea(o.x, o.y)) return '캠프에서 너무 멀다. (현관에서 14m 안)';
-  if (B.bench && !campHasBench(game)) return '캠프에 작업대가 있어야 한다. (캠프 집 안이나 현관 앞에 먼저 작업대)';
+  if (!moving && B.bench && !campHasBench(game)) return '캠프에 작업대가 있어야 한다. (캠프 집 안이나 현관 앞에 먼저 작업대)';
   if (Math.hypot(o.x - p.x, o.y - r.d / 2 - p.y) > 4.5) return '너무 멀다.';
   const m = game.map;
   for (let y = r.y + 0.05; y < r.y + r.d; y += 0.25) for (let x = r.x + 0.05; x < r.x + r.w; x += 0.25) {
@@ -125,6 +128,35 @@ function placeObject(game, o) {
   game.stats.built = (game.stats.built || 0) + 1;
   if (game.stats.built === 1) game.say('하나 지었다. 조금은 내 자리 같다.');
   if (game.stats.built === 8) { game.mind.add(4); game.say('아무도 없는 도시에, 사람 사는 집이 하나 생겼다.'); }
+}
+
+// 옮기기: 지은 것(만든 것)을 들어 올려 다른 자리에 내려놓는다. 재료는 그대로, 안에 든 것도 그대로
+function moveSpec(o) {
+  const B = BUILD_BY[o.kind];
+  return B ? { ...B, need: {} } : { id: o.kind, name: OBJ_NAME[o.kind] || '물건', need: {}, w: 1, d: 0.6, solid: false, desc: '' };
+}
+function pickUpObject(game, o) {
+  const S = game.build; if (!S) return;
+  if (game.sitting && game.sitting.o === o) standUp(game);
+  if (objSolid(o)) applyObjCollision(game, o, false);
+  game.objects = game.objects.filter(q => q !== o);
+  S.moving = o; S.movingFrom = { x: o.x, y: o.y, rot: o.rot, room: o.room }; S.rot = !!o.rot; S.hover = null;
+  SND.play('pickup'); game.toast(`${OBJ_NAME[o.kind] || '물건'}을(를) 들었다. 내려놓을 자리에서 왼쪽 클릭 (G·오른쪽 클릭: 취소)`);
+}
+function dropMoved(game, at) {
+  const S = game.build, o = S.moving; if (!o) return;
+  o.x = at.x; o.y = at.y; o.rot = at.rot;
+  if (game.inside) o.room = roomTag(game); else delete o.room;
+  game.objects.push(o); if (objSolid(o)) applyObjCollision(game, o, true);
+  S.moving = null; S.movingFrom = null;
+  SND.play('craft'); game.toast(`${OBJ_NAME[o.kind] || '물건'}을(를) 옮겼다.`);
+}
+function buildClose(game) { if (game.build && game.build.moving) cancelMove(game); game.build = null; }
+function cancelMove(game) { // 원래 자리로
+  const S = game.build, o = S && S.moving; if (!o) return;
+  Object.assign(o, { x: S.movingFrom.x, y: S.movingFrom.y, rot: S.movingFrom.rot }); if (S.movingFrom.room) o.room = S.movingFrom.room; else delete o.room;
+  game.objects.push(o); if (objSolid(o)) applyObjCollision(game, o, true);
+  S.moving = null; S.movingFrom = null;
 }
 
 function demolish(game, o) {
@@ -215,7 +247,7 @@ function drawBuildPiece(ctx, o, sx, sy, P, game) {
 function buildDrawWorld(game, g, view) {
   const S = game.build; if (!S || !S.ghost) return;
   const sx = wx => Math.round((wx - view.left) * view.P), sy = wy => Math.round((wy - view.top) * view.P), P = view.P;
-  const r = objRect(S.ghost);
+  const r = objRect(S.ghost) || { x: S.ghost.x - 0.5, y: S.ghost.y - 0.6, w: 1, d: 0.6 };
   g.save(); g.globalAlpha = 0.55;
   drawBuildPiece(g, S.ghost, sx, sy, P, game) || drawObject(g, S.ghost, sx, sy, P, game);
   g.globalAlpha = 1;
@@ -249,7 +281,7 @@ function buildDrawUI(game, g) {
   g.font = `600 20px ${UI_FONT_BODY}`; g.fillStyle = UI.accent; g.textBaseline = 'top'; g.textAlign = 'left';
   g.fillText(game.inside ? '짓기 · 캠프 집 안' : '짓기 · 캠프 현관에서 14m (점선 원 안)', x0, y0 - 38);
   g.font = `400 15px ${UI_FONT_BODY}`; g.fillStyle = UI.dim; g.textAlign = 'right';
-  g.fillText('숫자·휠·클릭 고르기 · R 돌리기 · 왼쪽 클릭 짓기 · X 허물기 · B/오른쪽 클릭 닫기', x0 + W, y0 - 34); g.textAlign = 'left';
+  g.fillText('숫자·휠·클릭 고르기 · R 돌리기 · 왼쪽 클릭 짓기 · G 옮기기 · X 허물기 · B/오른쪽 클릭 닫기', x0 + W, y0 - 34); g.textAlign = 'left';
   BUILD.forEach((B, i) => {
     const { x, y: cy } = buildCardPos(L, i), ok = buildCanAfford(game, B), sel = i === S.sel, y0 = cy;
     g.fillStyle = sel ? 'rgba(216,181,106,0.22)' : 'rgba(255,255,255,0.04)'; roundRect(g, x, y0, cw, ch, 6); g.fill();
@@ -264,9 +296,10 @@ function buildDrawUI(game, g) {
     if (B.bench) { g.fillStyle = UI.dim; g.font = `400 12px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText(campHasBench(game) ? '작업대 ✓' : '작업대 필요', x + cw - 6, y0 + 5); g.textAlign = 'left'; }
     g.globalAlpha = 1;
   });
-  const B = BUILD[S.sel];
+  const B = S.moving ? moveSpec(S.moving) : BUILD[S.sel];
   g.font = `400 17px ${UI_FONT_BODY}`; g.fillStyle = S.why ? UI.danger : UI.text;
-  g.fillText(S.why ? `${B.name}: ${S.why}` : `${B.name} — ${B.desc}`, x0, y0 + L.H + 14);
-  if (S.hover) { g.textAlign = 'right'; g.fillStyle = UI.dim; g.fillText(`X: ${OBJ_NAME[S.hover.kind] || ''} 허물기`, x0 + W, y0 + L.H + 14); }
+  const nm = S.moving ? `${OBJ_NAME[S.moving.kind] || B.name} 옮기는 중` : B.name;
+  g.fillText(S.why ? `${nm}: ${S.why}` : S.moving ? `${nm} — 왼쪽 클릭으로 내려놓기 · R 돌리기 · G/오른쪽 클릭 취소` : `${B.name} — ${B.desc}`, x0, y0 + L.H + 14);
+  if (S.hover && !S.moving) { g.textAlign = 'right'; g.fillStyle = UI.dim; g.fillText(`G: ${OBJ_NAME[S.hover.kind] || ''} 옮기기 · X: 허물기`, x0 + W, y0 + L.H + 14); }
   g.restore();
 }

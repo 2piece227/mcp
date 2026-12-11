@@ -178,9 +178,9 @@ class AnimalSystem {
             if (Math.random() < dt * 0.8) SND.play('bark', { d });
           } else if (d < det && !(a.ignoreT > 0)) { // 경계: 마주 본 채 물러나면 서서히 풀린다
             a.state = 'alert'; a.charging = false;
-            // 풀리는 건 오직 '마주 본 채 천천히 물러날 때'. 가만히 서 있으면 개가 한 걸음씩 다가온다.
-            const fv = DIR_VEC[p.dir] || [0, 1], facing = d > 0.01 && (-dx * fv[0] + -dy * fv[1]) / d > 0.35;
-            const backing = p.moving && !p.running && facing && a.lastD != null && d > a.lastD + 0.001;
+            // 풀리는 건 '걸어서 천천히 물러날 때'. 가만히 서 있으면 개가 한 걸음씩 다가온다.
+            // (2026-12-11) 몸을 개 쪽으로 고정하던 '경계 자세'는 없앴다: 뛰지 않고 걸어서 멀어지면 풀린다
+            const backing = p.moving && !p.running && a.lastD != null && d > a.lastD + 0.001;
             a.calm = Math.max(0, (a.calm || 0) + (backing ? dt : -dt * 0.7));
             if (a.calm > CONFIG.dogCalmSec) { a.state = 'wander'; a.ignoreT = CONFIG.dogIgnoreSec; a.calm = 0; }
             else if (!backing) to(p.x, p.y, 1.1); // 슬금슬금

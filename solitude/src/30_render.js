@@ -498,6 +498,14 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       if (hash2(p.x | 0, p.y | 0, 5) > 0.4) { ctx.fillStyle = '#4f5d36'; ctx.fillRect(x0 + Math.round(w * 0.3), y1, Math.round(P * 1.4), Math.round(face * 0.7)); } // 덩굴
       break;
     }
+    case 'gapwall': { // 집과 집 사이 시멘트 담 (위에 깨진 기와 한 줄)
+      const hh = Math.round(P * (p.hgt || 1.8));
+      ctx.fillStyle = '#8f8a80'; ctx.fillRect(x0, y1 - hh, w, hh);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; for (let yy = y1 - hh + Math.round(P * 0.4); yy < y1; yy += Math.round(P * 0.4)) ctx.fillRect(x0, yy, w, u);
+      ctx.fillStyle = '#5e5a54'; ctx.fillRect(x0 - u, y1 - hh - u * 2, w + u * 2, u * 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x0, y1, w, u * 2);
+      break;
+    }
     case 'fence': { // 공사장 가림막: 흰 판 + 파란 띠
       const hh = Math.round(P * (p.hgt || 2.6));
       if (p.w < p.h) { ctx.fillStyle = '#c9c8c0'; ctx.fillRect(x0, y0 - hh, Math.max(w, u * 4), h + hh); ctx.fillStyle = '#3a6090'; ctx.fillRect(x0, y0 - hh, Math.max(w, u * 4), Math.round(P * 0.4)); break; }

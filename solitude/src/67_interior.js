@@ -315,7 +315,7 @@ function loadRoom(game, b, type, key, at) {
   const pos = at || room.door;
   p.x = pos.x; p.y = pos.y; p.dir = at ? 'south' : 'north';
   game.cam.x = (room.x0 + room.x1) / 2; game.cam.y = (room.y0 + room.y1) / 2 - 0.6; game.fade = 0.9;
-  game.ui.open = null; game.search = null; game.build = null;
+  game.ui.open = null; game.search = null; buildClose(game);
   b.visitedRooms = b.visitedRooms || {};
   if (!b.visitedRooms[key]) {
     b.visitedRooms[key] = true;

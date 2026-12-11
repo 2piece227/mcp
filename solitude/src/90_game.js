@@ -303,13 +303,16 @@ class SolitudeGame {
     // 환경음
     const hr = this.hour(), season = seasonOf(this.day), calm = this.today === 'calm', rain = this.today === 'rain';
     const night = hr >= 20 || hr < 5, lv = disasterLevel(this);
-    SND.loop('rain', rain ? 0.45 + 0.08 * lv : 0);
-    SND.loop('wind', this.today === 'wind' ? 0.4 + 0.06 * lv : 0);
-    SND.loop('breeze', calm ? 0 : night ? 0.1 : 0.16);
-    SND.loop('cicada', !calm && !rain && season === 0 && hr >= 9 && hr < 18 ? 0.05 : 0);
-    SND.loop('crickets', !calm && !rain && season <= 1 && night ? 0.04 : 0);
+    // 건물 안: 방 틀이 지도 동쪽 끝(개천 가까이)에 있어서 바깥 소리를 위치로 재면 안 된다. 창 너머로 작게만
+    const inn = !!this.inside, ink = inn ? 0.3 : 1;
+    SND.loop('rain', rain ? (0.45 + 0.08 * lv) * ink : 0);
+    SND.loop('wind', this.today === 'wind' ? (0.4 + 0.06 * lv) * ink : 0);
+    SND.loop('breeze', calm || inn ? 0 : night ? 0.1 : 0.16);
+    const heat = this.today === 'heat'; // 겨울 이야기라 벌레 소리는 폭염(이상 고온) 날에만
+    SND.loop('cicada', heat && hr >= 9 && hr < 18 ? 0.05 * ink : 0);
+    SND.loop('crickets', heat && night ? 0.04 * ink : 0);
     const rd = Math.abs(p.y - m.riverY(p.x));
-    SND.loop('river', calm ? 0 : clamp(1 - (rd - 15) / 45, 0, 1) * 0.22);
+    SND.loop('river', calm || inn ? 0 : clamp(1 - (rd - 15) / 45, 0, 1) * 0.22);
     SND.music(night ? 'night' : 'day', this.sleeping ? 0 : this.inside ? 0.22 : 0.3); // 배경음악 (assets/bgm에 파일이 있을 때만)
     const mv = this.mind.v;
     SND.setMuffle(mv >= 55 ? 0 : mv >= 30 ? 0.12 : mv >= 15 ? 0.4 : 0.7);
@@ -344,7 +347,7 @@ class SolitudeGame {
       if (this.cards && inp.hit('Enter') && this.cards.sel != null) this.chooseCard(this.cards.sel);
       inp.endFrame(); return;
     }
-    if (inp.hit('Escape')) { if (this.build) this.build = null; else if (this.ui.open) this.ui.open = null; else this.paused = !this.paused; }
+    if (inp.hit('Escape')) { if (this.build) buildClose(this); else if (this.ui.open) this.ui.open = null; else this.paused = !this.paused; }
     if (this.paused) { inp.endFrame(); return; }
     if (this.realTime - (this.lastSave || 0) > 20) autosave(this);
     if (this.intro && (this.intro.phase === 'prologue' || this.intro.phase === 'pod')) { // 프롤로그·캡슐: E(와 넘기기 키)만 받는다
@@ -495,7 +498,7 @@ class SolitudeGame {
     const introLock = introUpdate(this, dt) || tutLock(this, dt);
     // 경계 자세: 가까이서 노려보는 들개가 있으면 그쪽을 본 채 천천히 걷는다
     const watcher = this.inside ? null : this.animals.list.find(a => a.kind === 'pack' && !a.gone && a.alpha > 0.5 && (a.state === 'alert' || a.state === 'threat') && Math.hypot(a.x - p.x, a.y - p.y) < CONFIG.dogDetect * 1.3);
-    p.faceTo = watcher || null;
+    p.faceTo = null; // 들개 쪽으로 몸이 고정되던 경계 자세는 없앴다 (이상한 뒷걸음 무빙)
     if (watcher) this.showHint('dogs');
     if (introLock) p.moving = false; else p.update(dt, inp, this.map);
     const pk = this.status.painkill > 0;
@@ -728,7 +731,7 @@ const TRACE_LINES = {
 };
 const HINTS = {
   fish: '찌가 잠기고 ! 가 뜨면 바로 E. 기다리는 동안 움직이면 줄을 걷는다. 날생선은 하루가 지나면 상한다 — 굽거나(모닥불) 건조대에 말리자.',
-  dogs: '들개가 노려본다. 뛰면 등을 보이게 되고 — 끝까지 쫓아온다. 마주 본 채 천천히 물러나면 물러선다. 다가오면 휘둘러 쫓아낸다.',
+  dogs: '들개가 노려본다. 뛰면 끝까지 쫓아온다. 걸어서 천천히 멀어지면 물러선다. 다가오면 휘둘러 쫓아낸다.',
   axe: '도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 손도끼는 닳는다. 찍는 소리는 들개를 부른다.',
   axecraft: '맨손으로는 하루 한 번 가지만 꺾인다. 나무 2 + 고철 2로 손도끼를 만들 수 있다 (Tab → 제작). 소방서에는 부러지지 않는 소방도끼가 있다는데…',
   start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 손전등 · Q 혼잣말 · M 지도 (집 모양 = 내 캠프)',

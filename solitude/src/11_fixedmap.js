@@ -10,7 +10,7 @@
 const FIXED = { W: 360, H: 240, townW: 296, townH: 228 };
 // 연구소 내부(시작 방): 동쪽 숲 너머 따로 막힌 방. 비상구로 나가면 하늘산 연구소 철문 앞으로 옮겨진다
 const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
-const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking']);
+const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall']);
 
 // Catmull-Rom 곡선으로 촘촘한 점 목록
 function smoothPts(pts, n = 10) {
@@ -480,6 +480,13 @@ function buildFixedMap(seed) {
   street('blvd', -1, 9, 92, 196); street('blvd', 1, 9, 96, 196);
   street('ave', -1, 10, 8, 290); street('ring', 1, 11, 10, 290); street('side', 1, 10, 60, 150);
 
+  // 건물 사이 좁은 틈(사람이 못 지나가는 폭)은 담으로 막아, 골목처럼 보이지 않게 한다
+  const bs = buildings.filter(b => !b.label && b.kind !== 'tent');
+  for (const a of bs) for (const c of bs) {
+    const gap = c.x - (a.x + a.w); if (gap <= 0.02 || gap >= CONFIG.footW + 0.05) continue; // 발이 들어가는 틈은 그대로 둔다
+    const y0 = Math.max(a.y, c.y), y1 = Math.min(a.y + a.d, c.y + c.d); if (y1 - y0 < 0.6) continue;
+    add({ kind: 'gapwall', x: a.x + a.w - 0.3, y: y0, w: gap + 0.6, h: y1 - y0, hgt: 1.8, solid: true });
+  }
   // 도시 테두리: 보이지 않는 벽 (길 끝·개천 끝으로 지도 밖이나 동쪽 방 틀 쪽으로 빠져나가지 못하게)
   for (const [x, y, w, h] of [[0, 0, 2, TH + 6], [TW - 2, 0, 8, H], [0, 0, TW, 2.5], [0, TH, TW, H - TH]]) props.push({ kind: 'edge', invisible: true, x, y, w, h, hgt: 0, solid: true });
   const start = { x: LAB.exitTo.x, y: LAB.exitTo.y };

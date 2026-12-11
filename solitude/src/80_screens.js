@@ -22,7 +22,7 @@ function saveRun(game) {
     v: 1, nb: m.buildings.length, np: m.props.length, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
     pos: interiorSavePos(game) || [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
-    today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.objects, dogs: game.animals.list.filter(a => a.kind === 'lone' || a.kind === 'friend' || a.kind === 'hostile').map(a => ({ kind: a.kind, x: a.x, y: a.y, home: a.home, fedDays: a.fedDays || [], lastFed: a.lastFed, hungryDays: a.hungryDays || 0 })), petted: game.pettedDay, dogDays: game.dogDays, tut: game.tut, tutPanel: game.tutPanel && !game.tutPanel.until ? { ...game.tutPanel, t0: 0, tUpd: 0 } : null,
+    today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.build && game.build.moving ? [...game.objects, Object.assign({}, game.build.moving, game.build.movingFrom)] : game.objects, /* 옮기는 중인 것은 원래 자리로 저장 */ dogs: game.animals.list.filter(a => a.kind === 'lone' || a.kind === 'friend' || a.kind === 'hostile').map(a => ({ kind: a.kind, x: a.x, y: a.y, home: a.home, fedDays: a.fedDays || [], lastFed: a.lastFed, hungryDays: a.hungryDays || 0 })), petted: game.pettedDay, dogDays: game.dogDays, tut: game.tut, tutPanel: game.tutPanel && !game.tutPanel.until ? { ...game.tutPanel, t0: 0, tUpd: 0 } : null,
   });
 }
 function loadRun(game, s) {
