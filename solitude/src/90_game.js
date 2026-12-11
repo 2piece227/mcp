@@ -460,7 +460,8 @@ class SolitudeGame {
     if (inp.hit('KeyM')) this.ui.open = this.ui.open === 'map' ? null : 'map';
     if (inp.hit('KeyB') && !introActive(this)) buildToggle(this);
     const buildUsed = buildUpdate(this, inp);
-    for (let i = 0; i < 5; i++) if (!this.build && inp.hit('Digit' + (i + 1))) {
+    if (this.roofView) for (let i = 0; i < 3; i++) if (inp.hit('Digit' + (i + 1))) roofUse(this, i); // 옥상: 숫자 키는 옥상 살림
+    for (let i = 0; i < 5; i++) if (!this.build && !this.roofView && inp.hit('Digit' + (i + 1))) {
       if (this.ui.open === 'bag' && (this.ui.bagHover != null || this.ui.bagSel != null)) {
         const slot = this.ui.bagHover != null ? this.ui.bagHover : this.ui.bagSel;
         const prev = this.quick.indexOf(slot); if (prev >= 0) this.quick[prev] = null;
@@ -620,6 +621,7 @@ class SolitudeGame {
     for (const d of wildDrawables(this)) extras.push(d);
     if (this.roofView) { // 옥상에 선 주인공: 건물 그림 바로 다음에 그린다 (지붕 위에 보이게)
       const RV = this.roofView, pl = this.player;
+      for (const d of roofFeatDrawables(this)) extras.push(d);
       extras.push({ y: RV.b.y + RV.b.d + 0.01, h: 0.01, draw: (ctx, sx, sy, P) => { drawSprite(ctx, 'player', pl.dir === 'north' ? 'north' : 'south', 'idle', 0, sx(RV.x), sy(RV.y), P / CONFIG.ppm); } });
     }
     for (const o of this.objects) if (objHere(this, o)) extras.push({ y: o.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawObject(ctx, o, sx, sy, P, this) });
@@ -658,7 +660,7 @@ class SolitudeGame {
     this.view = view;
     if (!(this.intro && this.intro.phase === 'title')) this.hud.draw(this.uctx);
     else { this.uctx.clearRect(0, 0, this.uiCanvas.width, this.uiCanvas.height); this.ui.regions = []; }
-    this.uctx.save(); this.uctx.scale(this.uiCanvas.width / 1920, this.uiCanvas.height / 1080); introDrawUI(this, this.uctx); buildDrawUI(this, this.uctx); this.uctx.restore();
+    this.uctx.save(); this.uctx.scale(this.uiCanvas.width / 1920, this.uiCanvas.height / 1080); introDrawUI(this, this.uctx); buildDrawUI(this, this.uctx); roofDrawUI(this, this.uctx); this.uctx.restore();
   }
 }
 

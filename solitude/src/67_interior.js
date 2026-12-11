@@ -399,7 +399,6 @@ function roofStart(game) {
   const dirName = a => { const dx = a.x - x, dy = a.y - y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '동쪽' : '서쪽') : (dy > 0 ? '남쪽' : '북쪽'); };
   game.say(packs.length && !night ? `들개 무리가 보인다: ${[...new Set(packs.map(dirName))].join(', ')}.` : L[(game.day + game.map.buildings.indexOf(b)) % L.length]);
   if (game.roofDay !== game.day) { game.roofDay = game.day; game.mind.add(3); }
-  game.toast(`${b.floors || 3}층 건물 옥상. (이동 키나 E로 내려간다)`);
 }
 function roofEnd(game) { if (!game.roofView) return; game.roofView = null; game.fade = 0.7; SND.play('step', { surface: 'stair' }); }
 
