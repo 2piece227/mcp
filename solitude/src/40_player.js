@@ -47,7 +47,7 @@ class Player {
     // 경계 자세: 들개를 마주 본 채 천천히 걷는다 (뛰면 등을 보인다)
     const stance = this.faceTo && !this.running;
     if (stance) this.dir = dir8From(this.faceTo.x - this.x, this.faceTo.y - this.y);
-    const sp = (this.running ? CONFIG.runSpeed : CONFIG.walkSpeed * (stance ? CONFIG.stanceSpeed : 1)) * dt * (typeof onStairs === 'function' && map.stairs && onStairs(map, this.x, this.y) && dy ? 0.72 : 1);
+    const sp = (this.running ? CONFIG.runSpeed : CONFIG.walkSpeed * (stance ? CONFIG.stanceSpeed : 1)) * (this.slow || 1) * dt * (typeof onStairs === 'function' && map.stairs && onStairs(map, this.x, this.y) && dy ? 0.72 : 1);
     this.anim += dt;
     // X, Y 따로 충돌 검사 → 벽을 따라 미끄러짐
     const ox = this.x, oy = this.y;

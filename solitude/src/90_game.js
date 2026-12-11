@@ -264,7 +264,7 @@ class SolitudeGame {
     const nearFire = this.fireSources().some(f => Math.hypot(f.x - p.x, f.y - p.y) < 3);
     const warm = st.warm > 0 || nearFire || this.sleeping;
     const wet = this.today === 'rain' && !this.holding('umbrella') && !inBase && !this.inside;
-    const coldAir = this.today === 'cold' || (season === 2 && (hr >= 18 || hr < 9)) || wet;
+    const coldAir = this.today === 'cold' || this.today === 'snow' || (season === 2 && (hr >= 18 || hr < 9)) || wet;
     if (coldAir && !warm) st.coldH += h * (this.today === 'cold' ? 1.6 : 1); else st.coldH = Math.max(0, st.coldH - h * 2);
     st.cold = st.coldH > 1;
     if (st.cold) { this.stats.hp -= CONFIG.coldHp * h; if (st.coldH > (st.vitamin > 0 ? 9 : 4) && !st.flu) { st.flu = 24; this.toast('감기에 걸린 것 같다.'); } if (!this.saidCold) { this.saidCold = true; this.say(this.mind.stage() === 'low' ? '누가 옆에 있으면 조금은 덜 추웠을 텐데.' : '손끝이 얼얼하다. 입김이 하얗다.'); } }
@@ -402,6 +402,7 @@ class SolitudeGame {
     this.mind.tick(gh); this.mind.update(dt);
     this.bodyTick(gh);
     buildTick(this, gh);
+    disaster2Tick(this, gh, dt);
     for (const o of this.objects) if (o.kind === 'campfire' && o.lit) {
       o.fuel -= gh; if (o.fuel <= 0) { o.fuel = 0; o.lit = false; }
       if (o.boil > 0 && o.lit) { o.boilT = (o.boilT || 0) + gh; if (o.boilT >= CONFIG.boilHours) { o.boilT = 0; o.boil--; if (!this.bag.add('water', 1)) this.dropItem('water', 1); this.toast('물이 다 끓었다. 깨끗한 물 1병.'); } }
@@ -628,6 +629,7 @@ class SolitudeGame {
     const L = lightAt(this.hour());
     const dtR = Math.min(0.05, this.realTime - (this.lastRenderT || this.realTime)); this.lastRenderT = this.realTime;
     if (!this.inside) this.weather.draw(g, this.today, disasterLevel(this), view, this.player, dtR, L.dark);
+    if (!this.inside) disaster2Draw(this, g, view, dtR);
     const m = this.map, OPEN = this.today === 'rain' || this.today === 'fog' ? new Set() : OPEN_SKY; // 흐린 날은 별이 안 보인다
     const openSky = (sx, sy) => {
       const wx = view.left + sx / view.P, wy = view.top + sy / view.P + 4; // 지붕 아래가 아닌, 하늘이 트인 땅
@@ -724,5 +726,5 @@ const HINTS = {
   dusk: '자정이 되면 어디에 있든 내일의 징조 세 장 중 하나를 고른다. 21시부터 침대에서 E로 잔다. 캠프 밖에 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
 };
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
-const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '캠프' };
+const FACILITY_NAME = { hospital: '병원', bank: '은행', police: '파출소', post: '우체국', bakery: '빵집·빨래방', center: '주민센터', gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '캠프' };
 const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교', tent: '텐트', church: '교회', greenhouse: '비닐하우스', office: '관리사무소' };

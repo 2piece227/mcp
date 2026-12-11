@@ -186,14 +186,31 @@ function buildFixedMap(seed) {
     house_gate: { sprite: 'cb_house_gate', kind: 'house', room: 'house2' },
     house_stone: { sprite: 'cb_house_stone', kind: 'house', room: 'house2' },
     house_small: { sprite: 'cb_house_small', kind: 'shack', room: 'oldhouse', floors: 1 },
-    commercial: { sprite: 'cb_commercial', kind: 'tower', facility: 'office', floors: 5 },
-    office: { sprite: 'cb_office', kind: 'tower', facility: 'office', floors: 8 },
+    commercial: { sprite: 'cb_commercial', kind: 'tower', floors: 5 },
+    office: { sprite: 'cb_office', kind: 'tower', floors: 8 },
     firestation: { sprite: 'cb_firestation', kind: 'shop', facility: 'firestation', state: 'shuttered' },
     mart: { sprite: 'cb_mart', kind: 'mart', facility: 'mart' },
     church: { sprite: 'cb_church', kind: 'church', facility: 'church', room: 'church' },
     subway: { sprite: 'cb_subway', kind: 'subway', enter: false, label: null },
     lab: { sprite: 'cb_lab', kind: 'lab', enter: false },
     tower: { sprite: 'cb_tower', kind: 'landmark', enter: false },
+    // 2026-12-11 추가: 높은 건물·새 시설·집 모양
+    apt_tower: { sprite: 'cb_apt_tower', kind: 'apt', floors: 15 },
+    apt_low: { sprite: 'cb_apt_low', kind: 'apt', floors: 5 },
+    glass_tower: { sprite: 'cb_glass_tower', kind: 'tower', floors: 20 },
+    hospital: { sprite: 'cb_hospital', kind: 'hospital', facility: 'hospital' },
+    bank: { sprite: 'cb_bank', kind: 'shop', facility: 'bank' },
+    school: { sprite: 'cb_school', kind: 'school', facility: 'school' },
+    gas: { sprite: 'cb_gas', kind: 'shop', facility: 'gas' },
+    police: { sprite: 'cb_police', kind: 'shop', facility: 'police' },
+    post: { sprite: 'cb_post', kind: 'shop', facility: 'post' },
+    center: { sprite: 'cb_center', kind: 'shop', facility: 'center' },
+    bakery: { sprite: 'cb_bakery', kind: 'shop', facility: 'bakery' },
+    conv2: { sprite: 'cb_conv2', kind: 'shop', facility: 'conv', brand: 'B' },
+    shophouse_grey: { sprite: 'cb_shophouse_grey', kind: 'villa', room: 'villa', floors: 4 },
+    shophouse_red: { sprite: 'cb_shophouse_red', kind: 'villa', room: 'villa', floors: 4 },
+    villa_white: { sprite: 'cb_villa_white', kind: 'villa', room: 'villa', floors: 5 },
+    hanok: { sprite: 'cb_hanok', kind: 'house', room: 'homeC', floors: 1 },
   };
   // 길 윗변을 따라 늘어놓는다. 물러앉음·틈은 집마다 다르게. skip: 비워 둘 x 구간
   let mixI = 0;
@@ -253,6 +270,53 @@ function buildFixedMap(seed) {
   row('south', 140, 160, ['house_small']);
   bldg({ ...S.pharmacy, near: 1 }, rX('blvd', 186) - 12, 184);
   bldg({ ...S.commercial, near: 1 }, rX('blvd', 186) + 16, 186);
+
+  // ---- 2026-12-11: 도시 채우기 ----
+  // 새 시설 (한 곳씩): 큰길가에 둔다
+  bldg({ ...S.hospital, near: 1 }, rX('blvd', 118) + 34, 118);
+  bldg({ ...S.bank, near: 1 }, rX('blvd', 104) - 30, 106);
+  bldg({ ...S.post, near: 1 }, 236, rY('ave', 236) - 6);
+  bldg({ ...S.police, near: 1 }, rX('blvd', 160) - 14, rY('ave', 140) - 6);
+  bldg({ ...S.center, near: 1 }, 40, rY('villa', 40) - 3);
+  bldg({ ...S.school, near: 1 }, 60, edgeTop('south', 60) - 1);
+  bldg({ ...S.gas, near: 1 }, 186, edgeTop('ring', 186) - 0.5);
+  bldg({ ...S.conv2, near: 1 }, 76, rY('ave', 76) - 6);
+  bldg({ ...S.conv2, near: 1 }, 250, edgeTop('ring', 250) - 0.5);
+  bldg({ ...S.bakery, near: 1 }, rX('market', 132) - 8, 134);
+  bldg({ ...S.pharmacy, near: 1 }, 30, rY('ave', 30) - 6);
+  // 산자락의 높은 아파트 · 중앙동 빌딩숲: 송신탑에서 내려다보면 도시가 솟아 있다
+  for (const [n, cx, fy] of [['apt_tower', 128, 70], ['apt_tower', 142, 62], ['apt_tower', 112, 80], ['glass_tower', 176, 80], ['glass_tower', 196, 98], ['apt_tower', 224, 76],
+    ['apt_tower', 240, 104], ['glass_tower', 190, 122], ['office', 214, 120], ['apt_tower', 280, 80], ['glass_tower', 262, 132], ['apt_low', 30, 196], ['apt_low', 150, 140]]) bldg({ ...S[n], near: 1 }, cx, fy);
+  // 동네마다 남은 빈터를 줄지어 채운다 (앞 3m는 골목으로 비워 둔다)
+  const artTop = (spr, y, d) => { const m = typeof ASSET_DATA !== 'undefined' && ASSET_DATA[spr] ? ASSET_DATA[spr].meta : null; return m ? y + d - m.h / CONFIG.ppm : y - 3; }; // 그림의 꼭대기 (지붕이 남의 문을 가리지 않게)
+  const fillOK = (x, y, w, d, spr) => {
+    if (!fits(x, y, w, d)) return false;
+    const top = artTop(spr, y, d);
+    const ov = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
+    if (buildings.some(b => (ov(x, x + w, b.x + b.w * 0.25, b.x + b.w * 0.75) && top < b.y + b.d + 2.5 && y + d > b.y + b.d) // 내 지붕이 남의 문 앞을 가린다
+      || (ov(b.x, b.x + b.w, x + w * 0.25, x + w * 0.75) && b.y > y + d - 0.5 && artTop(b.sprite, b.y, b.d) < y + d + 2.5))) return false; // 남의 지붕이 내 문 앞을 가린다
+    for (let yy = Math.floor(y + d); yy < y + d + 2.5; yy++) for (let xx = Math.floor(x + w * 0.3); xx < x + w * 0.7; xx++) if (!OPEN.has(getG(xx, yy)) && getG(xx, yy) !== G.SIDEWALK) return false; // 문 앞은 걸어 다닐 수 있게
+    return !buildings.some(b => (x < b.x + b.w && b.x < x + w && y < b.y + b.d + 3 && b.y < y + d + 3)); // 앞뒤 3m 골목
+  };
+  const FILL = [
+    { r: [4, 62, 146, 120], g: [G.ALLEY], kinds: ['house_small', 'hanok', 'house_stone', 'villa_white', 'house_small', 'shophouse_grey', 'villa_beige'] },
+    { r: [4, 120, 118, 176], g: [G.PLAZA, G.ALLEY], kinds: ['villa_red', 'villa_white', 'shophouse_red', 'villa_beige', 'shophouse_grey', 'house_small', 'apt_low'] },
+    { r: [92, 100, 150, 162], g: [G.PLAZA, G.ALLEY], kinds: ['shophouse_red', 'restaurant', 'shophouse_grey', 'cafe', 'bakery', 'house_small'] },
+    { r: [150, 58, 292, 162], g: [G.PLAZA], kinds: ['commercial', 'shophouse_grey', 'apt_tower', 'cafe', 'glass_tower', 'shophouse_red', 'villa_white', 'office', 'restaurant'] },
+    { r: [4, 168, 186, 200], g: [G.PLAZA, G.ALLEY], kinds: ['villa_beige', 'shophouse_red', 'villa_white', 'house_stone', 'villa_red', 'apt_low', 'shophouse_grey'] },
+  ];
+  let fillI = 0;
+  for (const F of FILL) {
+    const [rx0, ry0, rx1, ry1] = F.r;
+    for (let y = ry0; y < ry1; y += 1) for (let x = rx0; x < rx1; x += 1) {
+      if (!F.g.includes(getG(x, y))) continue;
+      const spec = S[F.kinds[fillI % F.kinds.length]], { w, d } = sizeOf(spec.sprite);
+      if (x + w > rx1 + 4 || y + d > ry1 + 2) continue;
+      if (!fillOK(x, y, w, d, spec.sprite)) continue;
+      if (hash2(x, y, 5150) < 0.12) continue; // 군데군데 빈터
+      const b = bldg(spec, x + w / 2, y + d); if (b) { b.fill = true; fillI++; x += w + 1; }
+    }
+  }
 
   // 집 속은 겉모습을 따른다
   for (const b of buildings) {

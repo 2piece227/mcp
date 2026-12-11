@@ -45,7 +45,16 @@ class AnimalSystem {
     const m = this.g.map, R = this.R, st = m.start;
     const homes = m.buildings.filter(b => DONGS[b.dong].residential && b.reachable && Math.hypot(b.x - st.x, b.y - st.y) > 40 && Math.hypot(b.x - st.x, b.y - st.y) < 220);
     R.shuffle(homes);
-    for (const b of homes.slice(0, R.int(1, 2))) this.list.push(new Animal('lone', b.x + b.w / 2 + 2, b.y + b.d + 2, { fed: 0, fedDays: [], hungryDays: 0, lastFed: -1 }));
+    // 문 앞은 피한다 (E가 개 대신 문을 고르지 않게): 어느 집 문에서도 5m 넘게 떨어진, 걸을 수 있는 자리
+    const freeSpot = (x, y) => !animalBlocked(m, x, y, 0.4) && m.buildings.every(q => Math.hypot(q.x + q.w / 2 - x, q.y + q.d + 0.6 - y) > 5);
+    let n = R.int(1, 2);
+    for (const b of homes) {
+      if (n <= 0) break;
+      let spot = null;
+      for (const [dx, dy] of [[b.w / 2 + 4, 3], [-4, 3], [b.w / 2 + 6, 1], [-6, 1], [b.w / 2, 5], [b.w + 3, 5]]) if (freeSpot(b.x + dx, b.y + b.d + dy)) { spot = [b.x + dx, b.y + b.d + dy]; break; }
+      if (!spot) continue;
+      this.list.push(new Animal('lone', spot[0], spot[1], { fed: 0, fedDays: [], hungryDays: 0, lastFed: -1 })); n--;
+    }
   }
   spawnBoar(level) {
     const m = this.g.map, p = this.g.player, R = this.R;

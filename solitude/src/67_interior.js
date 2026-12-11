@@ -76,6 +76,58 @@ const ROOM_TYPES = {
     ['wardrobe', '자개장', 6.2, 0.2, 3.4, 0.7, 2, 's'], ['futon', '이불장', 8, 1.4, 1.6, 0.8, 1.6, 's'], ['bedf', '아랫목 이불', 6.6, 3, 2.8, 2.2, 0.3, ''],
     ['table', '앉은뱅이 밥상', 2, 3.4, 1.6, 1, 0.5, 'b1'], ['drawer', '반닫이', 0.3, 5.4, 1.6, 0.8, 1, 's'] ] },
 };
+// 방 구조 늘리기 (2026-12-11): 집마다 사는 모양이 다르게, 새 시설마다 제 속을, 높은 건물은 층마다 계단실
+Object.assign(ROOM_TYPES, {
+  homeB: { col: 2, w: 12, h: 8, floor: 'PLAZA', name: '아파트 집 안', furn: [
+    ['fridge', '냉장고', 0.3, 0.2, 1.2, 0.8, 2, 's'], ['sink', '싱크대', 1.7, 0.2, 2, 0.7, 1, 's'], ['cupboard', '찬장', 3.9, 0.2, 2, 0.7, 1.4, 's'],
+    ['table', '식탁', 1.0, 2.2, 2.4, 1.3, 0.8, 'b2'], ['chair', '의자', 1.6, 3.8, 0.6, 0.6, 0.8, 'b1'], ['cabinet', 'TV 장식장', 7.8, 0.2, 2.6, 0.6, 1, 's'],
+    ['cabinet', '책장', 10.6, 0.2, 1.2, 0.6, 1.8, 's'], ['bedf', '침대', 9.4, 2.0, 2.2, 3, 0.6, ''], ['sofa', '소파', 6.6, 5.8, 3, 1, 0.8, 'b1'],
+    ['bath', '욕실 수납장', 0.3, 6.9, 1.4, 0.7, 1.4, 's'], ['drawer', '신발장', 3.2, 7.0, 1.4, 0.6, 1.1, 's'] ] },
+  homeC: { col: 2, w: 12, h: 8, floor: 'ALLEY', name: '노부부의 집 안', furn: [
+    ['fridge', '냉장고', 0.3, 0.2, 1.2, 0.8, 2, 's'], ['cupboard', '찬장', 1.7, 0.2, 2.2, 0.7, 1.4, 's'], ['jarin', '쌀독', 4.2, 0.3, 0.8, 0.7, 0.8, 's'],
+    ['wardrobe', '자개장', 7.4, 0.2, 3.4, 0.7, 2, 's'], ['futon', '이불장', 10.2, 1.2, 1.6, 0.8, 1.6, 's'], ['bedf', '깔아 둔 요', 7.4, 3.0, 2.4, 2.4, 0.3, ''],
+    ['table', '앉은뱅이 밥상', 2.2, 3.2, 1.6, 1, 0.5, 'b1'], ['cabinet', 'TV 장식장', 0.3, 5.4, 1.6, 0.6, 1, 's'], ['bath', '욕실 수납장', 2.4, 7.0, 1.4, 0.6, 1.4, 's'],
+    ['drawer', '반닫이', 9.8, 6.8, 1.6, 0.8, 1, 's'] ] },
+  homeD: { col: 2, w: 12, h: 8, floor: 'PLAZA', name: '아이가 있던 집 안', walls: [[6.2, 0, 0.3, 3.6]], furn: [
+    ['fridge', '냉장고', 0.3, 0.2, 1.2, 0.8, 2, 's'], ['sink', '싱크대', 1.7, 0.2, 1.8, 0.7, 1, 's'], ['cupboard', '찬장', 3.7, 0.2, 2, 0.7, 1.4, 's'],
+    ['table', '식탁', 1.4, 2.4, 2.4, 1.3, 0.8, 'b2'], ['chair', '의자', 2.2, 4.0, 0.6, 0.6, 0.8, 'b1'], ['toybox', '장난감 상자', 6.8, 0.3, 1.2, 0.8, 0.7, 's'],
+    ['desk', '공부 책상', 8.2, 0.2, 1.6, 0.8, 0.9, 's'], ['bedf', '아이 침대', 10, 0.4, 1.8, 2.6, 0.6, ''], ['cabinet', '책장', 10.2, 4.0, 1.4, 0.6, 1.8, 's'],
+    ['sofa', '소파', 8.2, 6.4, 2.8, 1, 0.8, 'b1'], ['bath', '욕실 수납장', 0.3, 6.9, 1.4, 0.7, 1.4, 's'], ['drawer', '신발장', 3.2, 7.0, 1.4, 0.6, 1.1, 's'] ] },
+  stairhall: { col: 3, w: 12, h: 6, floor: 'PLAZA', name: '계단실', furn: [
+    ['box', '택배 상자 더미', 0.3, 4.4, 1.2, 0.9, 0.8, 's'] ],
+    links: [0.6, 3.6, 6.6].map((x, i) => ({ kind: 'unitdoor', x, y: 0.1, w: 1.3, h: 0.5, slot: i })).concat([{ kind: 'steps', x: 10.2, y: 0.2, w: 1.6, h: 3.2, up: true, label: '위층으로' }]) },
+  officeB: { col: 3, w: 14, h: 9, floor: 'PLAZA', name: '사무실 안', furn: [
+    ['desk', '책상', 1, 1.6, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 3.2, 1.6, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 1, 4, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 3.2, 4, 1.6, 0.9, 0.9, 's'],
+    ['cabinet', '복합기', 6.6, 0.2, 1.4, 0.8, 1.2, 's'], ['cabinet', '캐비닛', 9, 0.2, 2.4, 0.7, 2, 's'], ['fridge', '탕비실 냉장고', 12.2, 0.2, 1.4, 0.8, 2, 's'],
+    ['table', '회의 테이블', 8.6, 3.4, 3.2, 1.6, 0.8, 'b2'], ['chair', '의자', 9.6, 5.4, 0.6, 0.6, 0.8, 'b1'], ['locker', '개인 사물함', 11.6, 7.4, 2, 0.7, 1.8, 's'] ] },
+  hospital: { col: 3, w: 16, h: 10, floor: 'PLAZA', name: '병원 안', furn: [
+    ['medcab', '약품 보관장', 0.3, 0.2, 3, 0.8, 2, 'sfac'], ['medcab', '응급 약장', 3.6, 0.2, 2, 0.8, 1.6, 's'], ['bedf', '병상', 7, 0.4, 1.8, 2.6, 0.6, ''],
+    ['bedf', '병상', 9.4, 0.4, 1.8, 2.6, 0.6, ''], ['bedf', '병상', 11.8, 0.4, 1.8, 2.6, 0.6, ''], ['locker', '의료진 사물함', 14, 3, 1.6, 0.7, 1.8, 's'],
+    ['counter', '접수 데스크', 1, 5.6, 3, 1.1, 1, 's'], ['desk', '진료실 책상', 11, 5, 1.8, 0.9, 0.9, 's'], ['chair', '대기 의자', 1, 8.6, 3, 0.6, 0.8, 'b1'], ['chair', '대기 의자', 11.4, 8.6, 3, 0.6, 0.8, 'b1'] ] },
+  bank: { col: 3, w: 14, h: 9, floor: 'PLAZA', name: '은행 안', furn: [
+    ['desk', '행원 책상', 1, 0.6, 1.6, 0.9, 0.9, 's'], ['desk', '행원 책상', 5, 0.6, 1.6, 0.9, 0.9, 's'], ['counter', '창구', 1, 3, 3, 1.1, 1, 's'], ['counter', '창구', 5, 3, 3, 1.1, 1, 's'],
+    ['cabinet', '서류 캐비닛', 9, 0.2, 2.4, 0.7, 2, 's'], ['locker', '대여 금고', 11.8, 0.2, 2, 1, 2, 'sfac'], ['chair', '대기 의자', 1, 7.4, 3, 0.6, 0.8, 'b1'], ['sofa', '대기 소파', 9.6, 7, 3, 1, 0.8, 'b1'] ] },
+  school: { col: 3, w: 14, h: 9, floor: 'ALLEY', name: '교실 안', furn: [
+    ['locker', '사물함', 0.3, 0.2, 3, 0.7, 1.4, 'sfac'], ['podium', '교탁', 6, 0.6, 1.8, 0.9, 1, 's'], ['medcab', '보건 상자', 11.8, 0.2, 1.8, 0.8, 1.2, 's'],
+    ['desk', '학생 책상', 1.6, 3, 1.2, 0.8, 0.8, 's'], ['desk', '학생 책상', 4.2, 3, 1.2, 0.8, 0.8, ''], ['desk', '학생 책상', 8.4, 3, 1.2, 0.8, 0.8, 's'], ['desk', '학생 책상', 11, 3, 1.2, 0.8, 0.8, ''],
+    ['desk', '학생 책상', 1.6, 5.4, 1.2, 0.8, 0.8, ''], ['desk', '학생 책상', 4.2, 5.4, 1.2, 0.8, 0.8, 's'], ['desk', '학생 책상', 8.4, 5.4, 1.2, 0.8, 0.8, ''], ['desk', '학생 책상', 11, 5.4, 1.2, 0.8, 0.8, 's'],
+    ['cabinet', '학급 문고', 0.3, 7.8, 1.6, 0.6, 1.6, 's'] ] },
+  police: { col: 3, w: 12, h: 8, floor: 'PLAZA', name: '파출소 안', furn: [
+    ['desk', '근무 책상', 1, 1, 1.6, 0.9, 0.9, 's'], ['desk', '근무 책상', 4, 1, 1.6, 0.9, 0.9, 's'], ['locker', '장비 사물함', 8.6, 0.2, 3, 0.7, 2, 'sfac'],
+    ['chair', '의자', 1.6, 3.2, 0.6, 0.6, 0.8, 'b1'], ['cabinet', '서류함', 9.6, 2.4, 1.6, 0.7, 1.6, 's'], ['bedf', '숙직실 간이침대', 9.6, 4.6, 1.9, 2.6, 0.5, ''],
+    ['lostbox', '분실물 보관함', 0.3, 5.8, 1.6, 1, 1.2, 's'] ] },
+  post: { col: 3, w: 12, h: 8, floor: 'PLAZA', name: '우체국 안', furn: [
+    ['desk', '책상', 1, 0.6, 1.6, 0.9, 0.9, 's'], ['counter', '창구', 1, 3.6, 3.4, 1.1, 1, 's'], ['box', '택배 더미', 7.6, 0.2, 2, 1.2, 1.2, 'sfac'],
+    ['box', '택배 더미', 9.8, 0.2, 1.9, 1.2, 1.2, 's'], ['crate', '우편 행낭', 7.8, 3, 1.6, 1.2, 1, 's'], ['chair', '대기 의자', 8.4, 6.8, 3, 0.6, 0.8, 'b1'] ] },
+  bakery: { col: 3, w: 12, h: 7, floor: 'ALLEY', name: '빵집 안', furn: [
+    ['stove', '제빵 오븐', 0.3, 0.2, 1.6, 0.8, 1.4, ''], ['cupboard', '재료 선반', 2.2, 0.2, 2.2, 0.7, 1.6, 'sfac'], ['fridge', '재료 냉장고', 4.6, 0.2, 1.2, 0.8, 2, 's'],
+    ['showcase', '빵 진열장', 0.4, 2.8, 3, 0.9, 1.2, 's'], ['counter', '계산대', 4, 4.4, 2.2, 1.1, 1, 's'], ['table', '테이블', 8, 2.6, 1.6, 1, 0.8, 'b1'],
+    ['chair', '의자', 8.5, 4, 0.6, 0.6, 0.8, 'b1'], ['cabinet', '세탁기', 10.2, 0.2, 1.6, 0.8, 1.2, ''] ] },
+  center: { col: 3, w: 14, h: 9, floor: 'PLAZA', name: '주민센터 안', furn: [
+    ['desk', '책상', 1, 0.4, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 3.4, 0.4, 1.6, 0.9, 0.9, 's'], ['counter', '민원 창구', 1, 2.6, 4, 1.1, 1, 's'],
+    ['cabinet', '서류함', 9, 0.2, 2.4, 0.7, 2, 's'], ['clothbox', '구호 물품 상자', 11.6, 0.4, 2, 1.2, 1, 'sfac'], ['crate', '비상 물자', 11.6, 3, 1.8, 1.2, 1, 'sfac'],
+    ['chair', '대기 의자', 1, 7.4, 3, 0.6, 0.8, 'b1'], ['sofa', '대기 소파', 9.6, 7, 3, 1, 0.8, 'b1'] ] },
+});
 // 가구 안 물건 (fac = 그 가게의 물건 표를 1~3번 뽑는다)
 const FURN_LOOT = {
   fridge: { size: 'tiny', rolls: [0, 2], table: [['spoiled', 4], ['water', 2], ['sausage', 1], ['coffee', 1], ['canned', 1], ['rice', 1]] },
@@ -108,25 +160,49 @@ const FURN_LOOT = {
   futon: { size: 'small', rolls: [1, 2], table: [['cloth', 3], ['hotpack', 1]] },
   jarin: { size: 'small', rolls: [0, 2], table: [['rice', 3], ['potato', 1]] },
   backroom: { size: 'small', rolls: [1, 3], table: [['candle', 1], ['butane', 0.5], ['canned', 1], ['water', 1], ['cloth', 1], ['wood', 1]] },
+  box: { size: 'small', rolls: [0, 2], table: [['cloth', 2], ['snack', 1], ['battery', 1], ['tape', 1], ['plastic', 2], ['hotpack', 1]] },
+  showcase: { size: 'small', rolls: [0, 2], table: [['snack', 2], ['chocolate', 1], ['spoiled', 3]] },
 };
 // 건물 → 방 종류
 function roomTypeOf(b) {
   if (b.roomType === 'house2') return 'house1f';
-  if (b.roomType === 'villa') return 'villahall';
   if (b.roomType && ROOM_TYPES[b.roomType]) return b.roomType;
+  if (stairBuilding(b)) return 'stairhall';
   const k = lootKind(b);
+  if (k === 'home') return HOME_VARIANTS[(Math.floor(b.x * 7 + b.y * 13)) % HOME_VARIANTS.length]; // 집마다 다른 구조
   return { conv: 'store', gas: 'store', shop: 'shop', pharmacy: 'pharmacy', hardware: 'hardware', mart: 'mart', school: 'school', church: 'church',
-    office: 'office', tower: 'office', cafe: 'cafe', restaurant: 'restaurant', firestation: 'firestation', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse',
+    office: 'office', tower: 'office', hospital: 'hospital', bank: 'bank', police: 'police', post: 'post', bakery: 'bakery', center: 'center', cafe: 'cafe', restaurant: 'restaurant', firestation: 'firestation', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse',
     campoffice: 'campoffice', camper: 'camper', restroom: 'restroom', bus: 'bus', kiosk: 'shop' }[k] || 'home';
 }
 
+const HOME_VARIANTS = ['home', 'homeB', 'homeC', 'homeD'];
+// 층마다 계단실을 두는 건물: 빌라·아파트·오피스 빌딩 (3층 이상)
+function stairBuilding(b) { return b.roomType === 'villa' || ((b.kind === 'tower' || b.kind === 'apt') && (b.floors || 1) >= 3); }
+const isHomeBuilding = b => b.roomType === 'villa' || b.kind === 'apt';
+// 이 층의 세 집(또는 사무실). 건물·층마다 다르게, 늘 같게
+function floorUnits(game, b, f) {
+  const bi = game.map.buildings.indexOf(b), H = (s) => hash2(bi * 37 + f, s, 4242);
+  if (isHomeBuilding(b)) {
+    const pool = ['home', 'homeB', 'homeC', 'homeD', 'oneroom', 'homeB'];
+    const u = [0, 1, 2].map(s => ({ key: `${f}0${s + 1}호`, type: pool[Math.floor(H(s) * pool.length)], locked: H(s + 10) < 0.3 }));
+    if (f === 1 && b.roomType === 'villa') u[2] = { key: 'B01호', type: 'banjiha', locked: H(20) < 0.3 };
+    if (u.every(x => x.locked)) u[0].locked = false;
+    return u;
+  }
+  const u = [0, 1].map(s => ({ key: `${f}층 사무실 ${'AB'[s]}`, type: H(s) < 0.5 ? 'office' : 'officeB', locked: H(s + 10) < 0.25 }));
+  u.push({ key: `${f}층 기계실`, type: 'office', locked: true });
+  if (u.every(x => x.locked)) u[0].locked = false;
+  return u;
+}
 // ---- 맵을 만들 때: 숲 속에 방 틀을 짓는다 ----
 function addInteriorRooms(ctx) {
   const { rect, add, G } = ctx, rooms = {};
   const yc = { 1: ROOM_Y0, 2: ROOM_Y0, 3: ROOM_Y0 };
   for (const [type, T] of Object.entries(ROOM_TYPES)) {
-    const col = T.col || 1, y = yc[col];
-    const x0 = col === 2 ? ROOM_X2 : col === 3 ? ROOM_X3 : ROOM_X, y0 = y, x1 = x0 + T.w, y1 = y0 + T.h, dx = x0 + T.w / 2;
+    const col = T.col || 1, x0 = col === 2 ? ROOM_X2 : col === 3 ? ROOM_X3 : ROOM_X;
+    let y = yc[col]; // 옆 줄의 넓은 방(마트)과 겹치면 아래로 비킨다
+    while (Object.values(rooms).some(r => x0 - 1 < r.x1 + 1 && r.x0 - 1 < x0 + T.w + 1 && y - 1.2 < r.y1 + 2.4 && r.y0 - 1.2 < y + T.h + 2.4)) y += 1;
+    const y0 = y, x1 = x0 + T.w, y1 = y0 + T.h, dx = x0 + T.w / 2;
     rect(x0, y0, T.w, T.h, G[T.floor]);
     if (!T.noDoor) rect(dx - 1, y1, 2, 2, G[T.floor]); // 문간
     const wall = (x, yy, w, h, hgt) => add({ kind: 'labwall', x, y: yy, w, h, hgt: hgt || 3, solid: true, room: type, wallTone: T.floor });
@@ -175,6 +251,16 @@ function villaUnits(game, b) {
 // 이 문이 이 건물에서 어디로 가는지
 function linkTarget(game, b, L) {
   if (L.to === '@back') return { back: true };
+  const S = game.inside;
+  if (S && S.type === 'stairhall') {
+    const f = S.floor || 1, top = b.floors || 3;
+    if (L.up) {
+      if (f < top) return { type: 'stairhall', key: 'F' + (f + 1), floor: f + 1, name: `${f + 1}층` };
+      if (isHomeBuilding(b)) return { type: 'rooftop', key: '옥탑', name: '옥탑방' };
+      return { locked: true, name: '옥상 문' };
+    }
+    const u = floorUnits(game, b, f)[L.slot]; return { type: u.type, key: u.key, locked: u.locked, name: u.key };
+  }
   if (L.slot != null) { const u = villaUnits(game, b)[L.slot]; return { type: u.type, key: u.key, locked: u.locked, name: u.key }; }
   return { type: L.to, key: L.to, name: ROOM_TYPES[L.to].name };
 }
@@ -183,11 +269,12 @@ function linkLabel(game, L) {
   const t = linkTarget(game, S.b, L);
   if (t.back) return L.label;
   if (t.locked) return `${t.name} (잠겨 있다)`;
+  if (S.type === 'stairhall') return L.up ? (t.type === 'stairhall' ? `${t.name}으로 올라가기` : '옥상 옥탑방으로') : `${t.name} 들어가기`;
   return L.slot === 5 ? '옥상 옥탑방으로' : L.slot != null ? `${t.name} 들어가기` : L.label;
 }
 function roomKeysOf(game, b) {
   if (b.roomType === 'house2') return ['house1f', 'house2f'];
-  if (b.roomType === 'villa') return ['hall'].concat(villaUnits(game, b).filter(u => !u.locked).map(u => u.key));
+  if (stairBuilding(b)) { const k = []; for (let f = 1; f <= (b.floors || 3); f++) { k.push('F' + f); for (const u of floorUnits(game, b, f)) if (!u.locked) k.push(u.key); } if (isHomeBuilding(b)) k.push('옥탑'); return k; }
   return [roomTypeOf(b)];
 }
 
@@ -235,7 +322,9 @@ function loadRoom(game, b, type, key, at) {
 function enterBuilding(game, b) {
   const type = roomTypeOf(b); if (!game.map.rooms[type]) return;
   game.inside = { b, room: null, key: null, type: null, stack: [], out: { x: b.x + b.w / 2, y: b.y + b.d + 0.6 } }; game.stairLook = 0;
-  loadRoom(game, b, type, b.roomType === 'villa' ? 'hall' : type);
+  game.inside.floor = 1;
+  loadRoom(game, b, type, type === 'stairhall' ? 'F1' : type);
+  if (type === 'stairhall') game.toast(`1층 계단실 · ${b.floors || 3}층 건물`);
   SND.play('open');
   game.showHint('inside');
 }
@@ -245,10 +334,12 @@ function useRoomLink(game, prop) {
   const S = game.inside; if (!S) return;
   const t = linkTarget(game, S.b, prop.link);
   if (t.back) return leaveRoom(game);
-  if (t.locked) { SND.play('boop'); game.say(['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][prop.link.slot % 2]); return; }
+  if (t.locked) { SND.play('boop'); game.say(prop.link.up ? '옥상 문이 잠겼다.' : ['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][(prop.link.slot || 0) % 2]); return; }
   syncInterior(game);
-  S.stack.push({ type: S.type, key: S.key, x: game.player.x, y: prop.iy + 0.3 });
-  loadRoom(game, S.b, t.type, t.key);
+  S.stack.push({ type: S.type, key: S.key, floor: S.floor, x: game.player.x, y: prop.iy + 0.3 });
+  if (t.floor) S.floor = t.floor;
+  loadRoom(game, S.b, t.type, t.key, t.type === 'stairhall' ? { x: S.room.x0 + 9.4, y: S.room.y0 + 2.2 } : undefined);
+  if (t.type === 'stairhall') game.toast(`${t.floor}층`);
   SND.play(prop.kind === 'steps' ? 'step' : 'open', { surface: 'stair' });
 }
 // 아래 문으로 나가거나 계단을 내려가면 한 칸 뒤로, 맨 처음 칸이면 밖으로
@@ -257,7 +348,9 @@ function leaveRoom(game) {
   if (!S.stack.length) return exitBuilding(game);
   syncInterior(game);
   const back = S.stack.pop();
+  if (back.floor) S.floor = back.floor;
   loadRoom(game, S.b, back.type, back.key, { x: back.x, y: back.y });
+  if (back.type === 'stairhall' && S.type === 'stairhall') game.toast(`${S.floor}층`);
   SND.play('open');
 }
 
