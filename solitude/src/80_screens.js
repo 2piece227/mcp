@@ -2,9 +2,14 @@
 
 // ---- 저장 (localStorage. 막혀 있어도 게임은 돌아간다) ----
 const SAVE_KEY = 'solitude.run.v2', META_KEY = 'solitude.meta.v1'; // run v2: 2026-12-10 맵 개편 (옛 저장의 좌표는 새 맵과 맞지 않는다)
-function storeGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-function storeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-function storeDel(k) { try { localStorage.removeItem(k); } catch (e) { /* 무시 */ } }
+// localStorage가 막힌 곳(샌드박스 iframe 등)에서도 같은 창 안에서는 이어하기가 되도록 메모리 사본을 함께 둔다
+const MEM_STORE = {};
+function storeGet(k) { try { const v = localStorage.getItem(k); if (v) return JSON.parse(v); } catch (e) { /* 막힘 */ } return MEM_STORE[k] ? JSON.parse(MEM_STORE[k]) : null; }
+function storeSet(k, v) { const j = JSON.stringify(v); MEM_STORE[k] = j; try { localStorage.setItem(k, j); return true; } catch (e) { return false; } }
+function storeDel(k) { delete MEM_STORE[k]; try { localStorage.removeItem(k); } catch (e) { /* 무시 */ } }
+// 자동 저장: 실시간 20초마다, 건물을 드나들 때, 창을 숨기거나 닫을 때 (캡슐·프롤로그·자정 카드·사망 중엔 하지 않는다)
+function canAutosave(game) { return game.mode === 'play' && !game.over && !game.cards && !game.roofView && !game.sleeping && !(game.intro && introTimeFrozen(game)) && game.map && game.player; }
+function autosave(game) { if (canAutosave(game)) { saveRun(game); game.lastSave = game.realTime; } }
 
 function saveRun(game) {
   const m = game.map;
@@ -14,7 +19,7 @@ function saveRun(game) {
   m.props.forEach((p, i) => { if (!p.room && (p.searched || p.loot)) prp.push([i, p.searched ? 1 : 0, p.loot || null]); });
   const trees = []; m.props.forEach((p, i) => { if (p.kind === 'tree' && (p.felled != null || p.hp != null)) trees.push([i, p.felled, p.hp]); });
   return storeSet(SAVE_KEY, {
-    v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
+    v: 1, nb: m.buildings.length, np: m.props.length, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
     pos: interiorSavePos(game) || [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
     today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.objects, dogs: game.animals.list.filter(a => a.kind === 'lone' || a.kind === 'friend' || a.kind === 'hostile').map(a => ({ kind: a.kind, x: a.x, y: a.y, home: a.home, fedDays: a.fedDays || [], lastFed: a.lastFed, hungryDays: a.hungryDays || 0 })), petted: game.pettedDay, dogDays: game.dogDays, tut: game.tut, tutPanel: game.tutPanel && !game.tutPanel.until ? { ...game.tutPanel, t0: 0, tUpd: 0 } : null,
@@ -29,6 +34,11 @@ function loadRun(game, s) {
   game.player.x = s.pos[0]; game.player.y = s.pos[1]; game.player.distance = s.dist || 0;
   game.cam.x = game.player.x; game.cam.y = game.player.y;
   game.visitedDongs = new Set(s.visited || []);
+  const sameMap = s.nb === m.buildings.length && s.np === m.props.length;
+  if (!sameMap) { // 지도가 바뀐 뒤의 옛 저장: 몸·가방·날짜는 살리고 동네 상태는 새로 (캠프 앞에서 깨어난다)
+    game.player.x = m.start.x; game.player.y = m.start.y; game.cam.x = m.start.x; game.cam.y = m.start.y;
+    s = { ...s, bld: [], prp: [], trees: [], camp: -1, objects: null, dogs: null };
+  }
   for (const [i, sr, loot, st, inter] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; if (inter) b.interior = inter; }
   for (const [i, sr, loot] of s.prp) { const p = m.props[i]; if (!p) continue; p.searched = !!sr; p.loot = loot; }
   for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }

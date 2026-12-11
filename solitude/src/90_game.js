@@ -10,6 +10,10 @@ class SolitudeGame {
     this.uiCanvas.width = opts.uiW || 1920; this.uiCanvas.height = opts.uiH || 1080;
     this.uctx = this.uiCanvas.getContext('2d');
     this.input = new Input();
+    try { // 탭을 숨기거나 창을 닫을 때도 저장
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave(this); });
+      window.addEventListener('pagehide', () => autosave(this));
+    } catch (e) { /* 무시 */ }
     this.debug = !!opts.debug;
     this.realTime = 0; this.fps = 60;
     this.light = new LightLayer(CONFIG.viewW, CONFIG.viewH);
@@ -341,6 +345,7 @@ class SolitudeGame {
     }
     if (inp.hit('Escape')) { if (this.build) this.build = null; else if (this.ui.open) this.ui.open = null; else this.paused = !this.paused; }
     if (this.paused) { inp.endFrame(); return; }
+    if (this.realTime - (this.lastSave || 0) > 20) autosave(this);
     if (this.intro && (this.intro.phase === 'prologue' || this.intro.phase === 'pod')) { // 프롤로그·캡슐: E(와 넘기기 키)만 받는다
       for (const k of [...inp.pressed]) if (!['KeyE', 'Space', 'Enter'].includes(k)) inp.pressed.delete(k);
       inp.clicks.length = 0; inp.wheel = 0;
