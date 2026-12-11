@@ -118,7 +118,7 @@ const LOOT = {
   recyclebin:  { size: 'tiny',  rolls: [2, 3], table: [['can', 3], ['plastic', 2], ['bottle', 2]] },
 };
 
-const SEARCH_SEC = { tiny: 1.5, small: 3, big: 6 };
+const SEARCH_SEC = { tiny: 0.8, small: 1.6, big: 3.2 }; // 실제 초. (2026-12-11) 루즈하다는 의견으로 절반 가까이 줄였다
 
 // 건물 → 물건 표 이름
 function lootKind(b) {
