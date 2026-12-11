@@ -340,7 +340,7 @@ function drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0) {
 const CITY_PROP = { pole: 'cp_streetlight', rubble: 'cp_rubble', vending: 'cp_vending', busstop: 'cp_busstop' };
 function propSprite(p) {
   if (typeof ASSET_DATA === 'undefined') return null;
-  let cn = p.spr || CITY_PROP[p.kind];
+  let cn = p.kind === 'pod_me' ? (POD.open ? 'cp_pod_open' : 'cp_pod_closed') : p.spr || CITY_PROP[p.kind];
   if (!cn && p.kind === 'tree') cn = p.pine ? 'cp_tree_pine' : 'cp_tree_street';
   if (!cn && p.kind === 'car') cn = p.dir === 'h' ? 'cp_car_side' : 'cp_car_front';
   if (!cn && p.kind === 'wreck' && p.bus) cn = 'cp_bus';
@@ -360,7 +360,8 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
   if (spr) { // 발(아래 가운데)을 바닥 면적 아래 가운데에 맞춘다
     const k = P / CONFIG.ppm, w = spr.meta.w * k, h = spr.meta.h * k;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(spr.img, Math.round(sx(p.x + p.w / 2) - w / 2), Math.round(sy(p.y + p.h) - h + (p.solid ? 0 : h * 0.15)), Math.round(w), Math.round(h));
+    const jig = p.kind === 'pod_me' && POD.shake > 0 ? (Math.random() - 0.5) * P * 0.12 * Math.min(1, POD.shake * 4) : 0; // 안에서 미는 캡슐이 들썩인다
+    ctx.drawImage(spr.img, Math.round(sx(p.x + p.w / 2) - w / 2 + (spr.meta.ox || 0) * k + jig), Math.round(sy(p.y + p.h) - h + (p.solid ? 0 : h * 0.15)), Math.round(w), Math.round(h));
     ctx.globalAlpha = 1; return;
   }
   if (CODE_PROPS.has(p.kind)) { drawCodeProp(ctx, p, sx, sy, P); ctx.globalAlpha = 1; return; }
@@ -417,7 +418,10 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
   ctx.globalAlpha = 1;
 }
 
+// 주인공이 깨어나는 캡슐의 상태 (시작 연출이 바꾼다). 이어하기·시드 시작이면 늘 열려 있다
+const POD = { open: true, shake: 0 };
 function drawPlayer(ctx, pl, sx, sy, P) {
+  if (pl.hidden) return;
   const x = sx(pl.x), y = sy(pl.y);
   if (pl.swingFx > 0) { // 휘두름: 앞쪽에 짧은 흰 호
     const v = DIR_VEC[pl.dir] || [0, 1], a = Math.atan2(v[1], v[0]);

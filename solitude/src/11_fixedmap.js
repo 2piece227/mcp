@@ -9,7 +9,7 @@
 // 바닥 그림은 타일이 아니라 길 선(벡터)으로 그린다: 곡선·사선 길이 계단처럼 깨지지 않게 (30_render.js drawVecGround).
 const FIXED = { W: 360, H: 240, townW: 296, townH: 228 };
 // 연구소 내부(시작 방): 동쪽 숲 너머 따로 막힌 방. 비상구로 나가면 하늘산 연구소 철문 앞으로 옮겨진다
-const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 333, y: 22 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
+const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
 const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney']);
 
 // Catmull-Rom 곡선으로 촘촘한 점 목록
@@ -275,9 +275,10 @@ function buildFixedMap(seed) {
   wall(LAB.x0 - 1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1); wall(LAB.x1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1);
   wall(LAB.x0 - 1, LAB.y1, 13, 1, 2); wall(LAB.x0 + 15, LAB.y1, LAB.x1 - LAB.x0 - 14, 1, 2);
   const box = (kind, x, y, w, h, label, opt = {}) => add({ kind, x, y, w, h, hgt: opt.hgt || 1.2, solid: opt.solid !== false, label, searchable: !!opt.search, color: opt.color });
-  box('capsule_open', 330, 17, 2.4, 3.4, '깨진 캡슐', { color: '#5f7078', hgt: 1.2 });
-  box('capsule', 336, 17, 2.4, 3.4, '빈 캡슐', { color: '#4a5258', hgt: 1.2 });
-  box('capsule', 342, 17, 2.4, 3.4, '빈 캡슐', { color: '#4a5258', hgt: 1.2 });
+  // 동면 캡슐: 주인공이 깨어나는 것(시작 연출에서 E 연타로 열린다) + 비어 있는 둘
+  add({ kind: 'pod_me', x: 330, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
+  add({ kind: 'capsule', spr: 'cp_pod_empty', x: 336, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
+  add({ kind: 'capsule', spr: 'cp_pod_empty', x: 342, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
   box('desk', 347, 26, 4, 1.6, '책상', { color: '#5a5048', hgt: 1 });
   add({ kind: 'elevator', x: 349, y: 14.2, w: 4.5, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
   add({ kind: 'flashlight', x: 337.6, y: 25.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 25.9 });

@@ -43,20 +43,16 @@ function recordBest(days) { const m = storeGet(META_KEY) || {}; const prev = m.b
 // ---- 타이틀 ----
 class TitleScreen {
   constructor(game) {
-    this.g = game; this.stars = []; this.seedText = ''; this.askSeed = false;
+    this.g = game; this.stars = [];
     for (let i = 0; i < 340; i++) this.stars.push({ x: Math.random(), y: Math.random() * 0.75, s: Math.random() < 0.12 ? 2 : 1, tw: Math.random() * 6.28, b: 0.3 + Math.random() * 0.7 });
     this.skyline = []; let x = 0; const R = makeRng(7);
     while (x < 1920) { const w = R.int(40, 140), h = R.int(60, 260); this.skyline.push({ x, w, h, win: R.chance(0.3) }); x += w + R.int(0, 12); }
   }
-  update(inp) {
-    if (this.askSeed) {
-      for (const k of inp.pressed) { const d = /^Digit(\d)$/.exec(k); if (d && this.seedText.length < 9) this.seedText += d[1]; }
-      if (inp.hit('Backspace')) this.seedText = this.seedText.slice(0, -1);
-      if (inp.hit('Enter')) this.start();
-      if (inp.hit('Escape')) this.askSeed = false;
-    } else if (inp.hit('Enter')) { if (storeGet(SAVE_KEY)) this.cont(); else this.askSeed = true; }
+  update(inp) { // 지도가 하나로 정해졌으므로 시드는 묻지 않는다 (개발용 ?seed= 주소만 남김)
+    if (inp.hit('Enter') || inp.hit('Space')) { if (storeGet(SAVE_KEY)) this.cont(); else this.start(); }
+    if (inp.hit('KeyN') && storeGet(SAVE_KEY)) this.start();
   }
-  start() { this.g.newRun(this.seedText ? +this.seedText : randomSeed()); this.g.mode = 'play'; }
+  start() { this.g.newRun(randomSeed()); this.g.mode = 'play'; }
   cont() { const s = storeGet(SAVE_KEY); if (s) { loadRun(this.g, s); this.g.mode = 'play'; } }
   draw(g, wctx, t) {
     // 월드 캔버스: 밤하늘
@@ -89,17 +85,9 @@ class TitleScreen {
     g.textBaseline = 'top';
     let y = 600;
     const item = (label, fn) => { button(this.g, g, W / 2 - 150, y, 300, 52, label, fn); y += 66; };
-    if (this.askSeed) {
-      panel(g, W / 2 - 260, 590, 520, 200);
-      g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_BODY}`; g.fillText('시드 (비워두면 무작위)', W / 2, 612);
-      g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(W / 2 - 160, 652, 320, 46);
-      g.fillStyle = UI.accent; g.font = `400 28px monospace`; g.fillText(this.seedText + (Math.sin(t * 6) > 0 ? '_' : ' '), W / 2, 660);
-      y = 716; button(this.g, g, W / 2 - 150, y, 300, 52, '시작 (Enter)', () => this.start());
-    } else {
-      if (hasSave) item('이어하기', () => this.cont());
-      item('새로 시작', () => { this.askSeed = true; });
-    }
-    if (!this.askSeed) { g.fillStyle = 'rgba(230,223,204,0.45)'; g.font = `400 17px ${UI_FONT_BODY}`; g.fillText('WASD 이동 · E 상호작용 · Tab 가방 · F 랜턴 · Q 혼잣말 · Esc 조작법', W / 2, 800); }
+    if (hasSave) { item('이어하기 (Enter)', () => this.cont()); item('처음부터 (N)', () => this.start()); }
+    else item('시작하기 (Enter)', () => this.start());
+    g.textAlign = 'center'; g.fillStyle = 'rgba(230,223,204,0.7)'; g.font = `400 18px ${UI_FONT_BODY}`; g.fillText('WASD 이동 · E 상호작용 · Tab 가방 · F 손전등 · H 조작법 · Esc 일시정지', W / 2, y + 20);
     const best = bestRecord();
     g.fillStyle = UI.dim; g.font = `400 20px ${UI_FONT_BODY}`;
     if (best) g.fillText(`가장 오래 버틴 날: ${best}일`, W / 2, H - 70);
@@ -171,11 +159,10 @@ function drawResultScreen(game, g) {
     `걸은 거리 ${(game.player.distance / 1000).toFixed(1)}km · 들어가 본 동 ${game.visitedDongs.size}개 · 첫 수확 ${game.firstHarvest ? game.firstHarvest + '일째' : '없음'} · 개와 함께한 날 ${game.dogDays || 0}일`,
     `고른 재해  ${game.history.length ? game.history.map(h => `${h.day}일 ${DISASTERS[h.id].name}`).join(' · ') : '없음'}`,
     o.prevBest && o.days > o.prevBest ? `가장 오래 버틴 기록을 넘었다 (이전 ${o.prevBest}일)` : `가장 오래 버틴 날: ${Math.max(o.prevBest, o.days)}일`,
-    `시드 ${game.map.seed}`,
   ];
   lines.forEach((l, i) => { g.fillStyle = i === 2 ? (white ? '#8a6a2a' : UI.accent) : dim; g.fillText(l, W / 2, 470 + i * 40); });
   g.textBaseline = 'top';
-  button(game, g, W / 2 - 320, 700, 300, 54, '다시 시작 (새 맵)', () => game.newRun(randomSeed()), true, white);
+  button(game, g, W / 2 - 320, 700, 300, 54, '처음부터 다시', () => game.newRun(randomSeed()), true, white);
   button(game, g, W / 2 + 20, 700, 300, 54, '타이틀로', () => { game.mode = 'title'; }, true, white);
   g.textAlign = 'left'; g.globalAlpha = 1;
 }

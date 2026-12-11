@@ -8,10 +8,19 @@ const INTRO_CLOSE_SEC = 2.6;  // 클로즈 아웃 길이
 const INTRO_DRINK_SEC = 3.6;  // 물을 마시고 숨 돌리는 시간 (카메라가 천천히 다가간다)
 const INTRO_VIEW = { x: 150, y: 112 }; const INTRO_ZOOM = 0.28; // 타이틀 때 카메라가 내려다보는 곳 (도시 가운데)
 
+// 프롤로그 (2026-12-11): 검은 화면에 글자가 한 줄씩 → 연구소, 몸은 캡슐 안 (체력 칸은 이미 떠 있다)
+// → 혼잣말 → 'E 연타' → 캡슐이 들썩이다 김을 뿜으며 열리고 주인공이 걸어 나온다 → 손전등부터 원래 튜토리얼
+const PROLOGUE = ['2047년 12월, 하나시.', '사람들이 사라진 지 다섯 달째 되는 겨울.', '도시 아래, 불 꺼진 동면 연구소에서', '캡슐 하나가 아직 깨어나지 않았다.'];
+const PROLOGUE_CPS = 13;      // 글자/초
+const POD_PUSH = 0.085, POD_DECAY = 0.09; // E 한 번에 차는 양, 초당 빠지는 양 (12번쯤 빠르게 누르면 열린다)
+function podProp(game) { return game.map.props.find(p => p.kind === 'pod_me'); }
 function introStart(game) {
   const L = game.map.lab;
-  game.intro = { phase: 'lab', t: 0, fadeIn: 2.2 };
-  game.player.x = L.start.x; game.player.y = L.start.y; game.player.dir = 'south';
+  game.intro = { phase: 'prologue', t: 0, fadeIn: 0, line: 0, ch: 0, hold: 0, steam: [] };
+  POD.open = false; POD.shake = 0;
+  const pod = podProp(game);
+  game.player.x = pod ? pod.x + pod.w / 2 : L.start.x; game.player.y = pod ? pod.y + pod.h - 0.6 : L.start.y; game.player.dir = 'south';
+  game.player.hidden = true;
   game.cam.x = game.player.x; game.cam.y = game.player.y - 0.9;
   game.lantern.have = false; game.lantern.on = false;
   game.gameMinutes = CONFIG.dayStartHour * 60;
@@ -67,7 +76,7 @@ function tutMark(game, o, label) { if (game.tut) game.tut.mark = o ? { x: o.x + 
 function labProp(game, act) { return game.map.props.find(p => p.act === act && !p.gone); }
 function introActive(game) { return !!game.intro && game.intro.phase !== 'done'; }
 function inLab(game) { const L = game.map.lab, p = game.player; return !!L && p.x >= L.x0 - 1 && p.x <= L.x1 + 1 && p.y >= L.y0 - 1 && p.y <= L.y1 + 1; }
-function introTimeFrozen(game) { return !!game.intro && (game.intro.phase === 'lab' || game.intro.phase === 'drink' || game.intro.phase === 'close' || game.intro.phase === 'title'); }
+function introTimeFrozen(game) { return !!game.intro && (game.intro.phase === 'prologue' || game.intro.phase === 'pod' || game.intro.phase === 'lab' || game.intro.phase === 'drink' || game.intro.phase === 'close' || game.intro.phase === 'title'); }
 
 // 연구소·철문 소품의 상호작용 (E)
 function introAct(game, o) {
@@ -106,9 +115,42 @@ function introUpdate(game, dt) {
   const I = game.intro; if (!I || I.phase === 'done') return false;
   I.t += dt;
   if (I.fadeIn > 0) I.fadeIn = Math.max(0, I.fadeIn - dt);
+  const inp = game.input, press = inp.hit('KeyE') || inp.hit('Space') || inp.hit('Enter');
+  if (I.phase === 'prologue') {
+    const line = PROLOGUE[I.line];
+    if (I.out != null) { I.out += dt; if (I.out >= 1.4) { I.phase = 'pod'; I.t = 0; I.out = null; I.fadeIn = 1.6; } return true; }
+    if (I.ch < line.length) { I.ch = Math.min(line.length, I.ch + dt * PROLOGUE_CPS); if (press) I.ch = line.length; if (Math.floor(I.ch) !== I.lastCh) { I.lastCh = Math.floor(I.ch); if (I.lastCh % 2) SND.play('click'); } }
+    else { I.hold += dt; if (press || I.hold > (I.line === PROLOGUE.length - 1 ? 2.2 : 1.1)) { I.hold = 0; if (I.line < PROLOGUE.length - 1) { I.line++; I.ch = 0; } else I.out = 0; } }
+    return true;
+  }
+  if (I.phase === 'pod') {
+    POD.shake = Math.max(0, POD.shake - dt);
+    if (!I.s1 && I.t > 1.4) { I.s1 = true; game.say('…춥다.'); }
+    if (!I.s2 && I.t > 3.4) { I.s2 = true; game.say('눈앞이 뿌옇다. 유리…? 갇혀 있다.'); }
+    if (I.mash == null && I.t > 5.6) { I.mash = 0; game.say('밀어야 한다. 힘껏.'); SND.play('chime'); }
+    if (I.mash != null && I.openT == null) {
+      I.mash = Math.max(0, I.mash - POD_DECAY * dt);
+      if (press) { I.mash = Math.min(1, I.mash + POD_PUSH); POD.shake = 0.25; game.shake = Math.max(game.shake || 0, 0.12); SND.play('chop'); I.pressed = (I.pressed || 0) + 1; }
+      if (!I.s3 && I.mash > 0.5) { I.s3 = true; game.say('…조금만 더.'); }
+      if (I.mash >= 1) { // 열린다: 쉭 — 김이 뿜어져 나오고 뚜껑이 젖혀진다
+        I.openT = 0; POD.open = true; POD.shake = 0; game.shake = 0.5; SND.play('static'); SND.play('shutter');
+        const pod = podProp(game); if (pod) for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, v = 0.8 + Math.random() * 2.2; I.steam.push({ x: pod.x + pod.w / 2 + (Math.random() - 0.5) * 1.4, y: pod.y + 0.5 + Math.random() * 2.8, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 0.6, t: 0, life: 1.2 + Math.random() * 1.6, r: 0.12 + Math.random() * 0.22 }); }
+      }
+    }
+    if (I.openT != null) {
+      I.openT += dt; const pod = podProp(game), p = game.player;
+      if (I.openT > 0.9 && p.hidden) { p.hidden = false; p.dir = 'south'; game.say('…하아.'); }
+      if (!p.hidden && I.openT < 1.9 && pod) { // 한 걸음씩 걸어 나온다
+        const L = game.map.lab, f = smooth(clamp((I.openT - 0.9) / 1.0, 0, 1));
+        p.x = lerp(pod.x + pod.w / 2, L.start.x, f); p.y = lerp(pod.y + pod.h + 0.15, L.start.y, f); p.moving = f < 1; p.anim += dt;
+      }
+      if (I.openT >= 2.2) { I.phase = 'lab'; I.t = 0; I.saidWake = true; game.player.moving = false; game.say('여긴… 어디지.'); }
+    }
+    return true;
+  }
   if (I.phase === 'lab') {
     if (!I.saidWake && I.t > 1.2) { I.saidWake = true; game.say('…여기가 어디지.'); }
-    if (!I.hinted && I.t > 2.8) { I.hinted = true; tutMark(game, labProp(game, 'flashlight'), '손전등'); guide(game, 'WASD로 걸을 수 있어요. 바닥에서 빛나는 손전등까지 가서 E를 눌러 주워요.', 'WASD 이동 · E 줍기'); }
+    if (!I.hinted && I.t > 2.8 && game.tut && game.tut.step === 'flash') { I.hinted = true; tutMark(game, labProp(game, 'flashlight'), '손전등'); guide(game, 'WASD로 걸을 수 있어요. 바닥에서 빛나는 손전등까지 가서 E를 눌러 주워요.', 'WASD 이동 · E 줍기'); }
     if (I.exitT != null) { // 비상구: 어두워졌다가 밖에서 밝아진다
       I.exitT += dt; game.fade = Math.min(1, I.exitT / 0.7);
       if (I.exitT >= 0.8) {
@@ -188,9 +230,23 @@ function introLights(game, lights) {
   const fl = game.map.props.find(p => p.act === 'flashlight' && !p.gone);
   if (fl) lights.push({ x: fl.x + 0.4, y: fl.y + 0.2, r: 1.6 + Math.sin(game.realTime * 3) * 0.25 });
   lights.push({ x: 340, y: 14.8, r: Math.sin(game.realTime * 2.2) > 0.2 ? 3.2 : 1.2 });
+  const pod = podProp(game); // 캡슐 계기판 불빛: 닫혀 있을 땐 푸르게 숨 쉬고, 열린 뒤엔 은은하게 남는다
+  if (pod) lights.push({ x: pod.x + pod.w / 2, y: pod.y + pod.h * 0.6, r: POD.open ? 2.6 : 3.6 + Math.sin(game.realTime * 2) * 0.4 });
 }
 function introDrawWorld(game, g, view) {
   if (!inLab(game)) return;
+  const I = game.intro;
+  if (I && I.steam && I.steam.length) { // 캡슐이 열릴 때 뿜어 나오는 찬 김
+    const dt = 1 / 60;
+    for (const s of I.steam) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 0.97; s.vy *= 0.97; }
+    I.steam = I.steam.filter(s => s.t < s.life);
+    for (const s of I.steam) { const a = (1 - s.t / s.life) * 0.22, r = (s.r + s.t * 0.45) * view.P; g.fillStyle = `rgba(215,228,236,${a})`; g.beginPath(); g.arc((s.x - view.left) * view.P, (s.y - view.top) * view.P - view.P * 0.8, r, 0, 6.283); g.fill(); }
+  }
+  if (I && I.phase === 'pod' && !POD.open) { // 캡슐 안의 푸른 불빛이 숨 쉬듯
+    const pod = podProp(game); if (pod) { const x = (pod.x + pod.w / 2 - view.left) * view.P, y = (pod.y + pod.h * 0.5 - view.top) * view.P - view.P, r = 3 * view.P, a = 0.18 + 0.08 * Math.sin(game.realTime * 2);
+      const grd = g.createRadialGradient(x, y, 0, x, y, r); grd.addColorStop(0, `rgba(120,190,255,${a})`); grd.addColorStop(1, 'rgba(120,190,255,0)');
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = grd; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; }
+  }
   const on = Math.sin(game.realTime * 2.2) > 0.2;
   if (on) { // 비상등 붉은 빛
     const x = (340 - view.left) * view.P, y = (14.8 - view.top) * view.P, r = 4 * view.P;
@@ -210,7 +266,33 @@ function introDrawWorld(game, g, view) {
 // UI: 처음 깨어날 때 검은 화면에서 밝아짐, 타이틀 글자
 function introDrawUI(game, g) {
   const I = game.intro; if (!I) return;
-  if (I.fadeIn > 0) { g.fillStyle = `rgba(0,0,0,${clamp(I.fadeIn / 2.2, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
+  if (I.phase === 'prologue') { // 검은 화면에 한 줄씩 찍히는 글
+    g.save(); g.fillStyle = '#000'; g.fillRect(0, 0, 1920, 1080);
+    const fade = I.out != null ? 1 - clamp(I.out / 1.2, 0, 1) : 1;
+    g.globalAlpha = fade; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const x0 = 560, y0 = 400;
+    for (let i = 0; i <= I.line; i++) {
+      const txt = i < I.line ? PROLOGUE[i] : PROLOGUE[i].slice(0, Math.floor(I.ch));
+      g.fillStyle = i === 0 ? '#e8dcc0' : 'rgba(230,224,208,0.88)'; g.font = i === 0 ? `700 44px ${UI_FONT_TITLE}` : `400 34px ${UI_FONT_TITLE}`;
+      g.fillText(txt + (i === I.line && I.ch < PROLOGUE[i].length && Math.sin(game.realTime * 12) > 0 ? '▌' : ''), x0, y0 + i * 70 + (i ? 20 : 0));
+    }
+    g.fillStyle = 'rgba(230,224,208,0.4)'; g.font = `400 20px ${UI_FONT_BODY}`; g.textAlign = 'right'; g.fillText('E · 넘기기', 1880, 1040);
+    g.restore(); return;
+  }
+  if (I.fadeIn > 0) { g.fillStyle = `rgba(0,0,0,${clamp(I.fadeIn / 1.6, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
+  if (I.phase === 'pod' && I.mash != null && I.openT == null) { // E 연타 게이지
+    const t = game.realTime, bob = Math.abs(Math.sin(t * 9)) * 6, cx = 960, y = 690, W = 560;
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(10,14,18,0.86)'; roundRect(g, cx - W / 2 - 30, y - 70, W + 60, 170, 16); g.fill();
+    g.strokeStyle = 'rgba(140,200,255,0.7)'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#e8e2d0'; roundRect(g, cx - 160, y - 50 - bob, 64, 60, 8); g.fill(); g.fillStyle = '#9a9484'; g.fillRect(cx - 156, y + 4 - bob, 56, 5);
+    g.fillStyle = '#1a1814'; g.font = `700 36px ${UI_FONT_BODY}`; g.fillText('E', cx - 128, y - 21 - bob);
+    g.fillStyle = '#f2f6ef'; g.font = `700 34px ${UI_FONT_TITLE}`; g.textAlign = 'left'; g.fillText('연타!  캡슐 열기', cx - 76, y - 20);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(cx - W / 2, y + 40, W, 22);
+    const f = I.mash; g.fillStyle = f > 0.75 ? '#ffd890' : '#8cc8ff'; g.fillRect(cx - W / 2, y + 40, W * f, 22);
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.strokeRect(cx - W / 2, y + 40, W, 22);
+    g.restore();
+  }
   if (I.phase === 'close') {
     const v = game.view, k2 = 1920 / CONFIG.viewW, p = game.player;
     const cx = v ? (p.x - v.left) * v.P * k2 : 960, cy = v ? (p.y - 0.9 - v.top) * v.P * k2 : 540;

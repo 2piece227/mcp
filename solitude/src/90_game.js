@@ -51,7 +51,7 @@ class SolitudeGame {
     this.today = null; this.pending = null; this.history = []; this.cards = null; this.cardsDay = 0; this.sleepAfterCard = false;
     this.mode = 'play';
     this.hint = null; this.hintsShown = new Set();
-    this.intro = null; this.tut = null; this.tutPanel = null; this.shake = 0;
+    this.intro = null; this.tut = null; this.tutPanel = null; this.shake = 0; POD.open = true; POD.shake = 0;
     if (!loading) {
       this.say('…아침이다.'); this.showHint('start');
     }
@@ -341,6 +341,10 @@ class SolitudeGame {
     }
     if (inp.hit('Escape')) { if (this.build) this.build = null; else if (this.ui.open) this.ui.open = null; else this.paused = !this.paused; }
     if (this.paused) { inp.endFrame(); return; }
+    if (this.intro && (this.intro.phase === 'prologue' || this.intro.phase === 'pod')) { // 프롤로그·캡슐: E(와 넘기기 키)만 받는다
+      for (const k of [...inp.pressed]) if (!['KeyE', 'Space', 'Enter'].includes(k)) inp.pressed.delete(k);
+      inp.clicks.length = 0; inp.wheel = 0;
+    }
 
     // 잠 (2026-12-11 연출): 눈이 감기고(어두워짐) → 밤하늘에 달이 지나가며 시계가 빠르게 돈다 → 동이 트며 'N일차' → 눈을 뜬다
     if (this.sleeping) {

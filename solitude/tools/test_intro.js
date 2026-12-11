@@ -9,7 +9,15 @@ const { chromium } = require('playwright');
   const tp = (x, y) => p.evaluate(([x, y]) => { game.player.x = x; game.player.y = y; game.player.dir = 'north'; }, [x, y]);
   const E = async () => { await p.keyboard.press('KeyE'); await p.waitForTimeout(500); };
   const log = async (n, shot) => { const s = await st(); console.log(n, JSON.stringify(s)); if (shot) await p.screenshot({ path: `${S}/in_${n}.png` }); return s; };
-  await p.waitForTimeout(3600); await log('wake', 1);
+  // 프롤로그: 글이 찍히는 동안 한 장, E로 넘긴다
+  await p.waitForTimeout(2600); await log('prologue', 1);
+  for (let i = 0; i < 8 && (await st()).phase === 'prologue'; i++) { await p.keyboard.press('KeyE'); await p.waitForTimeout(350); }
+  await p.waitForTimeout(1800); await log('pod_wait', 1);
+  await p.waitForTimeout(5500); await log('pod_mash', 1);
+  for (let i = 0; i < 30 && !(await p.evaluate(() => game.intro.openT != null)); i++) { await p.keyboard.press('KeyE'); await p.waitForTimeout(70); }
+  await p.waitForTimeout(500); await log('pod_open', 1);
+  await p.waitForTimeout(2600); await log('wake', 1);
+  if ((await st()).phase !== 'lab') errs.push('pod did not open');
   { // 연구소 안에서 실제로 걸어지는지 (바닥이 막히면 시작부터 갇힌다)
     const a = await p.evaluate(() => [game.player.x, game.player.y]);
     for (const k of ['KeyD', 'KeyS']) { await p.keyboard.down(k); await p.waitForTimeout(500); await p.keyboard.up(k); }
