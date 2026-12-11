@@ -105,6 +105,7 @@ function buildFixedMap(seed) {
   for (let y = 40; y < 200; y++) for (let x = TW - 6; x < TW - 2; x++) setG(x, y, G.RUBBLE);
   // 서쪽 끝 경계
   rect(0, 0, 2, H, G.FOREST);
+  rect(LAB.x0, LAB.y0, LAB.x1 - LAB.x0, LAB.y1 - LAB.y0, G.SIDEWALK); // 연구소 바닥 (빠지면 연구소 안이 통째로 막힌다)
 
   // 2. 길 (바닥 종류만. 그림은 벡터로 따로 그린다)
   const paint = (r) => {

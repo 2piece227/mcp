@@ -10,6 +10,12 @@ const { chromium } = require('playwright');
   const E = async () => { await p.keyboard.press('KeyE'); await p.waitForTimeout(500); };
   const log = async (n, shot) => { const s = await st(); console.log(n, JSON.stringify(s)); if (shot) await p.screenshot({ path: `${S}/in_${n}.png` }); return s; };
   await p.waitForTimeout(3600); await log('wake', 1);
+  { // 연구소 안에서 실제로 걸어지는지 (바닥이 막히면 시작부터 갇힌다)
+    const a = await p.evaluate(() => [game.player.x, game.player.y]);
+    for (const k of ['KeyD', 'KeyS']) { await p.keyboard.down(k); await p.waitForTimeout(500); await p.keyboard.up(k); }
+    const b2 = await p.evaluate(() => [game.player.x, game.player.y]);
+    if (Math.hypot(b2[0] - a[0], b2[1] - a[1]) < 1) errs.push('cannot walk in lab'); console.log('lab walk', a, '->', b2);
+  }
   const fl = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'flashlight'); return [o.x + 0.4, o.iy + 0.3]; });
   await tp(...fl); await p.waitForTimeout(200); await E(); await log('flash', 1);
   const bo = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'labbottle'); return [o.x + 0.3, o.iy + 0.3]; });
