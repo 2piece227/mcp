@@ -46,7 +46,7 @@ const SP = process.argv[2] || '.';
   const sv = await p.evaluate(() => { saveRun(game); const s = storeGet(SAVE_KEY); return s.bld.filter(x => x[4]).length; });
   console.log('saved interiors', sv);
   // 같은 방 틀을 다른 집으로: 가구가 새것인지
-  const other = await p.evaluate(() => { const m = game.map; const t = m.buildings.filter(b => b.enterable && !b.isBase && b.state !== 'shuttered' && ['home', 'oldhouse'].includes(roomTypeOf(b)))[1]; enterBuilding(game, t);
+  const other = await p.evaluate(() => { const m = game.map; const t = m.buildings.filter(b => b.enterable && !b.isBase && b.state !== 'shuttered' && ['home', 'oldhouse', 'house1f'].includes(roomTypeOf(b)))[1]; enterBuilding(game, t);
     const r = game.inside.room.furn.filter(q => q.searchable && !q.gone).map(q => q.searched ? 1 : 0).join(''); const g2 = game.inside.room.furn.filter(q => q.gone && !q.deco).length; exitBuilding(game); return r + ' gone=' + g2; });
   console.log('other home furniture searched flags', other);
   await p.waitForTimeout(1200);

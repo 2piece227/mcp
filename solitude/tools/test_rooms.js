@@ -27,7 +27,7 @@ const { chromium } = require('playwright');
     const g = game, out = {}; exitBuilding(g);
     const v = g.map.buildings.find(b => b.roomType === 'villa'); enterBuilding(g, v); out.hall = g.inside.room.name; out.key = g.inside.key;
     out.doors = g.inside.room.links.map(L => linkLabel(g, L.link));
-    const open = g.inside.room.links.find(L => L.link.slot != null && L.link.slot < 5 && !villaUnits(g, v)[L.link.slot].locked);
+    const open = g.inside.room.links.find(L => L.link.slot != null && L.link.slot < 5 && !linkTarget(g, v, L.link).locked);
     g.player.x = open.x + 0.6; g.player.y = open.iy; useRoomLink(g, open); out.unit = g.inside.key + ' ' + g.inside.room.name;
     return out;
   });
@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
   const r4 = await p.evaluate(() => {
     const g = game, out = {}; out.exitLabel = interactLabel(g, { type: 'prop', o: g.map.props.find(q => q.act === 'roomexit' && q.room === g.inside.type) });
     leaveRoom(g); out.backTo = g.inside.room.name;
-    const locked = g.inside.room.links.find(L => L.link.slot != null && villaUnits(g, g.inside.b)[L.link.slot].locked); useRoomLink(g, locked); out.lockedStay = g.inside.room.name; out.say = g.dlg.cur && g.dlg.cur.text;
+    const locked = g.inside.room.links.find(L => L.link.slot != null && linkTarget(g, g.inside.b, L.link).locked); useRoomLink(g, locked); out.lockedStay = g.inside.room.name; out.say = g.dlg.cur && g.dlg.cur.text;
     return out;
   });
   await shot('villa_hall');

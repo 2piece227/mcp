@@ -444,7 +444,7 @@ function validate(map) {
     if (!ok) { if (b.facility && b.facility !== 'home') bad++; else b.enterable = false; }
   }
   const regionsOk = map.regions.every(r => {
-    if (!map.buildings.some(b => b.region === r.id)) return true; // 건물 없는 동(뒷산)
+    if (!map.buildings.some(b => b.region === r.id && b.enterable)) return true; // 들어갈 건물 없는 동(뒷산: 연구소·송신탑뿐)
     for (const b of map.buildings) if (b.region === r.id && b.reachable) return true;
     return false;
   });

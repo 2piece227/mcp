@@ -81,12 +81,17 @@ const DONGS = {
   // 2026-12-11 도시 맵
   haneulsan: { name: '하늘산',   residential: false, fixedOnly: true },
   bital:     { name: '비탈마을', residential: true,  fixedOnly: true },
-  villachon: { name: '빌라촌',   residential: true,  fixedOnly: true },
+  villachon: { name: '이촌 빌라골목',   residential: true,  fixedOnly: true },
   sijang:    { name: '하나전통시장', residential: false, fixedOnly: true },
   jungang:   { name: '중앙대로', residential: false, fixedOnly: true },
   danji:     { name: '하나아파트', residential: true, fixedOnly: true },
   gaecheon:  { name: '하나천',   residential: true,  fixedOnly: true },
-  gongwon:   { name: '하나근린공원', residential: false, fixedOnly: true },
+  gongwon:   { name: '이촌 한강공원', residential: false, fixedOnly: true },
+  // 2026-12-12 동네 전면 개편 (동부이촌동 구성)
+  jutaek:    { name: '하나동 주택가', residential: true, fixedOnly: true },
+  hakgyo:    { name: '학교 앞',   residential: true,  fixedOnly: true },
+  sangga:    { name: '이촌로 상가거리', residential: false, fixedOnly: true },
+  gangbyeon: { name: '강변아파트', residential: true, fixedOnly: true },
 };
 
 // 동 성격별 도로·블록·건물 규칙 (건물 크기는 실제의 약 1/2로 압축, 단위 m)

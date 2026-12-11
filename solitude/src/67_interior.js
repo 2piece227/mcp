@@ -100,14 +100,14 @@ Object.assign(ROOM_TYPES, {
   // 엘리베이터는 전기가 없어 멈췄다. 집 문은 대부분 잠겼고, 쇠파이프·망치로 비틀어 열 수 있다.
   aptlobby: { col: 1, w: 14, h: 8, floor: 'PLAZA', name: '아파트 1층 현관', furn: [
     ['mailbox', '우편함', 0.3, 3.0, 0.9, 2.6, 1.6, 's'], ['hose', '소화전함', 12.9, 3.0, 0.8, 1.2, 1.4, 's'], ['box', '택배 상자 더미', 10.2, 5.6, 1.4, 1, 0.9, 's'] ],
-    props: [{ kind: 'elevator', x: 4.4, y: 0.1, w: 2, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', act: 'aptelev', actLabel: '엘리베이터 버튼 누르기', iy: 1.9 },
+    props: [{ kind: 'liftdoor', x: 4.2, y: 0, w: 2.2, h: 0.35, hgt: 2.4, solid: true, label: '멈춘 엘리베이터', act: 'aptelev', actLabel: '엘리베이터 버튼 누르기', iy: 1.0 },
       { kind: 'notice', x: 2.4, y: 0.05, w: 1.4, h: 0.3, hgt: 1.6, solid: true, act: 'read', actLabel: '게시판 읽기', iy: 1.0,
         text: '[관리사무소] 승강기 정기 점검 — 12월 2일 10시~12시. 같은 날 저녁 8시, 단지 방송으로 중요한 안내가 있겠습니다. 꼭 들어 주십시오.' }],
     links: [{ kind: 'unitdoor', x: 0.6, y: 0.1, w: 1.3, h: 0.5, slot: 0, hall: true }, { kind: 'steps', x: 7.6, y: 0.2, w: 1.8, h: 3.4, up: true, hall: true, label: '위층으로' },
       { kind: 'unitdoor', x: 11.8, y: 0.1, w: 1.3, h: 0.5, slot: 1, hall: true }] },
   apthall: { col: 1, w: 14, h: 6, floor: 'PLAZA', name: '아파트 계단실', furn: [
     ['box', '현관 앞 택배', 2.2, 0.3, 1, 0.7, 0.6, 's'], ['hose', '소화전함', 12.9, 2.4, 0.8, 1.2, 1.4, 's'] ],
-    props: [{ kind: 'elevator', x: 4.4, y: 0.1, w: 2, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', act: 'aptelev', actLabel: '엘리베이터 버튼 누르기', iy: 1.9 }],
+    props: [{ kind: 'liftdoor', x: 4.2, y: 0, w: 2.2, h: 0.35, hgt: 2.4, solid: true, label: '멈춘 엘리베이터', act: 'aptelev', actLabel: '엘리베이터 버튼 누르기', iy: 1.0 }],
     links: [{ kind: 'unitdoor', x: 0.6, y: 0.1, w: 1.3, h: 0.5, slot: 0, hall: true }, { kind: 'steps', x: 7.6, y: 0.2, w: 1.8, h: 3.0, up: true, hall: true, label: '위층으로' },
       { kind: 'unitdoor', x: 11.8, y: 0.1, w: 1.3, h: 0.5, slot: 1, hall: true }] },
   // 24평 계단실형 한 집: 위가 남쪽 베란다, 거실 · 안방(오른쪽 위) · 작은방(왼쪽 아래) · 주방 · 현관 · 욕실
@@ -246,6 +246,7 @@ function addInteriorRooms(ctx) {
     let y = yc[col]; // 옆 줄의 넓은 방(마트)과 겹치면 아래로 비킨다
     while (Object.values(rooms).some(r => x0 - 1 < r.x1 + 1 && r.x0 - 1 < x0 + T.w + 1 && y - 1.2 < r.y1 + 2.4 && r.y0 - 1.2 < y + T.h + 2.4)) y += 1;
     const y0 = y, x1 = x0 + T.w, y1 = y0 + T.h, dx = x0 + T.w / 2;
+    rect(x0 - 2, y0 - 2.6, T.w + 4, T.h + 3.4, G[T.floor], g => g === G.FOREST); // 벽 밑·바깥 둘레까지 바닥으로: 숲 가장자리 풀숲이 방 안으로 번지지 않게
     rect(x0, y0, T.w, T.h, G[T.floor]);
     if (!T.noDoor) rect(dx - 1, y1, 2, 2, G[T.floor]); // 문간
     const wall = (x, yy, w, h, hgt) => add({ kind: 'labwall', x, y: yy, w, h, hgt: hgt || 3, solid: true, room: type, wallTone: T.floor });

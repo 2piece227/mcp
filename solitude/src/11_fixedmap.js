@@ -10,7 +10,7 @@
 const FIXED = { W: 360, H: 240, townW: 296, townH: 228 };
 // 연구소 내부(시작 방): 동쪽 숲 너머 따로 막힌 방. 비상구로 나가면 하늘산 연구소 철문 앞으로 옮겨진다
 const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
-const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice']);
+const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice', 'liftdoor']);
 
 // Catmull-Rom 곡선으로 촘촘한 점 목록
 function smoothPts(pts, n = 10) {
@@ -45,22 +45,25 @@ function distToCurve(sp, x, y) {
   return best;
 }
 
-// 길 목록. style: road(아스팔트+차선) · lane(시멘트 골목) · market(지붕 덮인 시장 바닥) · trail(흙길) · walk(개천 산책로)
+// 길 목록. style: road(아스팔트+차선) · lane(시멘트 골목) · trail(흙길)
+// (2026-12-12 전면 개편) 실제 동네 구성: 서울 동부이촌동을 위성사진에서 읽어 남북 순서와 용도를 그대로 옮겼다 (거리는 약 1/2~1/3로 압축).
+//   북쪽: 공원 언덕(용산가족공원·박물관 자리 → 하늘산, 연구소) → 경의중앙선 철길과 건널목 → 서빙고로
+//   서빙고로~이촌로 사이: 서쪽 단독·다가구 주택가 / 가운데 초등학교·운동장·성당·주민센터 / 동쪽 아파트
+//   이촌로: 동네 상가거리 (길 북쪽으로 1~4층 가게가 줄지어 선다), 이촌역 사거리
+//   이촌로 남쪽: 서쪽 빌라 골목 / 가운데·동쪽 판상형 아파트 단지, 강변 쪽으로 5층짜리 옛 아파트 줄
+//   강변북로(건너는 곳은 나들목 둘) → 한강공원(운동장·매점) → 하나강 / 서쪽 끝 다리는 사고 차량으로 막혔다
 const CITY_ROADS = {
-  ring:   { name: '산기슭 순환로', style: 'road', w: 7, sw: 2.5, center: 'yellow', pts: [[-6, 126], [30, 123], [70, 116], [104, 104], [134, 89], [164, 73], [204, 61], [250, 55], [302, 53]] },
-  blvd:   { name: '중앙대로', style: 'road', w: 12, sw: 3, center: 'yellow2', lanes: true, vertical: true, pts: [[150, 82], [157, 120], [165, 158], [172, 196], [178, 236]] },
-  ave:    { name: '하나로', style: 'road', w: 8, sw: 2.5, center: 'yellow', pts: [[-6, 167], [60, 164], [120, 161], [166, 158], [230, 154], [302, 151]] },
-  danji:  { name: '하나아파트 단지 안길', style: 'lane', w: 3.2, sw: 0, pts: [[160, 105], [200, 105.3], [240, 104.8], [288, 105]] },
-  laneA:  { name: '비탈 윗골목', style: 'lane', w: 3.6, sw: 0, pts: [[4, 84], [30, 82], [56, 77], [80, 70], [102, 59], [120, 47]] },
-  laneB:  { name: '비탈 아랫골목', style: 'lane', w: 3.6, sw: 0, pts: [[4, 104], [34, 101], [62, 96], [90, 88], [118, 77], [142, 66], [160, 67]] },
-  villa:  { name: '빌라 골목', style: 'lane', w: 4, sw: 0, pts: [[4, 145], [40, 143], [78, 140], [108, 137], [130, 135], [152, 134]] },
-  market: { name: '시장골목', style: 'market', w: 4.4, sw: 0, vertical: true, pts: [[100, 108], [110, 122], [121, 138], [131, 150], [137, 160]] },
-  south:  { name: '개천 윗골목', style: 'lane', w: 4, sw: 0, pts: [[4, 189], [50, 187], [100, 189], [140, 192], [172, 193]] },
-  trail:  { name: '등산로', style: 'trail', w: 2.4, sw: 0, pts: [[30, 22], [24, 30], [19, 38], [22, 46], [34, 51], [48, 53], [58, 54]] },
+  ring:   { name: '서빙고로', style: 'road', w: 8, sw: 2.5, center: 'yellow', pts: [[-6, 69.5], [80, 69], [160, 68.5], [240, 68.2], [302, 68]] },
+  ave:    { name: '이촌로', style: 'road', w: 7, sw: 2.5, center: 'yellow', pts: [[-6, 121], [70, 120.4], [150, 119.8], [230, 119.4], [302, 119]] },
+  blvd:   { name: '이촌역길', style: 'road', w: 8, sw: 2.5, center: 'yellow', vertical: true, pts: [[100, 64], [100.4, 120], [100.8, 186]] },
+  side:   { name: '서빙고 샛길', style: 'road', w: 6, sw: 2, center: 'white', vertical: true, pts: [[212, 64], [211.6, 120], [211.2, 186]] },
+  gang:   { name: '강변북로', style: 'road', w: 14, sw: 2, center: 'yellow2', lanes: true, pts: [[-6, 185.5], [100, 185], [200, 184.6], [302, 184.2]] },
+  trail:  { name: '등산로', style: 'trail', w: 2.4, sw: 0, pts: [[30, 22], [24, 30], [19, 38], [22, 44], [34, 47], [48, 48], [58, 48.5]] },
   trail2: { name: '전망대 길', style: 'trail', w: 2.2, sw: 0, pts: [[33, 22], [44, 20], [56, 19], [66, 22]] },
 };
-const STREAM = { name: '하나천', y: x => 207 + 2.4 * Math.sin(x * 0.025 + 0.6), half: 3.6, walk: 3 };
-const MOUNT_FOOT = [[-4, 72], [30, 70], [56, 66], [80, 58], [100, 47], [118, 34], [132, 18], [142, -4]];
+const STREAM = { name: '하나강', y: x => 216 + 1.2 * Math.sin(x * 0.02 + 0.6), half: 9, walk: 3 };
+const MOUNT_FOOT = [[-4, 50], [40, 50], [80, 49], [118, 46], [150, 36], [168, 18], [178, -4]];
+const RAIL = { y0: 55.5, y1: 61.5, crossX: [56.5, 62.5] }; // 경의중앙선 철길 · 이촌 건널목
 
 function buildFixedMap(seed) {
   const { W, H } = FIXED, TW = FIXED.townW, TH = FIXED.townH, R = makeRng(20261211); // 배치는 늘 같다 (물건 내용만 판마다 seed로)
@@ -80,30 +83,30 @@ function buildFixedMap(seed) {
   const rY = (k, x) => curveY(roads[k].sp, x), rX = (k, y) => curveX(roads[k].sp, y);
   const edgeTop = (k, x) => rY(k, x) - roads[k].w / 2 - roads[k].sw; // 길 윗변(보도 포함)
 
-  // 1. 바탕: 숲 속의 도시. 기본 바닥은 포장된 마당(도시는 거의 다 포장)
+  // 1. 바탕: 기본 바닥은 포장된 마당(도시는 거의 다 포장)
   rect(0, 0, W, H, G.FOREST);
   rect(2, 3, TW - 4, TH - 3, G.PLAZA);
-  // 하늘산: 산자락 위는 풀밭(나무가 많다). 산 바깥 테두리는 숲
-  for (let x = 0; x < 150; x++) { const f = footY(x + 0.5); for (let y = 3; y < f; y++) setG(x, y, G.GRASS); }
-  // 동북 언덕(순환로 위): 숲 가장자리의 풀밭
-  for (let x = 140; x < TW - 2; x++) { const t = edgeTop('ring', x + 0.5); for (let y = 3; y < t - 1; y++) setG(x, y, y < t - 16 + 4 * Math.sin(x * 0.11) ? G.FOREST : G.GRASS); }
-  // 비탈마을 마당은 시멘트
-  for (let x = 2; x < 170; x++) { const f = footY(x + 0.5), t = edgeTop('ring', x + 0.5); for (let y = Math.ceil(f); y < t; y++) if (getG(x, y) === G.PLAZA) setG(x, y, G.ALLEY); }
-  // 근린공원(남동): 잔디
-  for (let y = 166; y < 199; y++) for (let x = 186; x < 290; x++) if (y > rY('ave', x) + 7 && y < STREAM.y(x) - STREAM.half - STREAM.walk - 1) setG(x, y, G.PARK);
-  // 개천: 물 + 양쪽 산책로. 그 남쪽은 숲(방음벽)
+  // 북쪽 공원 언덕(하늘산): 서쪽은 산자락, 동쪽은 가족공원 풀밭과 숲
+  for (let x = 0; x < TW; x++) { const f = x < 176 ? footY(x + 0.5) : -1; for (let y = 3; y < RAIL.y0 - 0.5; y++) if (y < f || x >= 150) setG(x, y, x >= 150 && y < 34 - 6 * Math.sin(x * 0.05) ? G.FOREST : G.GRASS); }
+  for (let x = 2; x < 150; x++) { const f = footY(x + 0.5); for (let y = Math.ceil(f); y < RAIL.y0 - 0.5; y++) setG(x, y, G.GRASS); } // 산자락 아래 철길 둑: 풀
+  // 철길 (자갈): 건널목 말고는 울타리로 막혀 있다
+  rect(0, RAIL.y0, TW, RAIL.y1 - RAIL.y0, G.LOT);
+  // 한강공원: 강변북로와 강 사이 잔디 / 하나강: 물 + 둔치
   for (let x = 0; x < TW; x++) {
     const c = STREAM.y(x + 0.5);
-    for (let y = Math.floor(c - 12); y < H; y++) {
+    for (let y = 192; y < H; y++) {
       const d = y + 0.5 - c;
       if (Math.abs(d) <= STREAM.half) setG(x, y, G.WATER);
-      else if (Math.abs(d) <= STREAM.half + STREAM.walk) setG(x, y, G.BANK);
-      else if (d > STREAM.half + STREAM.walk) setG(x, y, d < STREAM.half + STREAM.walk + 2 ? G.GRASS : G.FOREST);
+      else if (d < 0 && d >= -(STREAM.half + STREAM.walk)) setG(x, y, G.BANK);
+      else if (d < 0) setG(x, y, G.PARK);
+      else setG(x, y, G.FOREST);
     }
   }
   // 동쪽 끝: 무너진 고가도로 잔해 (지나갈 수 없다)
-  for (let y = 40; y < 200; y++) for (let x = TW - 6; x < TW - 2; x++) setG(x, y, G.RUBBLE);
-  // 서쪽 끝 경계
+  for (let y = 62; y < 200; y++) for (let x = TW - 6; x < TW - 2; x++) setG(x, y, G.RUBBLE);
+  // 아파트 단지 안은 잔디 화단 (판상형 동 사이 녹지: 실제 이촌동 단지처럼). 길·주차장은 그 위에 다시 깐다
+  rect(214, 74, 74, 27, G.PARK);
+  rect(104, 128, 184, 47, G.PARK);
   rect(0, 0, 2, H, G.FOREST);
   rect(LAB.x0, LAB.y0, LAB.x1 - LAB.x0, LAB.y1 - LAB.y0, G.SIDEWALK); // 연구소 바닥 (빠지면 연구소 안이 통째로 막힌다)
 
@@ -113,20 +116,22 @@ function buildFixedMap(seed) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r.sp) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     for (let y = Math.max(0, Math.floor(y0 - outer - 1)); y <= Math.min(H - 1, y1 + outer + 1); y++)
       for (let x = Math.max(0, Math.floor(x0 - outer - 1)); x <= Math.min(W - 1, x1 + outer + 1); x++) {
-        const g0 = getG(x, y); if (g0 === G.FOREST || g0 === G.RUBBLE) { if (!(r.style === 'road' && (x < 3))) continue; }
+        const g0 = getG(x, y); if (g0 === G.FOREST || g0 === G.RUBBLE || g0 === G.WATER) { if (!(r.style === 'road' && (x < 3))) continue; }
         const d = distToCurve(r.sp, x + 0.5, y + 0.5);
-        if (d <= half) setG(x, y, r.style === 'road' ? G.ASPHALT : r.style === 'trail' ? G.LOT : r.style === 'market' ? G.SIDEWALK : G.ALLEY);
+        if (d <= half) setG(x, y, r.style === 'road' ? G.ASPHALT : r.style === 'trail' ? G.LOT : G.ALLEY);
         else if (d <= outer && g0 !== G.ASPHALT) setG(x, y, G.SIDEWALK);
       }
   };
-  // 블록 속 골목 (2026-12-11 2차): 바둑판으로 집을 흩뿌리지 않고, 큰길과 나란한 골목을 내고 집이 골목을 보고 줄지어 선다.
-  // 골목은 큰길 모양을 따라 휘고, 블록이 좁아지면 막다른 골목이 된다. 샛길이 골목들을 큰길에 잇는다.
+  // 블록 속 골목: 큰길과 나란히, 집은 골목을 보고 선다 (2026-12-11 방식 그대로)
   const edgeBot = (k, x) => rY(k, x) + roads[k].w / 2 + roads[k].sw;
   const vEdge = (k, y, side) => rX(k, y) + side * (roads[k].w / 2 + roads[k].sw);
   const BLOCKS = [
-    { key: 'w', name: '하나로', base: x => rY('villa', x), offs: [14, 28, 42, 56], x0: 4, x1: 156, west: () => 3, east: y => vEdge('blvd', y, -1), top: x => edgeBot('ring', x), bot: x => edgeTop('ave', x), room: 10.5, conn: [[24, '빌라 샛길'], [74, '빌라 샛길']] },
-    // (2026-12-12) 중앙대로 동쪽은 이촌동처럼 판상형 아파트 단지 하나: 블록 속 골목 대신 남북 단지 안길 둘
-    { key: 'apt', name: '하나아파트', base: x => rY('ave', x), offs: [], x0: 150, x1: 292, west: y => vEdge('blvd', y, 1), east: () => FIXED.townW - 7, top: x => edgeBot('ring', x), bot: x => edgeTop('ave', x), room: 11, conn: [[202, '하나아파트 단지 안길'], [244, '하나아파트 단지 안길']] },
+    // 서빙고로~이촌로 서쪽: 단독·다가구 주택가 (골목 둘)
+    { key: 'nw', name: '하나동', base: x => rY('ave', x), offs: [19, 34], x0: 2, x1: 96, west: () => 3, east: y => vEdge('blvd', y, -1), top: x => edgeBot('ring', x), bot: x => edgeTop('ave', x), room: 7, conn: [[48, '하나동 샛길']] },
+    // 서빙고로~이촌로 가운데: 학교 앞 골목 하나
+    { key: 'nc', name: '학교 앞', base: x => rY('ave', x), offs: [21], x0: 100, x1: 212, west: y => vEdge('blvd', y, 1), east: y => vEdge('side', y, -1), top: x => edgeBot('ring', x), bot: x => edgeTop('ave', x), room: 9 },
+    // 이촌로 남쪽 서쪽: 빌라 골목 둘
+    { key: 'sw', name: '빌라', base: x => rY('gang', x), offs: [18, 38], x0: 2, x1: 96, west: () => 3, east: y => vEdge('blvd', y, -1), top: x => edgeBot('ave', x), bot: x => edgeTop('gang', x), room: 10, conn: [[40, '빌라 샛길']] },
   ];
   const GEN_LANES = [];
   for (const B of BLOCKS) {
@@ -138,7 +143,7 @@ function buildFixedMap(seed) {
         if (ok) { if (!pts.length && x - 4 >= B.x0) { const yw = B.base(x - 4) - off; if (x - 4 <= B.west(yw) + 1) pts.push([B.west(yw) - 2.5, yw]); } pts.push([x, y]); }
         else if (pts.length) { if (x >= B.east(y) - 1) pts.push([B.east(y) + 2.5, y]); runs.push(pts.splice(0)); }
       }
-      if (pts.length) runs.push(pts.splice(0));
+      if (pts.length) { const [lx, ly] = pts[pts.length - 1]; if (lx + 4 >= B.east(ly) - 1) pts.push([B.east(ly) + 2.5, ly]); runs.push(pts.splice(0)); }
       runs = runs.filter(r => r.length >= 4 && r[r.length - 1][0] - r[0][0] >= 14);
       runs.forEach((r, j) => { const k = B.key + i + (j ? '_' + j : ''); GEN_LANES.push({ k, block: B, i }); roads[k] = { name: `${B.name} ${i * 2 + j}길`, style: 'lane', w: 3.2, sw: 0, key: k, gen: true, pts: r, sp: smoothPts(r) }; });
     }
@@ -148,37 +153,40 @@ function buildFixedMap(seed) {
       roads[k] = { name: nm, style: 'lane', w: 3, sw: 0, key: k, gen: true, vertical: true, pts, sp: smoothPts(pts) };
     }
   }
-  // 골목 자리: 집이 올라앉지 못한다 (골목 바닥이 마당과 같은 시멘트라 땅 종류로는 구별이 안 된다)
+  // 아파트 단지 안길: 동마다 출입구 앞을 지난다
+  const lane = (k, name, pts, vertical) => { roads[k] = { name, style: 'lane', w: 3.2, sw: 0, key: k, gen: true, vertical: !!vertical, pts, sp: smoothPts(pts) }; };
+  lane('dn', '하나아파트 단지 안길', [[211, 103.5], [250, 103.3], [289, 103.2]]);
+  lane('ds', '강변아파트 단지 안길', [[96, 159.5], [150, 159.2], [205, 159], [250, 158.8], [289, 158.7]]);
+  lane('dsc', '강변아파트 샛길', [[156, 124], [156.4, 140], [156, 158]], true);
+  lane('dsc2', '강변아파트 샛길', [[252, 124], [252.4, 140], [252, 158]], true);
   const laneMask = new Uint8Array(W * H);
   const markLane = r => { const half = r.w / 2 + 0.3; for (const [px, py] of r.sp) for (let y = Math.floor(py - half - 1); y <= py + half + 1; y++) for (let x = Math.floor(px - half - 1); x <= px + half + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H && distToCurve(r.sp, x + 0.5, y + 0.5) <= half) laneMask[idx(x, y)] = 1; };
-  // 산길·골목 먼저, 찻길이 위에 덮이게
   const genKeys = Object.keys(roads).filter(k => roads[k].gen);
-  for (const k of ['trail', 'trail2', 'laneA', 'laneB', 'villa', 'south', 'market', 'danji', ...genKeys]) markLane(roads[k]);
-  for (const k of ['trail', 'trail2', 'laneA', 'laneB', 'villa', 'south', 'market', 'danji', ...genKeys, 'ave', 'ring', 'blvd']) paint(roads[k]);
-  // 다리: 대로가 개천을 건너는 곳(남쪽 경계, 버스가 엉켜 막혀 있다) · 공원 앞 보행교
+  for (const k of ['trail', 'trail2', ...genKeys]) markLane(roads[k]);
+  for (const k of ['trail', 'trail2', ...genKeys, 'side', 'blvd', 'ring', 'ave', 'gang']) paint(roads[k]);
+  // 철길은 찻길보다 위: 건널목 말고는 자갈
+  for (let x = 0; x < TW; x++) for (let y = Math.floor(RAIL.y0); y < RAIL.y1; y++) if (getG(x, y) !== G.FOREST) setG(x, y, x >= RAIL.crossX[0] && x < RAIL.crossX[1] ? G.SIDEWALK : (y === 57 || y === 59) ? G.RAIL : G.LOT);
+  // 강변북로 아래 나들목 (공원으로 내려가는 굴다리 자리는 보도)
   const bridges = [];
-  { const bx = rX('blvd', 207); for (let y = 196; y < 222; y++) for (let x = Math.floor(bx - 8); x < bx + 8; x++) setG(x, y, G.BRIDGE); bridges.push({ x: bx, y0: 199, y1: 216, blocked: true }); }
-  for (const fx of [60, 236]) { const c = STREAM.y(fx); for (let y = Math.floor(c - STREAM.half - 1); y <= c + STREAM.half + 1; y++) for (let x = fx - 1; x < fx + 2; x++) setG(x, y, G.BRIDGE); }
-  // 개천으로 내려가는 계단 자리(산책로 ↔ 개천 윗골목): 바닥은 보도
-  for (const sx of [30, 110, 150]) { const c = STREAM.y(sx); for (let y = Math.floor(rY('south', sx) + 2); y < c - STREAM.half - STREAM.walk + 1; y++) for (let x = sx - 1; x < sx + 2; x++) setG(x, y, G.SIDEWALK); }
+  { const bx = 30; for (let y = 193; y < H; y++) for (let x = bx - 8; x < bx + 8; x++) setG(x, y, G.BRIDGE); bridges.push({ x: bx, y0: 200, y1: 226, blocked: true }); }
+  // 학교 운동장 (흙)
+  rect(118, 76, 46, 16, G.LOT);
 
-  // 계단: 산 → 윗골목 → 아랫골목 → 순환로 (걷는 속도가 느려지고 카메라가 물러난다)
+  // 계단: 산 → 철길 건널목 → 서빙고로 (걷는 속도가 느려지고 카메라가 물러난다)
   const stairs = [];
   const stair = (x0, x1, ya, yb, main) => { stairs.push({ x0, x1, y0: ya, y1: yb, main }); rect(x0, ya, x1 - x0, yb - ya, G.SIDEWALK); };
-  stair(57, 61, 55, Math.floor(rY('laneA', 59) - 1.8), true);
-  stair(60.5, 63.5, Math.ceil(rY('laneA', 62) + 1.8), Math.floor(rY('laneB', 62) - 1.8));
-  stair(62.5, 65.5, Math.ceil(rY('laneB', 64) + 1.8), Math.floor(edgeTop('ring', 64)));
+  stair(57, 61, 49, RAIL.y0, true);
 
   // 3. 동(영역): 들어서면 이름이 뜬다
   const regions = [
-    { dong: 'haneulsan', x0: 2, y0: 3, x1: 140, y1: 60 },
-    { dong: 'bital', x0: 2, y0: 60, x1: 150, y1: 120 },
-    { dong: 'villachon', x0: 2, y0: 120, x1: 118, y1: 176 },
-    { dong: 'sijang', x0: 92, y0: 100, x1: 150, y1: 162 },
-    { dong: 'danji', x0: 160, y0: 64, x1: 292, y1: 138 },
-    { dong: 'jungang', x0: 150, y0: 60, x1: 292, y1: 162 },
-    { dong: 'gaecheon', x0: 2, y0: 176, x1: 186, y1: 226 },
-    { dong: 'gongwon', x0: 186, y0: 162, x1: 292, y1: 226 },
+    { dong: 'haneulsan', x0: 2, y0: 3, x1: 296, y1: 62 },
+    { dong: 'sangga', x0: 2, y0: 108, x1: 292, y1: 127 },
+    { dong: 'jutaek', x0: 2, y0: 62, x1: 100, y1: 108 },
+    { dong: 'hakgyo', x0: 100, y0: 62, x1: 212, y1: 108 },
+    { dong: 'danji', x0: 212, y0: 62, x1: 292, y1: 108 },
+    { dong: 'villachon', x0: 2, y0: 127, x1: 100, y1: 193 },
+    { dong: 'gangbyeon', x0: 100, y0: 127, x1: 292, y1: 193 },
+    { dong: 'gongwon', x0: 2, y0: 193, x1: 292, y1: 228 },
   ];
   regions.forEach((r, i) => { r.id = i + 1; r.name = DONGS[r.dong].name; });
   const OUTSIDE = { dong: 'haneulsan', id: 0 };
@@ -301,59 +309,37 @@ function buildFixedMap(seed) {
   // 하늘산: 연구소(철문), 송신탑
   const lab = bldg({ ...S.lab, near: 1 }, 30, 19.6, true);
   const tower = bldg({ ...S.tower, near: 1 }, 66, 20, true);
-  // 비탈마을: 첫 빈집(튜토리얼)은 큰 계단 바로 아래 윗골목
-  const firstHouse = bldg({ ...S.house_gate, room: 'home' }, 68, edgeTop('laneA', 68) - 0.5, true); // 첫 집은 한 칸짜리(침대가 바로 보인다)
+  // 첫 빈집(튜토리얼): 건널목 건너 서빙고로 바로 아래 주택가 골목
+  const firstHouse = bldg({ ...S.house_gate, room: 'home' }, 66, edgeTop('nw2', 66) - 0.5, true);
   firstHouse.state = 'intact'; firstHouse.first = true;
-  // (2026-12-11 3차) 동네마다 들어설 수 있는 건물을 정한다: 산비탈(달동네) → 산 아래 주택가·시장 → 큰길 상가 → 시내 빌딩.
-  // 남산 북쪽 기슭(해방촌·후암동 → 서울역·남대문)처럼 산에서 멀어질수록 건물이 높아지고, 달동네 집은 산비탈에만 있다.
-  const HILL = { small: ['house_small'] };
-  row('laneA', 4, 54, ['house_small', 'house_stone', 'house_small', 'villa_beige'], HILL);
-  row('laneA', 74, 118, ['house_small', 'house_stone', 'house_small'], HILL);
-  row('laneB', 4, 56, ['villa_beige', 'house_small', 'house_gate', 'house_small'], HILL);
-  row('laneB', 68, 150, ['house_stone', 'house_small', 'house_gate', 'house_small', 'villa_beige'], HILL);
-  // 쓰임새: 큰길가는 가게·상가, 골목 안은 집, 산자락으로 갈수록 오래된 집, 중앙동은 높은 건물
-  const OLD = ['house_small', 'hanok', 'house_stone', 'house_small', 'house_gate', 'villa_beige'];       // 산비탈 달동네
-  const HOMES = ['villa_red', 'villa_white', 'house_stone', 'villa_beige', 'house_gate', 'villa_red', 'shophouse_grey']; // 산 아래 주택가
-  const SHOPS = ['shophouse_red', 'restaurant', 'shophouse_grey', 'bakery', 'villa_beige', 'shophouse_red', 'cafe'];
-  const MARKET = ['shophouse_red', 'restaurant', 'bakery', 'shophouse_grey', 'cafe', 'shophouse_red'];
-  const UPHILL_E = ['villa_white', 'villa_beige', 'shophouse_red', 'villa_red', 'house_stone'];          // 시내 위 언덕: 빌라·다세대
-  const TALL = ['commercial', 'office', 'glass_tower', 'shophouse_grey', 'cafe', 'apt_tower', 'bakery'];
-  const TOWERS = ['glass_tower', 'apt_tower', 'office', 'commercial', 'apt_tower'];
-  const INNER = ['apt_tower', 'villa_white', 'glass_tower', 'shophouse_red', 'apt_low', 'cafe', 'office', 'shophouse_grey', 'commercial', 'villa_red'];
-  // 산자락 위 높은 아파트: 송신탑에서 내려다보면 도시가 솟아 있다
-  // (산비탈 한가운데 15층 아파트 둘은 뺐다: 높은 건물은 시내에만)
-  row('laneA', 4, 54, OLD, HILL);
-  row('laneA', 74, 118, OLD, HILL);
-  row('laneB', 4, 56, OLD, HILL);
-  row('laneB', 68, 150, ['house_stone', 'house_small', 'hanok', 'house_gate', 'villa_beige'], HILL);
-  // 순환로 윗변: 동네 편의점 · 식당 · 집 / 동북 언덕: 주유소·교회·편의점 사이 언덕 집
-  row('ring', 4, 100, OLD, { at: [[40, 'restaurant'], [92, 'conv']], skip: [[57, 69]], small: ['house_small'] });
-  row('ring', 156, 288, UPHILL_E, { at: [[186, 'gas'], [206, 'church'], [250, 'conv2']] });
+  // 쓰임새 (동부이촌동처럼): 이촌로 북쪽은 상가 줄, 그 뒤 골목은 단독·다가구, 학교 블록, 아파트 단지
+  const HOMES = ['house_stone', 'villa_beige', 'house_gate', 'villa_red', 'hanok', 'villa_white', 'house_stone', 'shophouse_grey'];
+  const VILLAS = ['villa_red', 'villa_white', 'villa_beige', 'shophouse_grey', 'villa_red', 'house_gate'];
+  const SHOPS = ['shophouse_red', 'restaurant', 'bakery', 'shophouse_grey', 'cafe', 'shophouse_red', 'restaurant'];
+  // 이촌로 상가 줄 (길 북쪽): 약국 · 편의점 · 파출소 · 우체국 · 의원 · 은행 · 소방서 · 편의점 · 마트 · 주유소
+  row('ave', 3, 92, SHOPS, { at: [[14, 'hardware'], [34, 'pharmacy'], [58, 'conv'], [80, 'police']], set: 0.5 });
+  row('ave', 108, 205, SHOPS, { at: [[118, 'post'], [150, 'bank'], [180, 'firestation']], set: 0.5 });
+  row('ave', 216, 289, SHOPS, { at: [[224, 'conv'], [246, 'mart']], set: 0.5 });
+  // 이촌역 출입구: 사거리 남서쪽 모퉁이 (골목 집보다 먼저 자리를 잡는다)
+  const subway = bldg({ ...S.subway, near: 1 }, 90, edgeBot('ave', 90) + 7.5);
+  // 서쪽 주택가 골목 (단독·다가구)
+  for (const L of GEN_LANES.filter(L => L.block.key === 'nw')) row(L.k, 3, 92, HOMES, { at: L.i === 1 ? [[30, 'restaurant']] : [], small: ['house_stone'] });
+  // 학교 블록: 초등학교(운동장 앞) · 주민센터 · 성당
+  for (const L of GEN_LANES.filter(L => L.block.key === 'nc')) row(L.k, 107, 206, VILLAS, { at: [[112, 'center'], [136, 'school'], [166, 'hospital'], [194, 'church']], small: ['house_stone'] });
   const church = buildings.find(b => b.facility === 'church');
-  // 시장골목: 사선 골목 양옆 가게 (정면은 아래쪽)
-  for (const [n, yy, side] of [['hardware', 128, 1], ['restaurant', 116, 0], ['bakery', 146, 0], ['cafe', 140, 1]]) {
-    const cx = rX('market', yy) + (side ? 1 : -1) * (sizeOf(S[n].sprite).w / 2 + 3); bldg({ ...S[n], near: 1 }, cx, yy + 2);
-  }
-  // 하나로 북쪽 가게 줄 · 빌라 골목 · 그 위 골목들
-  const blvdW = y => vEdge('blvd', y, -1);
-  row('ave', 4, blvdW(160) - 1, SHOPS, { at: [[30, 'pharmacy'], [76, 'conv2'], [104, 'bank'], [148, 'police']], skip: [[128, 142]] });
-  row('villa', 4, blvdW(134) - 1, x => x < 94 ? HOMES : MARKET, { at: [[40, 'center'], [142, 'pharmacy']] });
-  for (const L of GEN_LANES.filter(L => L.block.key === 'w')) row(L.k, 4, blvdW(rY(L.k, 150)) - 1, x => x < 98 ? HOMES : MARKET);
-  // 중앙동: 하나로 북쪽은 상가·빌딩, 안쪽 골목은 아파트·오피스텔·가게
-  // 하나아파트 (이촌동 모티브): 남향 판상형 12층이 두 줄로 나란히, 단지 안길·놀이터·상가. 하나로 쪽은 이촌로처럼 낮은 상가 줄
-  const SANGGA = ['shophouse_red', 'restaurant', 'bakery', 'shophouse_grey', 'cafe', 'shophouse_red'];
-  row('ave', vEdge('blvd', 156, 1) + 1, 288, SANGGA, { at: [[172, 'firestation'], [196, 'hospital'], [226, 'conv'], [250, 'post'], [272, 'restaurant']] });
-  const danji = [];
-  for (const [n, cx, front, no] of [['slab1', 181, 102, 101], ['slab2', 223, 102, 102], ['slab1', 265, 102, 103], ['slab2', 223, 132, 104], ['slab1', 265, 132, 105]]) {
-    const b = bldg({ ...S[n], near: 1 }, cx, front); if (b) { b.aptNo = no; b.label = null; danji.push(b); }
-  }
-  const sangga = bldg({ ...S.sangga, near: 1 }, 184, 130);
-  // 하나로 남쪽 (개천 윗골목을 보고 선다): 학교 · 마트 · 지하철 입구(대로·하나로 교차로)
-  const subway = bldg({ ...S.subway, near: 1 }, rX('blvd', 170) + 14, 170);
-  row('south', 4, 172, ['villa_red', 'apt_low', 'villa_beige', 'shophouse_red', 'villa_white', 'restaurant', 'shophouse_grey'], { at: [[60, 'school'], [120, 'mart']], skip: [[24, 36]] });
-  bldg({ ...S.pharmacy, near: 1 }, rX('blvd', 186) - 12, 184);
-  bldg({ ...S.commercial, near: 1 }, rX('blvd', 186) + 16, 186);
-  bldg({ ...S.apt_low, near: 1 }, 30, 196);
+  // 이촌로 남쪽 서쪽: 빌라 골목
+  for (const L of GEN_LANES.filter(L => L.block.key === 'sw')) row(L.k, 3, 92, VILLAS, { at: L.i === 2 ? [[24, 'cafe'], [70, 'bakery']] : [], small: ['house_stone'] });
+  // 하나아파트 (서빙고로~이촌로 동쪽): 12층 판상형 한 동 + 단지 상가 + 5층 옛 아파트
+  const danji = [], apt = (n, cx, front, no) => { const b = bldg({ ...S[n], near: 1 }, cx, front); if (b && no) { b.aptNo = no; b.label = null; danji.push(b); } return b; };
+  apt('slab1', 236, rY('dn', 236) - 2, 101);
+  bldg({ ...S.sangga, near: 1 }, 266, rY('dn', 266) - 2);
+  bldg({ ...S.apt_low, near: 1 }, 283, rY('dn', 283) - 2);
+  // 강변 단지 (이촌로~강변북로): 판상형 12층이 남쪽 단지 안길을 보고 서고, 강변북로를 따라 5층 옛 아파트가 줄지어 선다
+  apt('slab2', 128, rY('ds', 128) - 2, 102);
+  apt('slab1', 182, rY('ds', 182) - 2, 103);
+  apt('slab2', 270, rY('ds', 270) - 2, 104);
+  bldg({ ...S.sangga, near: 1 }, 230, rY('ds', 230) - 2);
+  row('gang', 108, 289, ['apt_low'], { set: 0.5, gap: 2.5, small: [] });
 
   // 집 속은 겉모습을 따른다
   for (const b of buildings) {
@@ -393,7 +379,7 @@ function buildFixedMap(seed) {
   box('hikerbag', 25, 46.5, 0.9, 0.6, null, { search: true, hgt: 0.6 });
   props[props.length - 1].kind = 'hikerbag';
   sign(36, 24.5, '하늘산 연구소 — 관계자 외 출입 금지');
-  sign(26, 33.5, '↓ 약수터 · 하늘계단 · 비탈마을 / → 송신탑 전망대');
+  sign(26, 33.5, '↓ 약수터 · 하늘계단 · 이촌 건널목 / → 송신탑 전망대');
   sign(56, 52.5, '하늘계단 (계단 316개)');
   sign(70, 23.5, '하늘타워 전망대 — 운영 중단');
   // 계단 그림 + 난간
@@ -401,48 +387,69 @@ function buildFixedMap(seed) {
     add({ kind: 'steps', x: s.x0, y: s.y0, w: s.x1 - s.x0, h: s.y1 - s.y0, hgt: 0.05, solid: false, main: s.main });
     add({ kind: 'rail', x: s.x0 - 0.25, y: s.y0, w: 0.2, h: s.y1 - s.y0, hgt: 1, solid: true }); add({ kind: 'rail', x: s.x1 + 0.05, y: s.y0, w: 0.2, h: s.y1 - s.y0, hgt: 1, solid: true });
   }
-  // 횡단보도: 대로 × 하나로, 대로 × 순환로, 하나로 × 은행나무길
+  // 철길: 침목·레일, 양쪽 철망 (건널목만 비운다)
+  for (let x = 0; x < TW - 7; x += 2) {
+    if (x + 2 > RAIL.crossX[0] - 1 && x < RAIL.crossX[1] + 1) continue;
+    add({ kind: 'rail', x, y: RAIL.y0 + 0.1, w: 2, h: 0.2, hgt: 1.4, solid: true, horiz: true });
+    add({ kind: 'rail', x, y: RAIL.y1 - 0.3, w: 2, h: 0.2, hgt: 1.4, solid: true, horiz: true });
+  }
+  sign(RAIL.crossX[1] + 0.8, RAIL.y1 + 0.2, '이촌 건널목 — 경의선 · 열차 운행 중단');
+  // 횡단보도: 이촌역 사거리(이촌로 × 이촌역길), 서빙고로 × 이촌역길, 이촌로 × 서빙고 샛길, 건널목 앞, 강변북로 나들목
   const xw = (x, y, w, h) => add({ kind: 'crosswalk', x, y, w, h, hgt: 0.02, solid: false });
-  { const y = rY('ave', rX('blvd', 158)); const bx = rX('blvd', 158); xw(bx - 6, y - 4 - 4.4, 12, 3.2); xw(bx - 6, y + 4 + 1.2, 12, 3.2); }
-  { const bx = rX('blvd', 92); xw(bx - 6, 92, 12, 3.2); }
+  const xwH = (k, x) => { const y = rY(k, x), r = roads[k]; xw(x - 1.6, y - r.w / 2, 3.2, r.w); }; // 가로 찻길을 남북으로 건너는 줄
+  const xwV = (k, y) => { const x = rX(k, y), r = roads[k]; xw(x - r.w / 2, y - 1.6, r.w, 3.2); };
+  for (const k of ['ave', 'ring']) { const bx = rX('blvd', rY(k, 100)); xwH(k, bx - 7); xwH(k, bx + 7); xwV('blvd', rY(k, bx) + (k === 'ave' ? 7.5 : 7.5)); }
+  xwV('blvd', rY('ave', 100) - 7.5); xwH('ave', rX('side', 119) - 6); xwV('side', 126);
+  xwH('ring', (RAIL.crossX[0] + RAIL.crossX[1]) / 2);
+  for (const x of [64, 160, 250]) xwH('gang', x);
   // 버스 정류장
-  sprProp('busstop', rX('blvd', 128) - 9.6, 127.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
-  sprProp('busstop', 98, edgeTop('ring', 100) + 0.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
+  sprProp('busstop', 112, edgeTop('ave', 112) + 0.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
+  sprProp('busstop', 40, edgeBot('ring', 40) - 1.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
+  sprProp('busstop', 170, edgeBot('ring', 170) - 1.6, 4.6, 1, { kind: 'busstop', hgt: 2.4 });
   // 멈춘 차들 (찻길 위)
-  for (const [k, x] of [['ring', 24], ['ring', 118], ['ring', 186], ['ave', 40], ['ave', 140], ['ave', 252], ['ave', 200]]) car(x, rY(k, x) - 1 + (x % 2 ? 1.2 : -1.2) * 0.5, 'h');
-  for (const y of [102, 140, 176]) car(rX('blvd', y) + (y % 2 ? 2.4 : -3.6), y, 'v');
-  // 경계: 서쪽 침수 지하차도, 하나로 서쪽 끝 바리케이드, 남쪽 다리의 버스 더미, 동쪽 고가 잔해
+  for (const [k, x] of [['ring', 24], ['ring', 128], ['ring', 186], ['ring', 262], ['ave', 40], ['ave', 140], ['ave', 200], ['ave', 252]]) car(x, rY(k, x) - 1 + (x % 2 ? 1.2 : -1.2) * 0.5, 'h');
+  for (const [x, dy] of [[20, -4.5], [48, 1.2], [92, -1.8], [136, 2.6], [178, -4.4], [222, 0.4], [268, -2.2], [286, 3]]) car(x, rY('gang', x) + dy, 'h');
+  for (const y of [86, 140, 172]) car(rX('blvd', y) + (y % 2 ? 2.4 : -3.6), y, 'v');
+  car(rX('side', 92) - 2.6, 92, 'v');
+  // 경계: 서쪽은 침수 지하차도·바리케이드, 서쪽 끝 다리는 사고 차량, 동쪽은 무너진 고가
   add({ kind: 'barrier', x: 3, y: rY('ring', 3) - 4, w: 0.6, h: 8, hgt: 1, solid: true, label: '바리케이드' });
-  sign(6, rY('ring', 6) - 5.4, '하늘 지하차도 — 침수 통제');
+  sign(6, rY('ring', 6) - 5.4, '서빙고 지하차도 — 침수 통제');
   add({ kind: 'barrier', x: 3, y: rY('ave', 3) - 4.5, w: 0.6, h: 9, hgt: 1, solid: true, label: '바리케이드' });
-  for (const [x, y] of [[-3, 0], [1.6, 1.4], [-1, 3.6], [2.6, 5.4]]) add({ kind: 'wreck', x: rX('blvd', 206) + x - 2, y: 204 + y, w: 4, h: 2.4, hgt: 1.3, solid: true });
-  add({ kind: 'barrier', x: rX('blvd', 200) - 8, y: 199.2, w: 16, h: 0.6, hgt: 1, solid: true, label: '바리케이드' });
-  sign(rX('blvd', 198) + 9, 197, '하나교 — 사고 차량으로 통행 불가');
+  add({ kind: 'barrier', x: 3, y: rY('gang', 3) - 8, w: 0.6, h: 16, hgt: 1, solid: true, label: '바리케이드' });
+  for (const [x, y] of [[-3, 0], [1.6, 1.4], [-1, 3.6], [2.6, 5.4]]) add({ kind: 'wreck', x: 30 + x - 2, y: 204 + y, w: 4, h: 2.4, hgt: 1.3, solid: true });
+  add({ kind: 'barrier', x: 22, y: 199.2, w: 16, h: 0.6, hgt: 1, solid: true, label: '바리케이드' });
+  sign(40, 197, '하나대교 — 사고 차량으로 통행 불가');
   for (let y = 44; y < 198; y += 5) add({ kind: 'rubble', x: TW - 7 + (y % 3) * 0.6, y, w: 5, h: 4.5, hgt: 2.5, solid: true });
   sign(TW - 10, rY('ring', TW - 10) - 5.6, '통행 금지 — 하늘고가 붕괴');
   sign(TW - 10, rY('ave', TW - 10) - 5, '통행 금지 — 하늘고가 붕괴');
-  // 개천 난간 (계단·다리 자리는 비운다)
-  for (const side of [-1, 1]) for (let x = 3; x < TW - 7; x += 2) {
-    const c = STREAM.y(x + 1), gap = [30, 110, 150, 60, 236].some(g => Math.abs(x + 1 - g) < 2.2) || Math.abs(x + 1 - rX('blvd', 207)) < 9;
-    if (gap || side > 0) continue; // 북쪽 산책로 위 가장자리에만
+  sign(TW - 12, rY('gang', TW - 12) - 9.4, '강변북로 동쪽 — 고가 붕괴');
+  // 강가 난간 (북쪽 산책로 가장자리, 다리·나루 자리는 비운다)
+  for (let x = 3; x < TW - 7; x += 2) {
+    const c = STREAM.y(x + 1), gap = [110, 196, 236].some(g => Math.abs(x + 1 - g) < 2.2) || Math.abs(x + 1 - 30) < 9;
+    if (gap) continue;
     add({ kind: 'rail', x, y: c - STREAM.half - STREAM.walk - 0.35, w: 2, h: 0.2, hgt: 1, solid: true, horiz: true });
   }
-  sign(60, STREAM.y(60) - 8.2, '하나천 산책로 — 물은 끓여 드세요');
-  // 공원: 놀이터 · 벤치 · 운동기구
-  for (const [x, y] of [[200, 180], [222, 176], [250, 186], [276, 174]]) add({ kind: 'bench', x, y, w: 1.6, h: 0.6, hgt: 0.6, solid: true });
+  sign(60, STREAM.y(60) - 8.2, '이촌 한강공원 — 강물은 끓여 드세요');
+  // 한강공원: 벤치 · 매점 표지 · 농구장 자리
+  for (const [x, y] of [[80, 198], [126, 196], [170, 197], [222, 196], [262, 198]]) add({ kind: 'bench', x, y, w: 1.6, h: 0.6, hgt: 0.6, solid: true });
+  sign(150, 193.5, '이촌 한강공원 ← 나들목 · 수영장 · 농구장 →');
+  // 학교 운동장: 골대 자리 표지
+  sign(120, 75, '하나초등학교 운동장');
   // 지하철 입구 안내
-  if (subway) sign(subway.x - 0.8, subway.y + subway.d + 0.2, '하나역 2번 출구 — 침수로 폐쇄');
+  if (subway) sign(subway.x - 0.8, subway.y + subway.d + 0.2, '이촌역 2번 출구 — 침수로 폐쇄');
   // 표지판
-  sign(rX('market', 112) + 3.2, 112, '하나전통시장 ↘ (지붕 덮인 골목)');
-  sign(160, edgeTop('ring', 160) - 0.4, '중앙대로 ↓ · 하나역 · 소방서');
-  sign(74, edgeTop('laneA', 74) + 4.2, '비탈마을 — 계단 아래 첫 집');
+  sign(108, edgeBot('ring', 108) + 0.4, '↓ 이촌역 · 이촌로 상가 · 한강공원');
+  sign(74, edgeBot('ring', 74) + 0.6, '하나동 주택가 — 건널목 앞 첫 집');
+  sign(216, edgeBot('ring', 216) + 0.6, '하나아파트 →');
   // 사람의 흔적: 집 앞
   const TRACE = ['trace_table', 'trace_laundry', 'trace_toy', 'trace_photo'];
-  [[36, rY('laneA', 36) + 2], [86, rY('laneB', 86) + 2.2], [52, rY('villa', 52) + 2.4], [20, rY('south', 20) + 2.4], [122, rY('laneB', 122) + 2.2]].forEach(([x, y], i) => {
-    const kind = TRACE[i % 4]; add({ kind, x, y, w: kind === 'trace_table' ? 1.8 : 1.4, h: 0.8, hgt: 0.9, solid: kind === 'trace_table', trace: true });
+  const laneOf = (blk, i) => (GEN_LANES.find(L => L.block.key === blk && L.i === i) || {}).k;
+  [[36, laneOf('nw', 1)], [80, laneOf('nw', 2)], [140, laneOf('nc', 1)], [20, laneOf('sw', 1)], [60, laneOf('sw', 2)]].forEach(([x, k], i) => {
+    if (!k) return; const y = rY(k, x) + 2.2, kind = TRACE[i % 4];
+    add({ kind, x, y, w: kind === 'trace_table' ? 1.8 : 1.4, h: 0.8, hgt: 0.9, solid: kind === 'trace_table', trace: true });
   });
-  // 분리수거함 · 헌옷수거함
-  for (const [x, k] of [[24, 'laneB'], [96, 'villa'], [70, 'south'], [134, 'laneB']]) add({ kind: 'recyclebin', x, y: rY(k, x) - 3.2, w: 1.2, h: 0.8, hgt: 1, solid: true, searchable: true });
+  // 분리수거함 · 헌옷수거함 (골목·단지 안길)
+  for (const [x, k] of [[24, laneOf('nw', 1)], [70, laneOf('nw', 2)], [96, laneOf('sw', 1)], [170, laneOf('nc', 1)], [228, 'dn'], [200, 'ds']]) if (k) add({ kind: 'recyclebin', x, y: rY(k, x) - 3.2, w: 1.2, h: 0.8, hgt: 1, solid: true, searchable: true });
 
   // 흩뿌림: 산·언덕·공원은 나무, 큰길 보도에는 가로수, 틈마다 잡초
   const occupied = (x, y, w, h) => buildings.some(b => x < b.x + b.w + 0.6 && b.x - 0.6 < x + w && y < b.y + b.d + 1.4 && b.y - 0.6 < y + h)
@@ -469,6 +476,7 @@ function buildFixedMap(seed) {
   FIXED.lots = lots;
   for (let y = 4; y < TH; y += 2) for (let x = 3; x < TW - 3; x += 2) {
     const g = getG(x, y), r = hash2(x, y, 4242);
+    if (underArt(x, y, 1.4, 1)) continue; // 건물 그림(지붕) 밑에는 아무것도 두지 않는다
     if (g === G.GRASS) {
       const grove = hash2(x >> 3, y >> 3, 77), dense = y < 60 ? (grove > 0.55 ? 0.3 : 0.06) : 0.12;
       if (r < dense && !keepClear(x + 0.5, y + 0.5) && !occupied(x, y, 1, 1)) tree(x + 0.25 + hash2(x, y, 1) * 0.8, y + 0.25, y < footY(x) + 2 || x > 140);
@@ -486,11 +494,11 @@ function buildFixedMap(seed) {
     for (let t = x0; t < x1; t += step) {
       const x = r.vertical ? rX(k, t) + side * (r.w / 2 + r.sw - 0.7) : t, y = r.vertical ? t : rY(k, t) + side * (r.w / 2 + r.sw - 0.7);
       if (getG(Math.floor(x), Math.floor(y)) !== G.SIDEWALK || occupied(x - 0.3, y - 0.3, 0.6, 0.6)) continue;
-      tree(x - 0.25, y - 0.25);
+      tree(x - 0.25, y - 0.25).street = true;
     }
   };
-  street('blvd', -1, 9, 92, 196); street('blvd', 1, 9, 96, 196);
-  street('ave', -1, 10, 8, 290); street('ring', 1, 11, 10, 290);
+  street('blvd', -1, 9, 74, 180); street('blvd', 1, 9, 74, 180); street('side', -1, 10, 74, 180);
+  street('ave', -1, 10, 8, 290); street('ave', 1, 12, 8, 290); street('ring', 1, 11, 10, 290); street('gang', -1, 12, 8, 290);
 
   // 건물 사이 좁은 틈(사람이 못 지나가는 폭)은 담으로 막아, 골목처럼 보이지 않게 한다
   const bs = buildings.filter(b => !b.label && b.kind !== 'tent');
@@ -504,7 +512,7 @@ function buildFixedMap(seed) {
   const start = { x: LAB.exitTo.x, y: LAB.exitTo.y };
   const rooms = addInteriorRooms({ rect, add, G }); // 건물 안 (동쪽 숲 속 방 틀)
   const map = { W, H, ground, regions, buildings, props, start, base: null, startRegion: regions[0], riverY: x => STREAM.y(x), bridges, tunnels: [], G, fixed: true, lab: LAB, rooms,
-    town: { x0: 0, y0: 0, x1: TW, y1: TH }, stairs, bigRoad: { y0: rY('ave', 150) - 4, y1: rY('ave', 150) + 4 }, roads, stream: STREAM, footSp,
+    town: { x0: 0, y0: 0, x1: TW, y1: TH }, stairs, bigRoad: { y0: rY('ave', 150) - 4, y1: rY('ave', 150) + 4 }, roads, stream: STREAM, rail: RAIL, footSp,
     spring, firstHouse, towerB: tower, labB: lab, churchB: church, vec: true };
   buildCollision(map);
   map.valid = validate(map);
