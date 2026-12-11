@@ -91,7 +91,7 @@ class Hud {
     // 오른쪽 위: 미니맵과 현재 동
     const mmW = 260, mmH = 190, mx = 1920 - 24 - mmW, my = 24;
     panel(g, mx - 6, my - 6, mmW + 12, mmH + 52);
-    game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base.packed || game.map.base.owned === false ? null : game.map.base, 3);
+    game.minimap.draw(g, mx, my, mmW, mmH, game.player.x, game.player.y, game.map.base, 3);
     if (game.today === 'fog') { g.fillStyle = 'rgba(160,162,158,0.75)'; g.fillRect(mx, my, mmW, mmH); }
     g.fillStyle = UI.text; g.font = `400 22px ${UI_FONT_TITLE}`; g.textAlign = 'center';
     g.fillText(game.placeName(), mx + mmW / 2, my + mmH + 12);
@@ -134,12 +134,17 @@ class Hud {
     }
     // 저녁 이후, 캠프가 화면 밖이면 가장자리에 방향과 거리
     const hr = game.hour();
-    const tutSpot = game.tut && game.tut.step === 'pitch' && game.map.campSpots ? game.map.campSpots[0] : null;
-    const bb = game.map.base, mark = tutSpot ? { x: tutSpot.x, y: tutSpot.y, label: '텐트 자리' }
-      : (hr >= 17 || hr < 6) && !bb.packed && bb.owned !== false ? { x: bb.x + bb.w / 2, y: bb.y + bb.d, label: '내 텐트' } : null;
+    const tutMark = game.tut && game.tut.mark, bb = game.map.base;
+    const mark = tutMark ? tutMark : (hr >= 17 || hr < 6) && bb ? { x: bb.x + bb.w / 2, y: bb.y + bb.d, label: '캠프' } : null;
     if (game.view && mark && !game.cards && !game.inside) {
       const v = game.view, k2 = 1920 / CONFIG.viewW;
       const bx = (mark.x - v.left) * v.P * k2, by = (mark.y - v.top) * v.P * k2;
+      if (tutMark && bx >= 40 && bx <= 1880 && by >= 40 && by <= 1040) { // 화면 안: 대상 위에서 통통 튀는 화살표
+        const bob = Math.sin(game.realTime * 5) * 10, ay = Math.max(90, by - 150) + bob;
+        g.save(); g.fillStyle = UI.accent; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(bx, ay + 30); g.lineTo(bx - 22, ay); g.lineTo(bx - 9, ay); g.lineTo(bx - 9, ay - 26); g.lineTo(bx + 9, ay - 26); g.lineTo(bx + 9, ay); g.lineTo(bx + 22, ay); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = UI.text; g.font = `700 18px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 6; g.fillText(mark.label, bx, ay - 36); g.restore();
+      }
       if (bx < 40 || bx > 1880 || by < 40 || by > 1040) {
         const cx = 960, cy = 540, ang = Math.atan2(by - cy, bx - cx);
         const ex = clamp(cx + Math.cos(ang) * 2000, 70, 1800), ey = clamp(cy + Math.sin(ang) * 2000, 280, 880);

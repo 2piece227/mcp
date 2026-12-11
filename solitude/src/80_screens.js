@@ -17,7 +17,7 @@ function saveRun(game) {
     v: 1, seed: m.seed, day: game.day, minutes: game.gameMinutes, stats: game.stats, status: game.status,
     mind: game.mind.v, bag: game.bag.slots, quick: game.quick, lantern: game.lantern, drops: game.drops,
     pos: interiorSavePos(game) || [game.player.x, game.player.y], dist: game.player.distance, visited: [...game.visitedDongs],
-    today: game.today, history: game.history, bld, prp, tent: [game.map.base.x, game.map.base.y, game.map.base.packed ? 1 : 0, game.map.base.loot || null, game.map.base.owned === false ? 0 : 1], trees, objects: game.objects, tut: game.tut,
+    today: game.today, history: game.history, bld, prp, camp: game.map.base ? m.buildings.indexOf(game.map.base) : -1, trees, objects: game.objects, tut: game.tut,
   });
 }
 function loadRun(game, s) {
@@ -32,10 +32,10 @@ function loadRun(game, s) {
   for (const [i, sr, loot, st, inter] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; if (inter) b.interior = inter; }
   for (const [i, sr, loot] of s.prp) { const p = m.props[i]; if (!p) continue; p.searched = !!sr; p.loot = loot; }
   for (const [i, fel, hp] of s.trees || []) { const p = m.props[i]; if (!p || p.kind !== 'tree') continue; p.hp = hp; if (fel != null) { p.felled = fel; p.solid = false; setCollision(m, p.x, p.y, p.w, p.h, 0); } }
-  if (s.tent) { placeTentAt(game, s.tent[0], s.tent[1], !!s.tent[2], s.tent[3]); const o = s.tent[4] !== 0; game.map.base.owned = o; game.map.base.label = o ? '내 텐트' : '버려진 텐트'; }
+  if (s.camp != null && s.camp >= 0 && m.buildings[s.camp]) game.moveBase(m.buildings[s.camp], true);
   if (s.objects) { game.objects = s.objects; rebuildObjCollision(game); }
   game.tut = s.tut || null;
-  game.say('또 하루가 시작됐다.');
+  game.say('…다시, 여기.');
 }
 function bestRecord() { const m = storeGet(META_KEY); return m && m.best ? m.best : 0; }
 function recordBest(days) { const m = storeGet(META_KEY) || {}; const prev = m.best || 0; if (days > prev) { m.best = days; storeSet(META_KEY, m); } return prev; }

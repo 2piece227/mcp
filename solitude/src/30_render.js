@@ -76,6 +76,7 @@ class WorldRenderer {
       g.fillRect(tx * P, ty * P, P, P);
       this.tileDetail(g, gt, x, y, tx * P, ty * P, P, h);
     }
+    if (m.vec) { drawVecGround(g, m, x0, y0, B, P); this.chunks.set(key, c); this.chunkOrder.push(key); if (this.chunkOrder.length > this.maxChunks) this.chunks.delete(this.chunkOrder.shift()); return c; }
     // 연석: 차도와 보도 경계
     g.fillStyle = '#8b877c';
     for (let ty = 0; ty < B; ty++) for (let tx = 0; tx < B; tx++) {
@@ -203,8 +204,8 @@ class WorldRenderer {
     for (const e of flat) drawProp(ctx, e.o, sx, sy, P, 1);
     // 캠프 영역: 바닥의 옅은 노란 테두리 (반경 8m)
     const base = this.map.base;
-    if (base && this.map.showBaseR && !base.packed) {
-      const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d), r = CONFIG.baseRadius * P;
+    if (base && this.map.showBaseR) {
+      const bx = sx(base.x + base.w / 2), by = sy(base.y + base.d + 0.6), r = CONFIG.baseRadius * P;
       ctx.fillStyle = 'rgba(216,181,106,0.06)'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.fill();
       ctx.strokeStyle = 'rgba(216,181,106,0.45)'; ctx.lineWidth = Math.max(1, P / 16); ctx.setLineDash([P * 0.5, P * 0.35]);
       ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
@@ -326,7 +327,7 @@ function drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0) {
   else if (st === 'looted') { ctx.fillStyle = '#1e1f1f'; ctx.fillRect(dx, yb - dh, dw, dh); ctx.fillStyle = '#5a5144'; ctx.fillRect(dx + dw - 2, yb - dh, 2, dh); }
   else { ctx.fillStyle = b.enterable ? '#4a3a2c' : '#5a4c3e'; ctx.fillRect(dx, yb - dh, dw, dh); if (b.enterable) { ctx.fillStyle = '#151515'; ctx.fillRect(dx + dw - 3, yb - dh, 3, dh); } }
   if (st === 'flooded') { ctx.fillStyle = 'rgba(70,95,105,0.55)'; ctx.fillRect(x0, yb - P * 0.5, x1 - x0, P * 0.5); }
-  if (b.isBase && b.owned !== false) { // 문 앞의 작은 촛불
+  if (b.isBase && !b.sprite) { // 문 앞의 작은 촛불
     ctx.fillStyle = '#5a4a3a'; ctx.fillRect(dx + dw + P * 0.3, yb - P * 0.35, P * 0.3, P * 0.35);
     ctx.fillStyle = '#f0c870'; ctx.fillRect(dx + dw + P * 0.38, yb - P * 0.55, P * 0.14, P * 0.2);
   }
@@ -336,8 +337,14 @@ function drawDoorAndState(ctx, b, sx, sy, P, x0, x1, yb, yWall0) {
 }
 
 // 소품 그림: 종류 → 에셋 (변형이 여러 개면 위치로 고른다). 그림이 없으면 아래 임시 도형
+const CITY_PROP = { pole: 'cp_streetlight', rubble: 'cp_rubble', vending: 'cp_vending', busstop: 'cp_busstop' };
 function propSprite(p) {
   if (typeof ASSET_DATA === 'undefined') return null;
+  let cn = p.spr || CITY_PROP[p.kind];
+  if (!cn && p.kind === 'tree') cn = p.pine ? 'cp_tree_pine' : 'cp_tree_street';
+  if (!cn && p.kind === 'car') cn = p.dir === 'h' ? 'cp_car_side' : 'cp_car_front';
+  if (!cn && p.kind === 'wreck' && p.bus) cn = 'cp_bus';
+  if (cn && SPRITES[cn]) return SPRITES[cn].ready ? SPRITES[cn] : null;
   const base = p.kind === 'car' ? (p.dir === 'h' ? 'prop_car_h' : 'prop_car_v') : 'prop_' + p.kind;
   const names = p._spr || (p._spr = Object.keys(ASSET_DATA).filter(k => k === base || k.startsWith(base + '_')).sort());
   if (!names.length) return null;
@@ -346,7 +353,7 @@ function propSprite(p) {
 }
 
 function drawProp(ctx, p, sx, sy, P, alpha) {
-  if (p.gone) return;
+  if (p.gone || p.invisible) return;
   if (p.kind === 'tree' && (p.felled != null || p.shakeT > 0) && !p._inner) return drawTreeState(ctx, p, sx, sy, P, alpha);
   ctx.globalAlpha = alpha;
   const spr = propSprite(p);
@@ -618,3 +625,113 @@ function drawTreeState(ctx, p, sx, sy, P, alpha) {
   }
   p._inner = false; ctx.globalAlpha = 1;
 }
+
+
+// ---- 벡터 바닥 (2026-12-11 도시 맵): 길을 선으로 그려 곡선·사선이 매끈하다 ----
+const VG = {};
+function vgPattern(g, key, size, paint) {
+  if (!VG[key]) { const c = document.createElement('canvas'); c.width = c.height = size; paint(c.getContext('2d'), size); VG[key] = c; }
+  return g.createPattern(VG[key], 'repeat');
+}
+function vgNoise(g, S, base, dots, seed) {
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  for (const [col, n, w, h] of dots) { g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect((hash2(i, seed, 1) * S) | 0, (hash2(i, seed, 2) * S) | 0, w, h); }
+}
+const VG_PAINT = {
+  asphalt: (g, S) => { vgNoise(g, S, '#4b4b4d', [['#444446', 180, 2, 2], ['#545456', 140, 2, 2], ['#3f3f41', 30, 3, 2], ['#5b5a57', 20, 1, 1]], 3); },
+  sidewalk: (g, S) => { // 보도블록: 엇갈린 벽돌 무늬
+    g.fillStyle = '#8c877c'; g.fillRect(0, 0, S, S);
+    const bw = 16, bh = 8;
+    for (let y = 0; y < S; y += bh) for (let x = -(y / bh % 2) * bw / 2; x < S; x += bw) {
+      const h = hash2(x + 99, y, 7); g.fillStyle = h < 0.33 ? '#8a8579' : h < 0.66 ? '#918c80' : '#86817a'; g.fillRect(x + 1, y + 1, bw - 1, bh - 1);
+    }
+    g.fillStyle = 'rgba(60,56,50,0.35)'; for (let y = 0; y < S; y += bh) g.fillRect(0, y, S, 1);
+  },
+  plaza: (g, S) => { // 큰 돌 포장
+    g.fillStyle = '#7c786f'; g.fillRect(0, 0, S, S);
+    for (let y = 0; y < S; y += 16) for (let x = 0; x < S; x += 16) { const h = hash2(x, y, 31); g.fillStyle = h < 0.5 ? '#7f7b72' : '#77736a'; g.fillRect(x + 1, y + 1, 15, 15); }
+    g.fillStyle = 'rgba(50,48,44,0.25)'; for (let i = 0; i < S; i += 16) { g.fillRect(0, i, S, 1); g.fillRect(i, 0, 1, S); }
+  },
+  alley: (g, S) => { vgNoise(g, S, '#555452', [['#4e4d4b', 160, 2, 2], ['#5d5c59', 140, 2, 2], ['#48474a', 24, 3, 2], ['#66645f', 16, 1, 1]], 23); g.fillStyle = 'rgba(30,30,30,0.25)'; g.fillRect(S / 3, 0, 1, S); },
+  cement: (g, S) => { vgNoise(g, S, '#77746c', [['#716e66', 140, 2, 2], ['#7d7a71', 120, 2, 2], ['#6a675f', 14, 4, 1]], 5); g.fillStyle = 'rgba(50,48,44,0.18)'; g.fillRect(0, S / 2, S, 1); },
+  market: (g, S) => { // 시장 바닥: 붉은 보도블록
+    g.fillStyle = '#7a6658'; g.fillRect(0, 0, S, S);
+    for (let y = 0; y < S; y += 8) for (let x = 0; x < S; x += 8) { const h = hash2(x, y, 41); g.fillStyle = h < 0.5 ? '#806a5b' : '#745f52'; g.fillRect(x + 1, y + 1, 7, 7); }
+  },
+  trail: (g, S) => { vgNoise(g, S, '#7a6a4e', [['#6f6046', 160, 2, 2], ['#85755a', 120, 2, 1], ['#5e6a40', 12, 3, 2], ['#9a8e74', 10, 2, 2]], 9); },
+  grass: (g, S) => { vgNoise(g, S, '#5a6a3e', [['#536238', 260, 1, 3], ['#63743f', 200, 1, 2], ['#4c5a34', 60, 2, 2], ['#6f7d48', 30, 1, 1]], 11); },
+  park: (g, S) => { vgNoise(g, S, '#5e6e40', [['#56663a', 240, 1, 3], ['#687944', 200, 1, 2], ['#7a8a50', 20, 1, 1]], 13); },
+  forest: (g, S) => { vgNoise(g, S, '#26301f', [['#2d3a26', 120, 6, 5], ['#1f281a', 120, 5, 5], ['#34442b', 40, 4, 3]], 15); },
+  bank: (g, S) => { // 개천 산책로: 연한 돌
+    g.fillStyle = '#8f8a7c'; g.fillRect(0, 0, S, S);
+    for (let y = 0; y < S; y += 12) for (let x = (y / 12 % 2) * 12; x < S; x += 24) { g.fillStyle = hash2(x, y, 51) < 0.5 ? '#948f81' : '#8a8577'; g.fillRect(x + 1, y + 1, 22, 11); }
+  },
+  water: (g, S) => { vgNoise(g, S, '#3b5662', [['#41606c', 60, 8, 1], ['#35505b', 60, 6, 1], ['#5a7a84', 14, 5, 1]], 17); },
+  rubble: (g, S) => { vgNoise(g, S, '#5d5953', [['#6b6760', 80, 4, 3], ['#4a4743', 80, 3, 3], ['#7a756c', 20, 2, 2]], 19); },
+};
+const VG_GROUND = { 0: 'trail', 1: 'asphalt', 2: 'sidewalk', 3: 'cement', 4: 'forest', 5: 'water', 6: 'bank', 7: 'park', 8: 'trail', 9: 'plaza', 10: 'rubble', 11: 'cement', 12: 'grass', 13: 'cement' };
+function drawVecGround(g, m, x0, y0, B, P) {
+  const pat = k => vgPattern(g, k, 64, VG_PAINT[k]);
+  g.save(); g.translate(-x0 * P, -y0 * P); g.imageSmoothingEnabled = false;
+  // 1) 칸별 바탕 (길이 아닌 곳)
+  for (let ty = 0; ty < B; ty++) for (let tx = 0; tx < B; tx++) {
+    const x = x0 + tx, y = y0 + ty, gt = (x < m.W && y < m.H) ? m.ground[y * m.W + x] : 4;
+    const k = gt === 1 || gt === 2 || gt === 3 ? 'plaza' : VG_GROUND[gt] || 'plaza';
+    g.fillStyle = pat(m.ground[y * m.W + x] === 3 && !nearRoadTile(m, x, y) ? 'cement' : k); g.fillRect(x * P, y * P, P + 0.5, P + 0.5);
+  }
+  // 풀·숲 가장자리를 부드럽게: 이웃이 다른 칸이면 둥근 얼룩
+  for (let ty = 0; ty < B; ty++) for (let tx = 0; tx < B; tx++) {
+    const x = x0 + tx, y = y0 + ty; if (x >= m.W || y >= m.H) continue;
+    const gt = m.ground[y * m.W + x]; if (gt !== 12 && gt !== 4 && gt !== 7) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = m.ground[(y + dy) * m.W + x + dx]; if (n === gt || n == null) continue;
+      g.fillStyle = pat(VG_GROUND[gt]); const h = hash2(x, y, dx * 3 + dy);
+      g.beginPath(); g.arc((x + 0.5 + dx * 0.55) * P, (y + 0.5 + dy * 0.55) * P, P * (0.45 + h * 0.3), 0, 6.283); g.fill();
+    }
+  }
+  // 2) 길: 보도 → 연석 → 노면 → 차선 (모든 길을 한 단계씩, 교차로가 자연스럽게 겹친다)
+  const roads = Object.values(m.roads || {}), X1 = (x0 + B) * P, Y1 = (y0 + B) * P;
+  const hit = r => { if (!r._bb) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of r.sp) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } r._bb = [a, b, c, d]; } const o = r.w / 2 + r.sw + 2; return r._bb[0] - o < x0 + B && r._bb[2] + o > x0 && r._bb[1] - o < y0 + B && r._bb[3] + o > y0; };
+  const path = r => { g.beginPath(); r.sp.forEach(([x, y], i) => i ? g.lineTo(x * P, y * P) : g.moveTo(x * P, y * P)); };
+  const order = { trail: 0, lane: 1, market: 2, road: 3 };
+  const vis = roads.filter(hit).sort((a, b) => order[a.style] - order[b.style]);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const r of vis) if (r.sw) { path(r); g.strokeStyle = pat('sidewalk'); g.lineWidth = (r.w + r.sw * 2) * P; g.stroke(); }
+  for (const r of vis) if (r.style === 'lane' || r.style === 'market') { path(r); g.strokeStyle = r.style === 'lane' ? '#9a9486' : 'rgba(60,56,50,0.5)'; g.lineWidth = (r.w + 0.6) * P; g.stroke(); }
+  for (const r of vis) if (r.style === 'road') { path(r); g.strokeStyle = '#a49e90'; g.lineWidth = (r.w + 0.5) * P; g.stroke(); } // 연석
+  for (const r of vis) { path(r); g.strokeStyle = pat(r.style === 'road' ? 'asphalt' : r.style === 'trail' ? 'trail' : r.style === 'market' ? 'market' : 'alley'); g.lineWidth = r.w * P; g.stroke(); }
+  for (const r of vis) if (r.style === 'road') { // 차선 (교차로 가운데는 지운다: 교차로 판정은 다른 찻길까지 거리)
+    const others = roads.filter(o => o !== r && o.style === 'road');
+    const seg = (col, wd, dash, off) => {
+      g.strokeStyle = col; g.lineWidth = wd; g.setLineDash(dash || []);
+      let open = false;
+      for (let i = 0; i < r.sp.length; i++) {
+        const [x, y] = r.sp[i], [nx, ny] = r.sp[Math.min(i + 1, r.sp.length - 1)], [px, py] = r.sp[Math.max(i - 1, 0)];
+        const tx = nx - px, ty = ny - py, L = Math.hypot(tx, ty) || 1, ox = -ty / L * off, oy = tx / L * off;
+        const inX = others.some(o => distToCurve(o.sp, x, y) < o.w / 2 + o.sw + 0.5);
+        if (inX) { if (open) { g.stroke(); open = false; } continue; }
+        if (!open) { g.beginPath(); g.moveTo((x + ox) * P, (y + oy) * P); open = true; } else g.lineTo((x + ox) * P, (y + oy) * P);
+      }
+      if (open) g.stroke(); g.setLineDash([]);
+    };
+    if (r.center === 'yellow2') { seg('rgba(214,178,70,0.85)', P * 0.12, null, -0.18); seg('rgba(214,178,70,0.85)', P * 0.12, null, 0.18); }
+    else if (r.center === 'yellow') seg('rgba(214,178,70,0.8)', P * 0.12, null, 0);
+    else seg('rgba(230,228,220,0.7)', P * 0.1, [P * 1.5, P * 1.5], 0);
+    if (r.lanes) for (const o of [-r.w / 4, r.w / 4]) seg('rgba(230,228,220,0.55)', P * 0.1, [P * 2, P * 2.5], o);
+    // 가장자리 흰 실선
+    for (const o of [-(r.w / 2 - 0.35), r.w / 2 - 0.35]) seg('rgba(220,218,210,0.35)', P * 0.08, null, o);
+  }
+  // 3) 개천: 물가 돌 + 물결
+  if (m.stream) {
+    const S = m.stream;
+    for (let x = x0 - 1; x < x0 + B + 1; x++) {
+      const c = S.y(x + 0.5);
+      if (c + S.half + 1 < y0 || c - S.half - 1 > y0 + B) continue;
+      g.fillStyle = '#6f6a5e'; g.fillRect(x * P, (c - S.half - 0.35) * P, P + 1, 0.35 * P); g.fillRect(x * P, (c + S.half) * P, P + 1, 0.35 * P);
+      g.fillStyle = 'rgba(30,45,52,0.35)'; g.fillRect(x * P, (c - S.half) * P, P + 1, 0.4 * P);
+    }
+  }
+  // 4) 가장자리 그림자: 숲 경계·잔해 위에 어둠
+  g.restore();
+}
+function nearRoadTile(m, x, y) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = m.ground[(y + dy) * m.W + x + dx]; if (n === 1 || n === 2) return true; } return false; }

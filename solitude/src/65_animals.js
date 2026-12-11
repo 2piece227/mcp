@@ -119,8 +119,8 @@ class AnimalSystem {
     const f = this.friend();
     if (f) {
       if (f.lastFed < this.g.day - 1) f.hungryDays++; else f.hungryDays = 0;
-      if (f.hungryDays > CONFIG.dogLeaveDays) { this.list = this.list.filter(a => a !== f); this.g.mind.add(-CONFIG.mindDogLeft); this.g.say('개가 떠났다. 먹을 것을 챙겨주지 못했다.'); }
-      else { this.g.dogDays = (this.g.dogDays || 0) + 1; const b = this.g.map.base; f.x = b.x + b.w / 2 + 1.5; f.y = b.y + b.d + 1; }
+      if (f.hungryDays > CONFIG.dogLeaveDays) { this.list = this.list.filter(a => a !== f); this.g.mind.add(-CONFIG.mindDogLeft); this.g.say('개가 떠났다. 내가 줄 게 없었으니까.'); }
+      else { this.g.dogDays = (this.g.dogDays || 0) + 1; const d = this.g.campDoor() || this.g.player; f.x = d.x + 1.5; f.y = d.y + 0.5; }
     }
     if (this.g.today === 'boar') this.spawnBoar(disasterLevel(this.g));
   }
@@ -157,7 +157,7 @@ class AnimalSystem {
         }
         else {
           if (a.ignoreT > 0) a.ignoreT -= dt;
-          if (p.running && d < det && !a.chase) { a.chase = true; a.chaseT = 0; if (!g.saidChase) { g.saidChase = true; g.say('…뛰면 안 됐는데!'); } } // 등을 보이고 뛰었다: 쫓는다
+          if (p.running && d < det && !a.chase) { a.chase = true; a.chaseT = 0; if (!g.saidChase) { g.saidChase = true; g.say('…뛰면 안 됐는데! 바보!'); } } // 등을 보이고 뛰었다: 쫓는다
           if (a.chase) { a.chaseT = (a.chaseT || 0) + dt; if (d > det * 1.8 || a.chaseT > 25 || g.inside) a.chase = false; } // 멀어지거나 지치면 포기
           if (a.chase || d < CONFIG.dogThreat - (a.ignoreT > 0 ? 3 : 0)) {
             a.state = 'threat'; a.calm = 0;
@@ -182,7 +182,7 @@ class AnimalSystem {
         if (a.fedDays.length && !this.lonelySaid) { this.lonelySaid = true; }
       } else if (a.kind === 'friend') {
         if (a.state === 'waitBowl' && a.bowl) { to(a.bowl.x, a.bowl.y, 3); if (Math.hypot(a.x - a.bowl.x, a.y - a.bowl.y) < 0.6) { a.bowl = null; a.state = 'follow'; } }
-        else if (g.sleeping) { const b = g.map.base; to(b.x + b.w / 2 + 1.5, b.y + b.d + 1, 3); }
+        else if (g.sleeping && g.campDoor()) { const d = g.campDoor(); to(d.x + 1.5, d.y + 0.5, 3); }
         else if (d > 3) to(p.x - 1.2, p.y + 0.6, d > 8 ? 6.5 : 4); else if (d < 1.5) away(1.5);
         if (a.wag > 0) a.wag -= dt;
         // 위험이 20m 안에 오면 먼저 짖는다
@@ -275,7 +275,7 @@ function drawAnimal(ctx, a, sx, sy, P, game) {
 // ---- 밤의 습격 (2026-12-08): 텐트 주변에 둔 음식 냄새를 맡고 들개가 온다 ----
 // 텐트 안(보관함 아님)·바닥에 둔 음식이 있으면 확률로 습격. 울타리로 둘러쳤거나 밤새 불이 타면 막는다.
 function baseEnclosed(game) {
-  const m = game.map, b = m.base, S = m.colS, R = 13;
+  const m = game.map, b = m.base, S = m.colS, R = 13; if (!b) return false;
   const cx = b.x + b.w / 2, cy = b.y + b.d + 0.6, seen = new Set(), q = [[Math.floor(cx * S), Math.floor(cy * S)]];
   while (q.length) {
     const [x, y] = q.pop(), k = y * m.colW + x;
@@ -287,14 +287,13 @@ function baseEnclosed(game) {
   return true;
 }
 function exposedFood(game) {
-  const b = game.map.base, cx = b.x + b.w / 2, cy = b.y + b.d, out = [];
-  if (b.loot) out.push(b.loot);
+  const b = game.map.base, out = []; if (!b) return out; const cx = b.x + b.w / 2, cy = b.y + b.d;
   for (const d of game.drops) if (Math.hypot(d.x - cx, d.y - cy) < 12) out.push(d.items);
   return out.filter(items => items.some(e => ITEMS[e.id].cat === 'food'));
 }
 function nightRaid(game, ended) {
   const b = game.map.base;
-  if (b.packed || game.day < 2) return null;
+  if (!b || game.day < 2) return null;
   const piles = exposedFood(game); if (!piles.length) return null;
   const chance = ended === 'dogs' ? CONFIG.raidChanceDogs : CONFIG.raidChance;
   if (Math.random() >= chance) return null;
@@ -313,5 +312,5 @@ function nightRaid(game, ended) {
   game.mind.add(-4);
   if (Math.random() < 0.35) { game.hurt(CONFIG.raidBite, '자다가 들개에게 물렸다'); }
   game.raids = (game.raids || 0) + 1;
-  return `밤새 들개들이 텐트를 헤집어 놓았다. 음식 ${eaten}개를 잃었다. 보관함이나 울타리가 있었다면…`;
+  return `밤새 들개들이 캠프 앞을 헤집어 놓았다. 음식 ${eaten}개를 잃었다. 보관함이나 울타리가 있었다면…`;
 }

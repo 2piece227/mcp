@@ -9,18 +9,13 @@ const SP = process.argv[2] || '.';
     const g = game, L = window.__life, out = {}, pl = g.player;
     if (g.intro) g.intro.phase = 'done';
     const hold = id => { const i = g.bag.slots.findIndex(s => s && s.id === id); g.quick[0] = i; g.quickSel = 0; return i; };
-    // 관리동: 낚시 대여함에 늘 채비 2개
-    const office = g.map.buildings.find(b => b.facility === 'campoffice');
-    enterBuilding(g, office); out.roomType = roomTypeOf(office);
-    const rental = g.inside.room.furn.find(f => f.furn === 'rental'); out.rental = JSON.stringify(rental.loot);
-    for (const e of rental.loot) g.bag.add(e.id, e.n); rental.loot = [];
-    exitBuilding(g);
+    g.bag.add('fishkit', 2); // (관리동 대여함은 새 지도에서 빠졌다)
     // 낚싯대 제작
     g.bag.add('wood', 1); const R = __sol.RECIPES.find(r => r.id === 'rod'); __sol.craft(g, R); g.crafting.t = 99;
     for (let i = 0; i < 3; i++) g.update(0.016, { hit: () => false, held: () => false, down: () => false, clicks: [], mouse: { x: 0, y: 0 }, pressed: new Set(), wheel: 0 });
     out.rod = g.bag.count('rod');
     // 데크 끝으로
-    pl.x = 101; pl.y = 171.5; pl.dir = 'south'; hold('rod');
+    pl.x = 100; pl.y = g.map.stream.y(100) - g.map.stream.half - 0.9; pl.dir = 'south'; hold('rod');
     const env = g.envTarget(); out.env = env && env.type;
     out.cast = L.startFishing(g); out.phase = g.fishing && g.fishing.phase;
     g.fishing.t = g.fishing.wait; pl.moving = false; L.fishingUpdate(g, 0.01); out.bite = g.fishing.phase;
@@ -68,7 +63,7 @@ const SP = process.argv[2] || '.';
     // 이정표
     const sign = g.map.props.find(q => q.act === 'read'); out.sign = sign && sign.text.slice(0, 12);
     // 새 건물 방에 들어가 볼 수 있는가 (문에서 방 안 모든 칸으로)
-    out.rooms = ['camper', 'restroom', 'bus', 'kiosk'].map(f => { const b = g.map.buildings.find(b => b.facility === f); enterBuilding(g, b); const ok = g.inside && g.inside.room.type; exitBuilding(g); return f + ':' + ok; });
+    out.rooms = ['cafe', 'restaurant', 'church', 'firestation'].map(f => { const b = g.map.buildings.find(b => b.facility === f); if (b.state === 'shuttered') b.state = 'opened'; enterBuilding(g, b); const ok = g.inside && g.inside.room.type; exitBuilding(g); return f + ':' + ok; });
     // 짓기 목록 두 줄
     const LL = L.buildCardLayout(); out.buildUI = [L.BUILD.length, LL.per, LL.W <= 1900];
     return out;

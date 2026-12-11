@@ -25,31 +25,21 @@ const ROOM_TYPES = {
     ['shelf', '진열대', 1.5, 3, 1.2, 6, 1.8, 'sfac'], ['shelf', '진열대', 4.6, 3, 1.2, 6, 1.8, 'sfac'], ['shelf', '진열대', 7.7, 3, 1.2, 6, 1.8, 'sfac'], ['shelf', '진열대', 10.8, 3, 1.2, 6, 1.8, 'sfac'],
     ['fridge', '냉장 코너', 0.3, 0.2, 5, 0.9, 2, 's'], ['drinkfridge', '음료 냉장고', 6, 0.2, 5, 0.9, 2, 's'], ['backroom', '창고', 13.2, 0.2, 5.5, 2.4, 2.4, 'sfac'],
     ['counter', '계산대', 2, 11.6, 2.4, 1.1, 1, 's'], ['counter', '계산대', 6, 11.6, 2.4, 1.1, 1, 's'], ['cart', '카트 더미', 14.5, 10, 3, 1.4, 1, ''], ['pallet', '나무 팔레트', 14.5, 5, 1.6, 1.2, 0.4, 'b3'] ] },
-  school: { w: 16, h: 10, floor: 'ALLEY', name: '학교 안', furn: [
-    ['locker', '사물함', 0.3, 0.2, 3, 0.7, 2, 's'], ['locker', '사물함', 3.6, 0.2, 3, 0.7, 2, 's'], ['podium', '교탁', 11, 1.6, 1.6, 0.9, 1.1, 's'],
-    ['medcab', '보건실 약장', 13.2, 0.2, 2.4, 0.7, 2, 's'], ['fridge', '급식실 냉장고', 13.6, 6.4, 2, 0.9, 2, 's'],
-    ['desk', '책상', 2, 3.4, 1.2, 0.7, 0.8, 'b1'], ['desk', '책상', 4.4, 3.4, 1.2, 0.7, 0.8, 'b1'], ['desk', '책상', 6.8, 3.4, 1.2, 0.7, 0.8, 'b1'],
-    ['desk', '책상', 2, 5.6, 1.2, 0.7, 0.8, 'b1'], ['desk', '책상', 4.4, 5.6, 1.2, 0.7, 0.8, 'b1'], ['desk', '책상', 6.8, 5.6, 1.2, 0.7, 0.8, 'b1'] ] },
+  cafe: { w: 12, h: 7, floor: 'PLAZA', name: '카페 안', furn: [
+    ['counter', '바 카운터', 0.4, 0.2, 4.4, 1, 1.1, 's'], ['drinkfridge', '쇼케이스 냉장고', 5.2, 0.2, 2.2, 0.8, 1.6, 's'], ['backroom', '원두 창고', 9.6, 0.2, 2, 1, 2, 'sfac'],
+    ['table', '테이블', 1.4, 3.6, 1.6, 1, 0.8, 'b1'], ['table', '테이블', 5.4, 3.6, 1.6, 1, 0.8, 'b1'], ['sofa', '소파', 8.6, 4.8, 3, 1, 0.8, 'b1'], ['chair', '의자', 1.9, 5, 0.6, 0.6, 0.8, 'b1'] ] },
+  restaurant: { w: 12, h: 7, floor: 'ALLEY', name: '식당 안', furn: [
+    ['fridge', '업소용 냉장고', 0.3, 0.2, 1.6, 0.8, 2, 's'], ['sink', '주방 개수대', 2.2, 0.2, 2, 0.7, 1, 's'], ['cupboard', '식재료 선반', 4.5, 0.2, 2.2, 0.7, 1.6, 'sfac'],
+    ['counter', '계산대', 9.4, 4.8, 2.2, 1.1, 1, 's'], ['table', '식탁', 1.2, 3.4, 2, 1.2, 0.8, 'b2'], ['table', '식탁', 4.6, 3.4, 2, 1.2, 0.8, 'b2'], ['chair', '의자', 1.8, 5, 0.6, 0.6, 0.8, 'b1'] ] },
   church: { w: 14, h: 10, floor: 'ALLEY', name: '예배당 안', furn: [
     ['pew', '장의자', 1.5, 4, 4, 0.7, 0.8, 'b2'], ['pew', '장의자', 8.5, 4, 4, 0.7, 0.8, 'b2'], ['pew', '장의자', 1.5, 6.2, 4, 0.7, 0.8, 'b2'], ['pew', '장의자', 8.5, 6.2, 4, 0.7, 0.8, 'b2'],
     ['altar', '강대상', 6, 0.8, 2, 1, 1.1, ''], ['backroom', '창고 선반', 0.3, 0.2, 2.2, 0.9, 2, 's'], ['clothbox', '나눔 옷 상자', 11.4, 0.4, 2, 1.2, 1, 's'], ['desk', '목사실 책상', 11.6, 8.2, 1.8, 0.9, 0.9, 's'] ] },
   office: { w: 14, h: 9, floor: 'PLAZA', name: '사무실 안', furn: [
     ['desk', '책상', 1, 2, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 4, 2, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 1, 5, 1.6, 0.9, 0.9, 's'], ['desk', '책상', 4, 5, 1.6, 0.9, 0.9, 's'],
     ['cabinet', '캐비닛', 9, 0.2, 2.4, 0.7, 2, 's'], ['fridge', '탕비실 냉장고', 12.2, 0.2, 1.4, 0.8, 2, 's'], ['sofa', '응접 소파', 9, 6.8, 3, 1, 0.8, 'b1'] ] },
-  factory: { w: 20, h: 12, floor: 'ASPHALT', name: '공장 안', furn: [
-    ['toolbox', '공구함', 0.3, 0.2, 1.6, 0.8, 1.1, 's'], ['toolbox', '공구함', 2.2, 0.2, 1.6, 0.8, 1.1, 's'], ['locker', '작업복 사물함', 16, 0.2, 3.6, 0.7, 2, 's'],
-    ['crate', '자재 더미', 3, 4, 2.4, 1.6, 1.4, 's'], ['crate', '자재 더미', 8, 4, 2.4, 1.6, 1.4, 's'], ['crate', '자재 더미', 13, 4, 2.4, 1.6, 1.4, 's'],
-    ['machine', '멈춘 기계', 5, 8, 4, 2, 1.8, ''], ['pallet', '나무 팔레트', 12, 8.5, 1.6, 1.2, 0.4, 'b3'], ['pallet', '나무 팔레트', 15, 8.5, 1.6, 1.2, 0.4, 'b3'] ] },
   firestation: { w: 16, h: 10, floor: 'ASPHALT', name: '소방서 안', furn: [
     ['truck', '멈춘 소방차', 1, 1.5, 7, 3.2, 2.2, ''], ['axerack', '도끼 걸이', 10.2, 0.2, 1.6, 0.5, 1.8, 's'], ['locker', '방화복 사물함', 12.2, 0.2, 3.4, 0.7, 2, 's'],
     ['medcab', '구급함', 13.6, 4, 2, 0.8, 1.6, 's'], ['fridge', '대기실 냉장고', 0.3, 7.6, 1.4, 0.9, 2, 's'], ['desk', '상황실 책상', 10, 6.5, 2.2, 1, 0.9, 's'], ['hose', '호스 릴', 3, 7.8, 1.6, 1, 1, ''] ] },
-  campoffice: { col: 2, w: 10, h: 7, floor: 'ALLEY', name: '캠핑장 관리동 안', furn: [
-    ['shelf', '매점 진열대', 1.2, 1.6, 1.2, 3.4, 1.6, 'sfac'], ['counter', '관리 데스크', 6.8, 4.4, 2.4, 1.1, 1, 's'], ['rental', '낚시 대여함', 8.2, 0.2, 1.5, 0.8, 1.4, 's'],
-    ['lostbox', '분실물 상자', 4.2, 0.2, 1.6, 1, 1, 's'], ['woodrack', '장작 선반', 0.3, 5.4, 2.4, 1, 1.2, 's'], ['chair', '의자', 4.4, 3.6, 0.6, 0.6, 0.8, 'b1'] ] },
-  camper: { col: 2, w: 8, h: 4, floor: 'ALLEY', name: '캠핑카 안', furn: [
-    ['bunk', '침상', 0.3, 0.2, 2.6, 1.4, 0.7, ''], ['cupboard', '수납장', 3.2, 0.2, 1.8, 0.6, 1.4, 's'], ['fridge', '작은 냉장고', 5.3, 0.2, 0.9, 0.7, 1.4, 's'], ['glovebox', '운전석 서랍', 6.6, 0.2, 1.1, 0.8, 1, 's'] ] },
-  restroom: { col: 2, w: 8, h: 6, floor: 'PLAZA', name: '공중화장실 안', furn: [
-    ['washcab', '세면대 수납장', 0.3, 0.2, 2.4, 0.7, 1, 's'], ['janitor', '청소도구함', 6.4, 0.2, 1.3, 0.8, 1.8, 's'], ['stallw', '칸막이', 3.2, 0.2, 0.2, 2.6, 2, ''], ['stallw', '칸막이', 5.0, 0.2, 0.2, 2.6, 2, ''] ] },
   bus: { col: 2, w: 12, h: 4, floor: 'ASPHALT', name: '시내버스 안', furn: [
     ['glovebox', '운전석', 0.3, 0.2, 1.2, 1, 1, 's'], ['busrack', '짐칸 선반', 2.4, 0.2, 9, 0.5, 1.8, 's'],
     ['seat', '좌석', 2.4, 1.0, 1.4, 0.6, 0.8, 'b1'], ['seat', '좌석', 4.6, 1.0, 1.4, 0.6, 0.8, 'b1'], ['seat', '좌석', 6.8, 1.0, 1.4, 0.6, 0.8, 'b1'], ['seat', '좌석', 9.0, 1.0, 1.4, 0.6, 0.8, 'b1'] ] },
@@ -85,8 +75,6 @@ const ROOM_TYPES = {
     ['stove', '연탄 아궁이', 0.3, 0.2, 1.2, 0.8, 0.8, ''], ['cupboard', '부뚜막 찬장', 1.7, 0.2, 2, 0.6, 1.4, 's'], ['jarin', '쌀독', 3.9, 0.3, 0.8, 0.7, 0.8, 's'],
     ['wardrobe', '자개장', 6.2, 0.2, 3.4, 0.7, 2, 's'], ['futon', '이불장', 8, 1.4, 1.6, 0.8, 1.6, 's'], ['bedf', '아랫목 이불', 6.6, 3, 2.8, 2.2, 0.3, ''],
     ['table', '앉은뱅이 밥상', 2, 3.4, 1.6, 1, 0.5, 'b1'], ['drawer', '반닫이', 0.3, 5.4, 1.6, 0.8, 1, 's'] ] },
-  greenhouse: { w: 10, h: 6, floor: 'FIELD', name: '비닐하우스 안', furn: [
-    ['seedbox', '씨앗 상자', 0.3, 0.2, 1.4, 0.9, 0.8, 's'], ['crate', '농기구 상자', 8.2, 0.2, 1.5, 1, 1, 's'], ['bed', '모종 틀', 2.6, 2, 5, 1, 0.5, 'b2'] ] },
 };
 // 가구 안 물건 (fac = 그 가게의 물건 표를 1~3번 뽑는다)
 const FURN_LOOT = {
@@ -128,7 +116,7 @@ function roomTypeOf(b) {
   if (b.roomType && ROOM_TYPES[b.roomType]) return b.roomType;
   const k = lootKind(b);
   return { conv: 'store', gas: 'store', shop: 'shop', pharmacy: 'pharmacy', hardware: 'hardware', mart: 'mart', school: 'school', church: 'church',
-    office: 'office', tower: 'office', firestation: 'firestation', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse',
+    office: 'office', tower: 'office', cafe: 'cafe', restaurant: 'restaurant', firestation: 'firestation', industrial: 'factory', factory: 'factory', greenhouse: 'greenhouse',
     campoffice: 'campoffice', camper: 'camper', restroom: 'restroom', bus: 'bus', kiosk: 'shop' }[k] || 'home';
 }
 
@@ -169,11 +157,11 @@ const FURN_COLOR = { toybox: '#c07050', toilet: '#d0d4d0', mailbox: '#7a7e80', r
 
 // 처음 들어갈 때 한마디 (방 구조마다)
 const ROOM_ENTER = {
-  oneroom: ['원룸이다. 문 앞에 택배 상자가 그대로 쌓여 있었다.', '혼자 살던 방. 침대 위에 충전기만 덩그러니.'],
-  banjiha: ['반지하. 곰팡이 냄새가 코를 찌른다.', '창밖으로 사람 발 대신 잡초가 보인다.'],
-  rooftop: ['옥탑방. 문틈으로 바람이 샌다.', '여기서 보면 동네가 다 보였겠지.'],
-  oldhouse: ['연탄 냄새가 아직 배어 있다. 오래 산 집이다.', '벽에 손주 사진이 가득하다.'],
-  home: ['실례합니다… 아무도 없겠지만.', '식탁에 수저가 두 벌 놓여 있다.'],
+  oneroom: ['원룸. 문 앞에 택배 상자가 탑처럼 쌓여 있다.', '혼자 살던 방이다. 나처럼.'],
+  banjiha: ['반지하. 곰팡이 냄새가 코를 찌른다.', '창밖으로 사람 발 대신 잡초가 지나간다.'],
+  rooftop: ['옥탑방. 문틈으로 바람이 샌다.', '여기선 남산 타워가 잘 보였겠다.'],
+  oldhouse: ['연탄 냄새가 아직 배어 있다. 오래 산 집이다.', '벽에 손주 사진이 빼곡하다.'],
+  home: ['실례합니다… 아무도 없겠지만.', '식탁에 수저가 두 벌. 밥 먹다 말았구나.', '현관에 신발이 가지런하다. 나갈 생각이 없었던 것처럼.'],
 };
 
 // ---- 들어가기·나오기 ----
@@ -217,6 +205,7 @@ function interiorOf(game, b, key, type) {
     if (spec.fixed) return { loot: spec.fixed.map(([id, n]) => ({ id, n })), searched: false }; // 늘 그 자리에 있는 물건
     return { loot: rollLoot(spec, b.state, seed), searched: false };
   });
+  if (b.first) { const i = f.findIndex(Boolean); if (i >= 0) f[i].loot.unshift({ id: 'wood', n: 6 }, { id: 'scrap', n: 2 }); } // 첫 집: 작업대·모닥불 몫 (튜토리얼)
   return (R[key] = { f, broken: [] });
 }
 
@@ -229,6 +218,7 @@ function loadRoom(game, b, type, key, at) {
     if (q.breakable) { q.gone = broken; q.hp = 2; setCollision(game.map, q.x, q.y, q.w, q.h, broken ? 0 : 1); }
   });
   const S = game.inside; S.room = room; S.key = key; S.type = type;
+  roomObjCollision(game);
   const pos = at || room.door;
   p.x = pos.x; p.y = pos.y; p.dir = at ? 'south' : 'north';
   game.cam.x = (room.x0 + room.x1) / 2; game.cam.y = (room.y0 + room.y1) / 2 - 0.6; game.fade = 0.9;
@@ -237,7 +227,7 @@ function loadRoom(game, b, type, key, at) {
   if (!b.visitedRooms[key]) {
     b.visitedRooms[key] = true;
     const first = ROOM_ENTER[type], bi = game.map.buildings.indexOf(b);
-    const line = b.state === 'looted' && !S.stack.length ? '…누가 먼저 다녀갔다. 아니, 무언가가.' : b.state === 'flooded' && !S.stack.length ? '물 비린내가 난다. 바닥이 질척하다.' : b.state === 'opened' ? '셔터 안은 시간이 멈춘 것 같다.' : first ? first[(bi + key.length) % first.length] : null;
+    const line = b.state === 'looted' && !S.stack.length ? '엉망이다. 사람이 뒤진 게 아니다. 이빨 자국.' : b.state === 'flooded' && !S.stack.length ? '물 비린내가 난다. 바닥이 질척하다.' : b.state === 'opened' ? '셔터 안은 시간이 멈춘 것 같다.' : first ? first[(bi + key.length) % first.length] : null;
     if (line) game.say(line);
   }
 }
@@ -255,7 +245,7 @@ function useRoomLink(game, prop) {
   const S = game.inside; if (!S) return;
   const t = linkTarget(game, S.b, prop.link);
   if (t.back) return leaveRoom(game);
-  if (t.locked) { SND.play('boop'); game.say(['잠겨 있다. 문 너머로 아무 소리도 없다.', '잠겨 있다. 문 앞에 신문이 쌓여 있다.'][prop.link.slot % 2]); return; }
+  if (t.locked) { SND.play('boop'); game.say(['잠겼다. 문 너머가 조용하다.', '잠겼다. 문 앞에 신문이 누렇게 쌓여 있다.'][prop.link.slot % 2]); return; }
   syncInterior(game);
   S.stack.push({ type: S.type, key: S.key, x: game.player.x, y: prop.iy + 0.3 });
   loadRoom(game, S.b, t.type, t.key);
@@ -311,7 +301,7 @@ function swingAtFurniture(game, tool) {
     bd = d; best = q;
   }
   if (!best) return false;
-  if (!tool || (!isAxe(tool) && tool.id !== 'hammer' && tool.id !== 'saw')) { SND.play('boop'); game.say(tool ? '이걸로는 부수기 어렵다.' : '맨손으로는 무리다. 도끼나 망치가 있으면…'); return true; }
+  if (!tool || (!isAxe(tool) && tool.id !== 'hammer' && tool.id !== 'saw')) { SND.play('boop'); game.say(tool ? '이걸로는 흠집도 안 난다.' : '맨손으로는 무리다.'); if (!tool) game.toast('도끼나 망치를 손에 들면 부술 수 있다.'); return true; }
   best.hp -= toolPower(tool); SND.play('chop'); game.noise(S.out.x, S.out.y, 25); // 부수는 소리는 밖까지 들린다 game.shake = Math.max(game.shake || 0, 0.08);
   wearTool(game, tool);
   if (best.hp <= 0) {

@@ -11,7 +11,7 @@ const SP = process.argv[2] || '.';
   for (const want of ['home', 'store']) {
     const info = await p.evaluate((want) => {
       const m = game.map, pl = game.player;
-      const t = m.buildings.find(b => b.enterable && !b.isBase && roomTypeOf(b) === want); if (t.state === 'shuttered') t.state = 'opened';
+      const t = m.buildings.find(b => b.enterable && roomTypeOf(b) === want); if (t.state === 'shuttered') t.state = 'opened';
       pl.x = t.x + t.w / 2; pl.y = t.y + t.d + 0.6; game.cam.x = pl.x; game.cam.y = pl.y; game._b = t;
       for (const a of game.animals.list) a.x += 500;
       return { kind: t.kind, fac: t.facility, state: t.state };
@@ -46,7 +46,7 @@ const SP = process.argv[2] || '.';
   const sv = await p.evaluate(() => { saveRun(game); const s = storeGet(SAVE_KEY); return s.bld.filter(x => x[4]).length; });
   console.log('saved interiors', sv);
   // 같은 방 틀을 다른 집으로: 가구가 새것인지
-  const other = await p.evaluate(() => { const m = game.map; const t = m.buildings.filter(b => b.enterable && !b.isBase && b.state !== 'shuttered' && roomTypeOf(b) === 'home')[1]; enterBuilding(game, t);
+  const other = await p.evaluate(() => { const m = game.map; const t = m.buildings.filter(b => b.enterable && !b.isBase && b.state !== 'shuttered' && ['home', 'oldhouse'].includes(roomTypeOf(b)))[1]; enterBuilding(game, t);
     const r = game.inside.room.furn.filter(q => q.searchable).map(q => q.searched ? 1 : 0).join(''); const g2 = game.inside.room.furn.filter(q => q.gone).length; exitBuilding(game); return r + ' gone=' + g2; });
   console.log('other home furniture searched flags', other);
   await p.waitForTimeout(1200);

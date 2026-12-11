@@ -7,7 +7,7 @@ function spillLoot(game, t) {
   const o = t.o, items = containerOf(game, t);
   const cx = t.type === 'prop' ? o.x + (o.w || 1) / 2 : t.x, cy = t.type === 'prop' ? o.y + (o.h || 0.6) + 0.55 : t.y + 0.5;
   const list = items.splice(0, items.length);
-  if (!list.length) { game.say(t.type === 'bldg' && o.state === 'looted' ? '누군가 먼저 휩쓸고 갔다.' : pickLine(EMPTY_LINES)); return 0; }
+  if (!list.length) { game.say(t.type === 'bldg' && o.state === 'looted' ? '싹 비어 있다. 사람 손이 아닌 것 같다.' : pickLine(EMPTY_LINES)); return 0; }
   const n = list.length;
   list.forEach((e, i) => {
     const ang = (n === 1 ? 0.5 : i / (n - 1)) * Math.PI * 0.9 + Math.PI * 0.05, r = 0.55 + (i % 2) * 0.35;
@@ -18,7 +18,7 @@ function spillLoot(game, t) {
   SND.play('open');
   return n;
 }
-const EMPTY_LINES = ['텅 비었다.', '아무것도 없네.', '…없다.', '여긴 이미 누가 다녀갔나.'];
+const EMPTY_LINES = ['텅 비었다.', '먼지뿐이다.', '…꽝.', '누가 먼저 챙겨 갔나. 그럴 사람도 없을 텐데.', '영수증 한 장. 그게 다다.'];
 function pickLine(a) { return a[Math.floor(Math.random() * a.length)]; }
 
 // 바닥의 물건 줍기 (한 더미를 통째로)
@@ -41,23 +41,23 @@ function onPickup(game, id, n) {
   if (seen.has(id)) { game.toast(`${it.name}${n > 1 ? ' ×' + n : ''}`); return; }
   seen.add(id);
   const line = FIRST_PICK[id];
-  if (line) game.say(line); else game.toast(`${it.name}${n > 1 ? ' ×' + n : ''} — 처음 보는 물건이다. Tab에서 쓰임을 볼 수 있다.`);
+  if (line) game.say(line); else game.toast(`${it.name}${n > 1 ? ' ×' + n : ''} — 처음 주운 물건. Tab 가방에서 쓰임을 볼 수 있다.`);
 }
 const FIRST_PICK = {
-  wood: '나무다. 몇 개 더 모으면 작업대를 짤 수 있겠다.',
-  scrap: '고철. 나무랑 같이 쓰면 연장이 되겠다.',
-  cloth: '천 쪼가리. 붕대로 쓰자.',
-  canned: '통조림이다. 오늘은 버틸 수 있겠다.',
-  water: '물이다. 아껴 마시자.',
-  bottle: '빈 병. 강물을 떠 와서 끓이면 된다.',
-  ramen: '컵라면… 끓인 물만 있으면.',
-  snack: '과자다. 배는 안 부르겠지만.',
-  battery: '건전지. 손전등에 넣자.',
+  wood: '나무. 뭐든 짜 맞출 수 있겠다.',
+  scrap: '고철. 무겁지만 버리긴 아깝다.',
+  cloth: '깨끗한 천. 상처라도 나면 요긴하겠다.',
+  canned: '통조림. 유통기한은… 보지 말자.',
+  water: '생수다. 뚜껑이 안 따져 있다. 고마워라.',
+  bottle: '빈 병. 물 떠 담기 딱 좋다.',
+  ramen: '컵라면. 뜨거운 물만 있으면 오늘은 잔치다.',
+  snack: '과자. 부스럭 소리가 반갑다.',
+  battery: '건전지. 손전등이 조금 더 버티겠다.',
   potato: '싹 난 감자. 너도 혼자 버티고 있었구나.',
-  rope: '밧줄. 어딘가 쓸 데가 있겠지.',
-  lighter: '라이터다. 불은 곧 살 길이다.',
+  rope: '밧줄. 묶을 일은 생기게 마련이다.',
+  lighter: '라이터. 불이 있으면 밤이 덜 무섭다.',
   axe: '손도끼. 이제 나무를 벨 수 있다.',
-  fishkit: '낚시 채비다. 강에서 써 보자.',
+  fishkit: '낚시 채비. 개천에 뭐라도 살고 있을까.',
 };
 
 // 바닥에 놓인 물건: 그림 + 그림자, 튀어나오는 동안은 포물선

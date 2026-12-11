@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
     g.font = '13px sans-serif';
     const lab = [...m.buildings.filter(b => b.label || (b.facility && b.facility !== 'home')).map(b => ({ t: b.label || ({ conv: '편의점', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', gas: '주유소', industrial: '공장' })[b.facility] || b.facility, x: b.x + b.w / 2, y: b.y + b.d / 2 })), ...m.props.filter(p => p.label && !['노점', '버려진 텐트', '골대'].includes(p.label)).map(p => ({ t: p.label, x: p.x + p.w / 2, y: p.y - 1 }))];
     for (const l of lab) { const w = g.measureText(l.t).width + 6; g.fillStyle = 'rgba(255,255,240,0.85)'; g.fillRect(l.x * k - w / 2, l.y * k - 12, w, 16); g.fillStyle = '#222'; g.fillText(l.t, l.x * k, l.y * k + 1); }
-    g.fillStyle = '#ff0'; g.font = 'bold 16px sans-serif'; g.fillText('★ 시작(텐트)', m.start.x * k, m.start.y * k + 22);
+    g.fillStyle = '#ff0'; g.font = 'bold 16px sans-serif'; g.fillText('★ 시작(연구소)', m.start.x * k, m.start.y * k + 22);
     for (const br of m.bridges) { g.fillStyle = br.blocked ? '#f66' : '#6f6'; g.fillText(br.blocked ? '막힌 다리' : '다리', br.x * k, (br.y1 + 4) * k); }
     for (const t of m.tunnels) { g.fillStyle = '#f66'; g.fillText('터널(막힘)', (t.x + (t.side ? 12 : 0)) * k, (t.y + 6) * k); }
     window.__ov = c.toDataURL();
@@ -23,7 +23,9 @@ const { chromium } = require('playwright');
     return { valid: m.valid, bldgs: m.buildings.length, enter: enter.length, unreach: unreach.map(b => b.kind + '@' + b.x + ',' + b.y), searchProps: m.props.filter(p => p.searchable).length };
   });
   const data = await p.evaluate(() => window.__ov); require('fs').writeFileSync(S + '/fixed_overview.png', Buffer.from(data.split(',')[1], 'base64'));
-  const spots = { base: [72, 152], stairs: [31.5, 52], village: [50, 66], villa: [55, 100], market: [145, 100], road: [150, 126], fence: [112, 80], river: [100, 160] };
+  const spots = await p.evaluate(() => { const m = game.map, f = m.firstHouse, c = b => [b.x + b.w / 2, b.y + b.d + 2]; const o = { start: [m.start.x, m.start.y + 2], spring: [m.spring.x, m.spring.y + 1.5], first: c(f), church: c(m.churchB), tower: c(m.towerB) };
+    const pick = (k) => m.buildings.find(b => b.kind === k); for (const k of ['conv', 'mart', 'office', 'villa', 'cafe', 'subway']) { const b = pick(k); if (b) o[k] = c(b); }
+    o.stream = [150, 207]; o.park = [240, 180]; return o; });
   for (const [n, [x, y]] of Object.entries(spots)) { await p.evaluate(([x, y]) => { game.player.x = x; game.player.y = y; game.cam.x = x; game.cam.y = y - 0.9; game.gameMinutes = 10 * 60; }, [x, y]); await p.waitForTimeout(500); await p.screenshot({ path: `${S}/fx_${n}.png` }); }
   console.log(JSON.stringify(info)); console.log(errs.length ? 'ERRORS ' + errs.slice(0, 5).join(' | ') : 'no errors'); await b.close();
 })();

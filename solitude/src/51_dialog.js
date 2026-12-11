@@ -14,7 +14,7 @@ function dlgPush(game, text, kind) {
 function dlgClear(game) { game.dlg = { cur: null, queue: [] }; }
 
 // 한 줄이 다 찍힌 뒤 머무는 시간: 기다리는 줄이 있으면 짧게
-function dlgHold(d, c) { const n = (c || d.cur).text.length; return (d.queue.length ? 0.7 : DLG.hold) + n * DLG.perChar; }
+function dlgHold(d, c) { const q = c || d.cur, n = q.text.length; return (d.queue.length ? 0.7 : DLG.hold) + n * DLG.perChar + (q.kind === 'guide' ? 2.5 : 0); }
 
 function dlgUpdate(game) {
   const d = game.dlg; if (!d) return;
@@ -63,10 +63,11 @@ function drawDialog(game, g) {
   }
   g.save(); g.globalAlpha = bar && now > end ? Math.max(0.35, 1 - (now - end) / 1.5) : a;
   // 왼쪽 띠: 혼잣말은 밝은 색, 알림은 금색
-  g.fillStyle = info ? UI.accent : 'rgba(230,223,204,0.55)'; g.fillRect(x + 22, y + 26, 3, H - 52);
-  g.fillStyle = UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.textBaseline = 'top';
-  g.fillText(info ? '알림' : '혼잣말', x + 40, y + 22);
-  g.fillStyle = info ? '#ecdcaa' : UI.text; g.font = `400 24px ${UI_FONT_BODY}`;
+  const gd = c.kind === 'guide';
+  g.fillStyle = gd ? '#7fc49a' : info ? UI.accent : 'rgba(230,223,204,0.55)'; g.fillRect(x + 22, y + 26, 3, H - 52);
+  g.fillStyle = gd ? '#7fc49a' : UI.dim; g.font = `400 14px ${UI_FONT_BODY}`; g.textBaseline = 'top';
+  g.fillText(gd ? '안내' : info ? '알림' : '혼잣말', x + 40, y + 22);
+  g.fillStyle = gd ? '#d4ecd9' : info ? '#ecdcaa' : UI.text; g.font = `400 24px ${UI_FONT_BODY}`;
   drawDialogText(g, c.text, x + 40, y + 48, W - 80, 34, shown);
   if (shown >= c.text.length && d.queue.length && Math.sin(now * 8) > 0) { g.fillStyle = UI.accent; g.beginPath(); g.moveTo(x + W - 40, y + H - 30); g.lineTo(x + W - 28, y + H - 30); g.lineTo(x + W - 34, y + H - 22); g.fill(); }
   g.restore();

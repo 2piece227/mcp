@@ -53,9 +53,13 @@ class SolitudeGame {
     this.hint = null; this.hintsShown = new Set();
     this.intro = null; this.tut = null; this.shake = 0;
     if (!loading) {
-      this.say('또 하루가 시작됐다.'); this.showHint('start');
+      this.say('…아침이다.'); this.showHint('start');
     }
     if (!loading && this.introEnabled && this.map.lab) introStart(this);
+    else if (!loading && this.map.firstHouse) { // 튜토리얼을 건너뛴 시작(개발·시험용 시드): 첫 집이 캠프, 그 현관 앞에서
+      this.moveBase(this.map.firstHouse, true); const d = this.campDoor();
+      this.player.x = d.x; this.player.y = d.y + 0.6; this.cam.x = this.player.x; this.cam.y = this.player.y - 0.9;
+    }
   }
 
   showHint(key) {
@@ -64,7 +68,10 @@ class SolitudeGame {
   }
 
   absHours() { return (this.day - 1) * 24 + this.gameMinutes / 60 - CONFIG.dayStartHour; }
-  inBaseArea(x, y, margin) { const b = this.map.base; if (!b || b.packed || b.owned === false) return false; return Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.d)) <= baseRadius(this) + (margin ? 2 : 0); }
+  camp() { return this.map.base || null; }
+  campDoor() { const b = this.map.base; return b ? { x: b.x + b.w / 2, y: b.y + b.d + 0.6 } : null; }
+  inCampHouse() { return !!this.inside && !!this.map.base && this.inside.b === this.map.base; }
+  inBaseArea(x, y, margin) { const d = this.campDoor(); if (!d) return false; if (this.inCampHouse()) return true; return Math.hypot(x - d.x, y - d.y) <= baseRadius(this) + (margin ? 2 : 0); }
   isDarkOutside() { return !!this.lightInfo && this.lightInfo.dark > 0.6 && !this.lantern.on && !this.sleeping && !this.inBaseArea(this.player.x, this.player.y); }
 
   // 자정: 시간이 멈추고 내일의 징조 3장
@@ -102,9 +109,9 @@ class SolitudeGame {
     if (this.today === 'dogs') this.spawnDogDisaster();
     const st = this.mind.stage();
     if (raid) this.say(raid);
-    else if (lost > 0) this.say('밤새 쥐들이 식량을 갉아먹었다.');
-    else if (skipped) this.say('밤을 새웠다. 다리가 무겁다.');
-    else this.say(st === 'low' || st === 'verylow' ? '일어나야 할 이유를 하나만 찾자.' : '또 하루가 시작됐다.');
+    else if (lost > 0) this.say('쥐똥. 그리고 반쯤 빈 봉지. …밤새 손님이 왔었다.');
+    else if (skipped) this.say('한숨도 못 잤다. 머리가 웅웅 울린다.');
+    else this.say(st === 'low' || st === 'verylow' ? '일어나야 할 이유를 하나만 찾자. 하나만.' : MORNING_LINES[this.day % MORNING_LINES.length]);
     saveRun(this);
   }
 
@@ -120,7 +127,7 @@ class SolitudeGame {
   hurt(n, why) {
     this.stats.hp = Math.max(0, this.stats.hp - n); this.status.wound = Math.max(this.status.wound, 24);
     SND.play('hurt'); this.hitFlash = 0.4; this.toast(why);
-    if (!this.saidWound) { this.saidWound = true; this.say(this.mind.stage() === 'low' || this.mind.stage() === 'verylow' ? '아픈데, 아픈 것 같지가 않다.' : '윽, 조심했어야 했는데.'); }
+    if (!this.saidWound) { this.saidWound = true; this.say(this.mind.stage() === 'low' || this.mind.stage() === 'verylow' ? '아픈데, 아픈 것 같지가 않다.' : '윽. 바보같이.'); }
   }
   noise(x, y, r) { this.noiseAt = { x, y }; for (const a of this.animals.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - x, a.y - y) < r && a.state === 'wander') { a.tx = x; a.ty = y; a.wanderT = 6; a.pause = false; } }
   nearbyTrees(r) {
@@ -135,7 +142,7 @@ class SolitudeGame {
     for (const o of this.objects) if (torchLit(this, o)) out.push({ x: o.x, y: o.y, r: 5 });
     return out;
   }
-  nearObject(kind, r) { return this.objects.find(o => o.kind === kind && Math.hypot(o.x - this.player.x, o.y - this.player.y) < r); }
+  nearObject(kind, r) { return this.objects.find(o => o.kind === kind && objHere(this, o) && Math.hypot(o.x - this.player.x, o.y - this.player.y) < r); }
   openStorage(o) { this.ui.container = { target: { type: 'obj', o, x: o.x, y: o.y }, items: o.items, title: '보관함', sub: '쥐로부터 안전하다', first: false }; this.ui.open = 'container'; SND.play('open'); }
   // 강가: 빈 병으로 더러운 물을 뜬다 / 밤하늘: 불 꺼진 열린 곳에서 별 보기
   envTarget() {
@@ -161,12 +168,15 @@ class SolitudeGame {
     this.toast(`멀리서 개 짖는 소리. 들개 무리가 ${reg.name} 쪽을 돌아다닌다.`);
   }
   // 캠프 옮기기 (13장): 이전 캠프에 놓은 것은 그 자리에 남는다
-  moveBase(b) {
-    const old = this.map.base; old.isBase = false;
+  moveBase(b, quiet) {
+    const old = this.map.base; if (old) old.isBase = false;
     b.isBase = true; this.map.base = b;
     if (!b.state || b.state === 'shuttered') b.state = 'opened';
-    const f = this.animals.friend(); if (f) { f.x = b.x + b.w / 2 + 1.5; f.y = b.y + b.d + 1; }
-    this.say('오늘부터 여기서 지내자.'); this.ui.open = null;
+    const f = this.animals.friend(); if (f && !this.inside) { f.x = b.x + b.w / 2 + 1.5; f.y = b.y + b.d + 1; }
+    if (quiet) return;
+    SND.play('craft'); this.ui.open = null;
+    this.say(old ? '이사다. 전에 지은 건 거기 두고 왔다. 누가 쓰겠지. …아니겠지.' : '오늘부터 여기가 내 집이다. 실례 좀 할게요.');
+    this.showHint('camp');
   }
   say(text) { this.speech = { text, t0: this.realTime }; dlgPush(this, text, 'say'); }
 
@@ -188,7 +198,7 @@ class SolitudeGame {
   takeFromContainer(i) {
     const c = this.ui.container, e = c.items[i]; if (!e) return;
     const k = this.bag.add(e.id, e.n);
-    if (k === 0) { this.say('더 들 수 없다.'); return; }
+    if (k === 0) { this.say('가방이 터지겠다.'); return; }
     onPickup(this, e.id, k);
     e.n -= k; if (e.n <= 0) c.items.splice(i, 1); SND.play('pickup');
   }
@@ -205,9 +215,9 @@ class SolitudeGame {
     else if (t.type === 'prop') title = { car: '멈춘 차', clothesbin: '헌옷수거함', recyclebin: '분리수거함' }[t.o.kind] || t.o.label || '물건';
     else {
       const b = t.o;
-      title = b.isBase ? (b.owned === false ? '버려진 텐트' : '내 텐트') : b.facility === 'conv' ? `편의점 ${b.brand}` : FACILITY_NAME[b.facility] || BUILDING_NAME[b.kind] || '건물';
+      title = b.facility === 'conv' ? `편의점 ${b.brand}` : FACILITY_NAME[b.facility] || BUILDING_NAME[b.kind] || '건물';
       sub = { intact: '멀쩡하다', looted: '털린 듯하다', flooded: '물에 잠겼었다', shuttered: '셔터를 열었다' }[b.state] || null;
-      if (b.state === 'looted' && !b.searched && !this.saidLooted) { this.saidLooted = true; this.say('쥐들이 나보다 빨랐다.'); }
+      if (b.state === 'looted' && !b.searched && !this.saidLooted) { this.saidLooted = true; this.say('쥐들이 나보다 부지런했다.'); }
     }
     this.ui.container = { target: t, items, title, sub, first: !t.o.searched, emptyText: t.type === 'bldg' && t.o.state === 'looted' ? '누군가… 아니, 무언가 먼저 휩쓸고 갔다.' : null };
     t.o.searched = true;
@@ -218,14 +228,14 @@ class SolitudeGame {
     this.ui.open = null; this.sleeping = { t: 0, waitCard: false }; SND.play('sleep');
     const p = this.player; p.moving = false;
     const got = Object.entries(this.collected).filter(([id]) => ['water', 'canned', 'ramen', 'rice', 'snack'].includes(id)).map(([id, n]) => `${ITEMS[id].name} ${n}`);
-    this.say(got.length ? `오늘은 ${got.slice(0, 2).join(', ')}. 나쁘지 않다.` : '내일도 무사히 일어나자.');
+    this.say(got.length ? `오늘 수확은 ${got.slice(0, 2).join(', ')}. 나쁘지 않았다.` : '오늘은 빈손. 내일은 다르겠지.');
   }
   finishSleep() {
     const hours = ((24 + CONFIG.dayStartHour) * 60 - this.gameMinutes) / 60; // 다음 날 06:00까지
     this.decay(hours, true);
     // 집 안 침대든 내가 만든 잠자리든, 잔 곳 가까이에 있으면 푹 잔다
     const p = this.player, nearMe = (o) => Math.hypot(o.x - p.x, o.y - p.y) < 4 || this.inBaseArea(o.x, o.y);
-    const bed = !!this.inside || this.objects.some(o => o.kind === 'bed' && nearMe(o));
+    const bed = !!this.inside || this.objects.some(o => o.kind === 'bed' && objHere(this, o) && nearMe(o));
     if (this.stats.hunger >= 30 && this.stats.thirst >= 30) this.stats.hp = Math.min(100, this.stats.hp + (bed ? CONFIG.sleepHeal : CONFIG.sleepHealNoBed));
     if (this.status.infect === 'treated') this.status.infect = false;
     if (bed || this.objects.some(o => o.kind === 'campfire' && o.lit && nearMe(o))) this.status.flu = 0;
@@ -257,10 +267,10 @@ class SolitudeGame {
     const coldAir = this.today === 'cold' || (season === 2 && (hr >= 18 || hr < 9)) || wet;
     if (coldAir && !warm) st.coldH += h * (this.today === 'cold' ? 1.6 : 1); else st.coldH = Math.max(0, st.coldH - h * 2);
     st.cold = st.coldH > 1;
-    if (st.cold) { this.stats.hp -= CONFIG.coldHp * h; if (st.coldH > (st.vitamin > 0 ? 9 : 4) && !st.flu) { st.flu = 24; this.toast('감기에 걸린 것 같다.'); } if (!this.saidCold) { this.saidCold = true; this.say(this.mind.stage() === 'low' ? '누가 옆에 있으면 조금은 덜 추웠을 텐데.' : '손끝이 얼얼하다.'); } }
+    if (st.cold) { this.stats.hp -= CONFIG.coldHp * h; if (st.coldH > (st.vitamin > 0 ? 9 : 4) && !st.flu) { st.flu = 24; this.toast('감기에 걸린 것 같다.'); } if (!this.saidCold) { this.saidCold = true; this.say(this.mind.stage() === 'low' ? '누가 옆에 있으면 조금은 덜 추웠을 텐데.' : '손끝이 얼얼하다. 입김이 하얗다.'); } }
     const heatAir = (this.today === 'heat' && hr >= 11 && hr < 16) || (season === 0 && hr >= 12 && hr < 15 && this.today !== 'rain');
     st.hot = heatAir && p.moving && !inBase;
-    if (st.hot && !this.saidHot) { this.saidHot = true; this.say(this.mind.stage() === 'low' ? '매미 소리만 시끄럽다. 사람 소리는 하나도 없는데.' : '숨이 턱턱 막힌다.'); }
+    if (st.hot && !this.saidHot) { this.saidHot = true; this.say(this.mind.stage() === 'low' ? '매미 소리만 시끄럽다. 사람 소리는 하나도 없는데.' : '아스팔트가 끓는다. 그늘이 필요해.'); }
     if (st.hot) this.stats.thirst = Math.max(0, this.stats.thirst - CONFIG.thirstAwake * 0.5 * h);
     if (st.flu > 0) st.flu = Math.max(0, st.flu - h * (warm ? 2 : 0.5));
     if (st.wound > 0) { this.stats.hp -= CONFIG.woundHp * h; st.wound -= h; if (st.wound <= 0) { st.wound = 0; if (st.clean) { st.clean = false; this.toast('상처가 아물었다.'); } else { st.infect = true; this.toast('상처가 덧났다.'); } } }
@@ -356,7 +366,7 @@ class SolitudeGame {
       const anyKey = inp.pressed.size > 0 || inp.clicks.length > 0;
       if ((sg.t > 1 && anyKey) || this.gameMinutes >= 24 * 60 && this.cardsDay !== this.day || this.lightInfo && this.lightInfo.dark < 0.5) { this.stargazing = null; }
       const near = this.animals.list.find(a => a.kind === 'pack' && !a.gone && Math.hypot(a.x - this.player.x, a.y - this.player.y) < 10);
-      if (near) { this.stargazing = null; this.say('…뭔가 다가온다.'); }
+      if (near) { this.stargazing = null; this.say('…발소리. 네 발이다.'); }
       if (this.gameMinutes >= 24 * 60 && this.cardsDay !== this.day) { this.gameMinutes = 24 * 60; this.openCards(); }
       inp.endFrame(); return;
     }
@@ -370,7 +380,7 @@ class SolitudeGame {
     this.zoomPick = zl[zi];
     // 계단에서는 카메라가 물러나 아래 동네가 내려다보인다 (천천히 바뀐다)
     const stairNow = !this.inside && onStairs(this.map, this.player.x, this.player.y);
-    if (stairNow && stairNow.main && !this.saidStairs) { this.saidStairs = true; this.say('동네가 한눈에 내려다보인다. …불 켜진 창이 하나도 없다.'); }
+    if (stairNow && stairNow.main && !this.saidStairs) { this.saidStairs = true; this.say('동네가 한눈에 보인다. 불 켜진 창이… 하나도 없다.'); }
     const wantZoom = this.onTower ? 0.3 : stairNow ? Math.min(this.zoomPick, 0.625) : this.zoomPick;
     this.cam.zoom = Math.abs(this.cam.zoom - wantZoom) < 0.004 ? wantZoom : lerp(this.cam.zoom, wantZoom, 1 - Math.exp(-dt * 2.4));
     this.stairLook = lerp(this.stairLook || 0, stairNow ? 5 : 0, 1 - Math.exp(-dt * 2));
@@ -404,29 +414,29 @@ class SolitudeGame {
       const L = TRACE_LINES[pr.kind]; if (L) this.say(L[(n - 1) % L.length]);
     }
     // 막힌 터널과 다리 앞에서 (도시 밖으로 나갈 수 없는 이유)
-    if (!this.saidTunnel && this.map.tunnels.some(t => Math.hypot(t.x - this.player.x, t.y - this.player.y) < 12)) { this.saidTunnel = true; this.say('여기로는 나갈 수 없다.'); }
-    if (!this.saidBridge && this.map.bridges.some(b => b.blocked && Math.abs(b.x - this.player.x) < 8 && Math.abs((b.y0 + b.y1) / 2 - this.player.y) < 20)) { this.saidBridge = true; this.say('불탄 차들로 완전히 막혀 있다.'); }
+    if (!this.saidTunnel && this.map.tunnels.some(t => Math.hypot(t.x - this.player.x, t.y - this.player.y) < 12)) { this.saidTunnel = true; this.say('막혔다. 도시 밖으로는 못 나간다.'); }
+    if (!this.saidBridge && this.map.bridges.some(b => b.blocked && Math.abs(b.x - this.player.x) < 8 && Math.abs((b.y0 + b.y1) / 2 - this.player.y) < 20)) { this.saidBridge = true; this.say('다리 위가 불탄 차로 꽉 찼다. 다들 저기로 도망치려 했구나.'); }
     // 첫날 안내: 해 질 녘에 캠프로
     const hr = this.hour();
-    if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say('해가 진다. 잘 곳을 찾아야 한다.'); }
+    if (hr >= 17.5 && hr < 24 && !this.hintsShown.has('dusk')) { this.showHint('dusk'); if (!this.inBaseArea(this.player.x, this.player.y)) this.say(this.camp() ? '해가 진다. 캠프로 돌아가자.' : '해가 진다. 문 잠기는 데가 필요해.'); }
     if (this.day === 1 && hr >= 8 && !this.hintsShown.has('search')) this.showHint('search');
 
     // 랜턴 (F): 건전지 1개로 16게임시간
-    if (inp.hit('KeyF') && !this.lantern.have) this.say('손전등이 없다.');
+    if (inp.hit('KeyF') && !this.lantern.have) this.say('주머니가 비었다. 불빛이 없다.');
     else if (inp.hit('KeyF')) {
       SND.play('lantern');
       if (this.lantern.on) this.lantern.on = false;
       else if (this.lantern.charge > 0 || this.lantern.spare > 0) this.lantern.on = true;
-      else this.say('건전지가 없다.');
+      else this.say('딸깍. …건전지가 죽었다.');
     }
     // 밝을 때 바깥에서는 손전등을 저절로 끈다 (건전지를 아끼게). 처음 한 번은 혼잣말로 알려 준다
     if (this.lantern.on && !this.inside && !inLab(this) && this.lightInfo && this.lightInfo.dark < 0.25) {
       this.lantern.on = false; SND.play('lantern');
-      if (!this.saidLanternDay) { this.saidLanternDay = true; this.say('밝을 땐 꺼 두자. 건전지가 아깝다. (F: 손전등)'); }
+      if (!this.saidLanternDay) { this.saidLanternDay = true; this.say('밝은데 켜 둘 건 없지. 건전지는 귀하다.'); }
     }
     if (this.lantern.on) {
       this.lantern.charge -= gh;
-      if (this.lantern.charge < CONFIG.lanternHours * 0.1 && !this.saidBattery) { this.saidBattery = true; this.say('불빛이 깜빡인다. 건전지가 얼마 안 남았어.'); }
+      if (this.lantern.charge < CONFIG.lanternHours * 0.1 && !this.saidBattery) { this.saidBattery = true; this.say('불빛이 깜빡인다. 조금만 더 버텨 줘.'); }
       if (this.lantern.charge <= 0) {
         if (this.lantern.spare > 0) { this.lantern.spare--; this.lantern.charge = CONFIG.lanternHours; this.saidBattery = false; }
         else { this.lantern.charge = 0; this.lantern.on = false; }
@@ -451,7 +461,7 @@ class SolitudeGame {
     for (const c of inp.clicks) if (c.button === 0 && !this.build && !buildUsed && !this.ui.open && !c.ui && this.swingCool <= 0) {
       { const qs = this.quick[this.quickSel], it = qs != null && this.bag.slots[qs] && ITEMS[this.bag.slots[qs].id];
         if (it && it.cat !== 'tool' && it.use) { useItem(this, qs); this.swingCool = 0.35; continue; } } // 손에 든 게 먹을 것·약이면 바로 쓴다
-      if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 무겁다.'); break; }
+      if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 안 올라간다.'); break; }
       this.swingCool = 0.45; this.swingFx = 0.15; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
       const tool = this.toolInHand();
       const hitAnimal = this.animals.swing();
@@ -493,9 +503,9 @@ class SolitudeGame {
         this.search.t += dt;
         if (this.search.t >= this.search.dur) {
           const t = this.search.target; this.search = null;
-          if (t.type === 'bldg' && t.o.state === 'shuttered') { t.o.state = 'opened'; this.noise(p.x, p.y, 35); SND.play('slam'); this.say('…소리가 너무 컸다.'); }
-          if (t.type === 'bldg' && !t.o.isBase && this.map.rooms) enterBuilding(this, t.o);
-          else if (t.type === 'prop' || (t.type === 'bldg' && !t.o.isBase)) { t.o.searched = true; spillLoot(this, t); }
+          if (t.type === 'bldg' && t.o.state === 'shuttered') { t.o.state = 'opened'; this.noise(p.x, p.y, 35); SND.play('slam'); this.say('…쾅. 너무 컸다. 누가 들었을까.'); }
+          if (t.type === 'bldg' && this.map.rooms) enterBuilding(this, t.o);
+          else if (t.type === 'prop' || t.type === 'bldg') { t.o.searched = true; spillLoot(this, t); }
           else this.openContainer(t);
         }
       }
@@ -520,22 +530,21 @@ class SolitudeGame {
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'read') this.say(this.target.o.text);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomexit') leaveRoom(this);
       else if (this.target && this.target.type === 'prop' && this.target.o.act === 'roomlink') useRoomLink(this, this.target.o);
-      else if (this.target && this.target.type === 'prop' && this.target.o.act === 'pitch') pitchTent(this, this.target.o);
       else if (this.target && this.target.type === 'prop' && this.target.o.act) introAct(this, this.target.o);
       else if (this.dogTarget && !this.search) this.animals.interact(this.dogTarget);
       else if (!this.search && this.target) {
         const t = this.target, label = interactLabel(this, t);
         if (t.type === 'obj') useObject(this, t.o);
-        else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('빈 병이 있어야 한다.'); }
-        else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '이 도시에서 별이 이렇게 많이 보일 줄은 몰랐다.'); }
+        else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('맨손으론 못 뜬다. 병이 필요해.'); }
+        else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '서울에서 은하수를 보다니. 아니, 하나시였지.'); }
         else if (t.type === 'drop') pickDrop(this, t.o);
         else if (t.type === 'cat') feedCat(this, t.o);
-        else if (t.type === 'prop' && t.o.searched && !t.o.act) this.say('이미 다 뒤졌다.');
+        else if (t.type === 'prop' && t.o.searched && !t.o.act) this.say('여긴 이미 털었다.');
         else if (label === '잠자기') this.sleep();
-        else if (label.startsWith('침대')) this.say('아직 잘 시간이 아니다.');
-        else if (t.type === 'bldg' && t.o.isBase && (!t.o.searched || t.o.owned === false)) { this.openContainer(t); if (t.o.owned !== false) this.showHint('tent'); }
-        else if (label.startsWith('셔터가')) this.say('셔터가 내려져 있다. 쇠파이프나 망치가 있으면…');
-        else if (label.startsWith('들어가기')) enterBuilding(this, t.o);
+        else if (label === '여기를 캠프로 삼기') { if (this.camp() && !this.ui.confirmCamp) { this.ui.confirmCamp = this.realTime; { this.say('여기로 옮길까…'); this.toast('캠프를 이 집으로 옮기려면 한 번 더 E.'); }; } else { this.ui.confirmCamp = null; this.moveBase(this.inside.b); } }
+        else if (label.startsWith('침대')) this.say('아직 해가 있다. 눕기엔 아깝다.');
+        else if (label.startsWith('셔터가')) { this.say('셔터가 내려져 있다. 꿈쩍도 안 한다.'); this.toast('쇠파이프나 망치가 있으면 셔터를 비틀어 열 수 있다.'); }
+        else if (label.startsWith('들어가기') || label === '캠프로 들어가기') enterBuilding(this, t.o);
         else {
           let dur = searchDuration(t);
           if (t.type === 'bldg' && t.o.state === 'shuttered') dur = this.shutterTool() === 'hammer' ? CONFIG.shutterHammer : CONFIG.shutterPipe;
@@ -572,7 +581,7 @@ class SolitudeGame {
       if (first || this.realTime - this.hud.lastBannerAt >= CONFIG.bannerMinGap) {
         this.hud.showBanner(place.name, place.key === 'river' ? '' : '인구 0명', this.realTime);
       }
-      if (place.key !== 'river' && !this.visitedDongs.has(place.key)) { if (this.visitedDongs.size) this.say('여기까지 와본 건 처음이다.'); this.visitedDongs.add(place.key); }
+      if (place.key !== 'river' && !this.visitedDongs.has(place.key)) { if (this.visitedDongs.size) this.say(PLACE_FIRST[place.key] || '처음 와 보는 동네다.'); this.visitedDongs.add(place.key); }
     }
     inp.endFrame();
   }
@@ -584,15 +593,16 @@ class SolitudeGame {
     const extras = this.drops.map(d => ({ y: d.y - 0.2, h: 0.2, draw: (ctx, sx, sy, P) => drawLootDrop(ctx, d, sx, sy, P, this) }));
     for (const d of this.animals.drawables()) extras.push(d);
     for (const d of wildDrawables(this)) extras.push(d);
-    for (const o of this.objects) extras.push({ y: o.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawObject(ctx, o, sx, sy, P, this) });
+    for (const o of this.objects) if (objHere(this, o)) extras.push({ y: o.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawObject(ctx, o, sx, sy, P, this) });
     // 아래 고정 띠가 화면 아래를 가리므로, 남은 화면 가운데에 캐릭터가 오게 살짝 내려 본다
     const barOff = uiStyle(this) === 'bar' && !(this.intro && this.intro.phase === 'title') ? (BOTTOM_BAR_H / 2) * (CONFIG.viewH / 1080) / (CONFIG.ppm * this.cam.zoom) : 0;
+    this.map.showBaseR = !!this.build && !this.inside;
     const view = this.renderer.draw(g, barOff ? { ...this.cam, y: this.cam.y + barOff } : this.cam, this.player, extras);
     const lights = [];
     if (this.lantern.on) lights.push({ x: this.player.x, y: this.player.y - 0.9, r: CONFIG.lanternRadius * this.weather.lightMul(this.today), flicker: this.lantern.charge < CONFIG.lanternHours * 0.1 });
-    if (!this.map.base.packed && this.map.base.owned !== false) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d - 0.4, r: 2.6, flicker: true }); } // 캠프 촛불
+    if (this.map.base && !this.inside) { const b = this.map.base; lights.push({ x: b.x + b.w / 2 + 0.9, y: b.y + b.d + 0.2, r: 2.6, flicker: true }); } // 캠프 현관 촛불
     for (const o of this.objects) if (torchLit(this, o)) lights.push({ x: o.x, y: o.y - 1.9, r: 4.5, flicker: true });
-    for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
+    for (const o of this.objects) if (o.kind === 'campfire' && o.lit && o.fuel > 0 && objHere(this, o)) lights.push({ x: o.x, y: o.y - 0.4, r: CONFIG.fireRadius, flicker: true });
     if (this.status.candle > 0) lights.push({ x: this.player.x + 0.3, y: this.player.y - 1, r: 2.4, flicker: true });
     if (this.status.torch > 0) lights.push({ x: this.player.x + 0.4, y: this.player.y - 1.2, r: CONFIG.torchRadius, flicker: true });
     introLights(this, lights);
@@ -624,6 +634,8 @@ class SolitudeGame {
 
 // 개발용: 브라우저 콘솔에서 game.debugMind = true 로 정신력 값 보기
 let VINE_LEVEL = 0; // 날이 갈수록 벽의 덩굴이 짙어진다
+const MORNING_LINES = ['…아침이다. 살아 있다.', '새소리. 그거 하나는 여전하네.', '눈 떴다. 오늘 할 일부터.', '아침 공기가 차다. 정신이 든다.', '또 아침. 다행이다, 아마도.'];
+const PLACE_FIRST = { bital: '비탈길에 집들이 다닥다닥. 다들 이 계단을 매일 오르내렸겠지.', villachon: '빌라촌. 베란다마다 빨래가 그대로 걸려 있다.', sijang: '시장이다. 천막 아래 좌판이 그대로다. 냄새는… 상상에 맡기자.', jungang: '중앙대로. 차선이 이렇게 넓었나. 차가 없으니 바다 같다.', gaecheon: '물소리. 개천이 아직 흐른다.', gongwon: '공원. 그네가 바람에 혼자 흔들린다.', haneulsan: '산 냄새. 저 위가 내가 나온 곳이다.' };
 const TRACE_LINES = {
   trace_table: ['식탁 위에 숟가락이 그대로 놓여 있다.', '이 집 사람들은 저녁을 먹다 말았구나.'],
   trace_laundry: ['빨래가 그대로 걸려 있다. 바랬다.', '누군가 걷으러 올 줄 알았겠지.'],
@@ -635,13 +647,13 @@ const HINTS = {
   dogs: '들개가 노려본다. 뛰면 등을 보이게 되고 — 끝까지 쫓아온다. 마주 본 채 천천히 물러나면 물러선다. 다가오면 휘둘러 쫓아낸다.',
   axe: '도끼를 숫자키로 손에 들고 나무 앞에서 왼쪽 클릭 = 찍기. 손도끼는 닳는다. 찍는 소리는 들개를 부른다.',
   axecraft: '맨손으로는 하루 한 번 가지만 꺾인다. 나무 2 + 고철 2로 손도끼를 만들 수 있다 (Tab → 제작). 소방서에는 부러지지 않는 소방도끼가 있다는데…',
-  start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 랜턴 · Q 혼잣말 · 지도의 집 모양 = 내 텐트',
-  tent: '텐트는 걷어서 들고 다닐 수 있다. 말뚝이 박힌 텐트 자리(M 지도의 ▲)에서만 다시 칠 수 있다.',
+  start: 'WASD 이동 · Shift 달리기 · E 뒤지기 · Tab 가방 · B 짓기 · F 손전등 · Q 혼잣말 · M 지도 (집 모양 = 내 캠프)',
+  camp: '캠프: 이 집 안과 현관에서 14m 안에서만 지을 수 있다(B). 집 안에는 작업대·보관함·잠자리 같은 것을, 밖에는 울타리·모닥불·텃밭을. 다른 집 침대에서 E로 캠프를 옮길 수 있다.',
   inside: '가구마다 다가가 E로 뒤진다. 도끼·망치로 낡은 가구를 부수면 나무가 나온다. 문간으로 걸어 나가면 밖.',
-  build: '밖이라면 어디서든 지을 수 있다. 울타리·문·횃대로 지낼 곳을 지키자. 큰 것은 작업대 곁에서.',
-  search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 12칸.',
-  dusk: '자정이 되면 어디에 있든 내일의 징조 세 장 중 하나를 고른다. 21시부터 텐트나 집 안 침대에서 E로 잔다. 텐트에 그냥 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
+  build: '캠프 집 안이나 현관 앞 점선 원 안에 지을 수 있다. 울타리·문·횃대로 캠프를 지키자. 큰 것은 작업대가 있어야 만든다.',
+  search: '한 번 뒤진 곳은 다시 채워지지 않는다. 가방은 20칸, 배낭을 메면 더 늘어난다.',
+  dusk: '자정이 되면 어디에 있든 내일의 징조 세 장 중 하나를 고른다. 21시부터 침대에서 E로 잔다. 캠프 밖에 둔 음식은 밤에 들개를 부른다 — 보관함·울타리·횃대로 지키자.',
 };
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
-const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '텐트' };
+const FACILITY_NAME = { gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '캠프' };
 const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교', tent: '텐트', church: '교회', greenhouse: '비닐하우스', office: '관리사무소' };

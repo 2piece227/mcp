@@ -109,13 +109,13 @@ function useObject(game, o) {
       return;
     case 'pot': case 'plot':
       if (!o.crop) {
-        if (held && (held.id === 'potato' || held.id === 'seed')) { const type = held.id === 'potato' ? 'potato' : 'tomato'; game.bag.take(hi, 1); o.crop = { type, stage: 0, wateredDay: -1, dry: 0, planted: game.day }; game.toast(`${CROPS[type].name}을(를) 심었다.`); if (!game.saidPlant) { game.saidPlant = true; game.say('잘 자라라.'); } }
+        if (held && (held.id === 'potato' || held.id === 'seed')) { const type = held.id === 'potato' ? 'potato' : 'tomato'; game.bag.take(hi, 1); o.crop = { type, stage: 0, wateredDay: -1, dry: 0, planted: game.day }; game.toast(`${CROPS[type].name}을(를) 심었다.`); if (!game.saidPlant) { game.saidPlant = true; game.say('잘 자라라. 나도 잘 버틸게.'); } }
         return;
       }
       if (o.crop.dead) { o.crop = null; return; }
       if (o.crop.stage >= CROPS[o.crop.type].days) { // 수확
         const [id, n] = CROPS[o.crop.type].yield; game.bag.add(id, n); o.crop = null;
-        if (!game.firstHarvest) { game.firstHarvest = game.day; game.mind.add(CONFIG.mindFirstHarvest); game.say('내가 키운 거다. 나 말고도 살아 있는 게 생겼다.'); game.zoomPulse = 1.5; }
+        if (!game.firstHarvest) { game.firstHarvest = game.day; game.mind.add(CONFIG.mindFirstHarvest); game.say('내가 키운 거다. 이 도시에 살아 있는 게 하나 늘었다.'); game.zoomPulse = 1.5; }
         else game.toast('수확했다.');
         return;
       }

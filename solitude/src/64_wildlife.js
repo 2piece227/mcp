@@ -87,7 +87,7 @@ function feedCat(game, c) {
   game.bag.takeId(s.id, 1); c.state = 'fed'; c.t = 0;
   game.mind.add(4); SND.play('pickup');
   const fed = game.catsFed = (game.catsFed || 0) + 1;
-  game.say(fed === 1 ? '…천천히 먹어. 아무도 안 뺏어 가.' : fed < 4 ? '또 왔구나.' : '이 동네엔 너랑 나밖에 없나 보다.');
+  game.say(fed === 1 ? '…천천히 먹어. 아무도 안 뺏어 가.' : fed < 4 ? '또 왔구나. 기다렸어.' : '이 동네엔 너랑 나밖에 없나 보다.');
 }
 
 // 집 안의 쥐: 들어서면 한두 마리가 벽을 따라 달아난다
@@ -118,7 +118,7 @@ function passersUpdate(game, W, dt) {
     for (let i = 0; i < 3; i++) { const a = new Animal('pack', x0 - dir * i * 1.6, y + (i % 2) * 0.9); a.dir = dir > 0 ? 'east' : 'west'; a.moving = true; a.vxp = dir * 4.2; W.passers.push(a); }
     SND.burst({ type: 'lowpass', freq: 500, dur: 0.25, gain: 0.08, buf: 'brown', delay: 0.1 });
   }
-  if (W.passers.length && !W.saidPass && W.passers.some(a => Math.abs(a.x - p.x) < 13)) { W.saidPass = true; game.say('…개 무리다. 들키지 말자.'); game.showHint('dogs'); }
+  if (W.passers.length && !W.saidPass && W.passers.some(a => Math.abs(a.x - p.x) < 13)) { W.saidPass = true; game.say('…개 떼다. 숨 죽이고, 천천히.'); game.showHint('dogs'); }
   for (const a of W.passers) {
     a.anim += dt; a.x += a.vxp * dt;
     if (Math.hypot(a.x - p.x, a.y - p.y) < 7 && !a.growled) { a.growled = true; SND.burst({ type: 'lowpass', freq: 220, dur: 0.6, gain: 0.16, buf: 'brown' }); game.mind.add(-1); }

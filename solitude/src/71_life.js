@@ -12,7 +12,7 @@ for (const B of BUILD) BUILD_BY[B.id] = B;
 Object.assign(OBJ_NAME, { rack: '건조대', woodpile: '장작더미', alarm: '깡통 경보줄', chair: '흔들의자', radio: '라디오' });
 RECIPES.splice(3, 0,
   { id: 'rod', name: '낚싯대', where: 'bag', need: { wood: 1, fishkit: 1 }, give: 'rod', desc: '강가나 데크 끝에서 E. 찌가 잠기면 다시 E' },
-  { id: 'backpack', name: '큰 배낭', where: 'bench', need: { cloth: 4, rope: 2, tape: 1 }, give: 'backpack', desc: '메면 가방이 4칸 늘어난다' },
+  { id: 'backpack', name: '큰 배낭', where: 'bench', need: { cloth: 4, rope: 2, tape: 1 }, give: 'backpack', desc: '메면 가방이 5칸 늘어난다' },
   { id: 'radio', name: '라디오 고치기', where: 'bench', need: { radio_broken: 1, battery: 1, tape: 1 }, give: 'radio', desc: '짓기(B)에서 놓는다' },
 );
 
@@ -66,7 +66,7 @@ let lifeUseObject = function (game, o) {
       if (o.on) { o.on = false; SND.play('click'); return true; }
       if (o.power <= 0) { if (game.bag.takeId('battery', 1)) { o.power = RADIO_HOURS; game.toast('건전지를 갈아 끼웠다.'); } else { game.say('건전지가 있어야 한다.'); return true; } }
       o.on = true; o.lineT = 0.2; SND.play('static');
-      if (!game.saidRadio) { game.saidRadio = true; game.say('사람 목소리… 아니, 녹음이겠지. 그래도.'); }
+      if (!game.saidRadio) { game.saidRadio = true; game.say('사람 목소리…! 아니, 녹음이다. 그래도, 그래도.'); }
       return true;
     }
   }
@@ -79,7 +79,7 @@ function sitDown(game, o) {
   game.sitting = { o, x: o.x, y: o.y + 0.25 };
   p.x = game.sitting.x; p.y = game.sitting.y; p.dir = 'south';
   game.timeScale = 4;
-  if (!game.saidChair) { game.saidChair = true; game.say('삐걱. 삐걱. 이 소리가 좋다.'); }
+  if (!game.saidChair) { game.saidChair = true; game.say('삐걱, 삐걱. 이 소리가 좋다. 할머니 집 같다.'); }
 }
 function standUp(game) { game.sitting = null; game.timeScale = 1; }
 
@@ -116,7 +116,7 @@ function fishingPress(game) {
   if (R < fishP) {
     giveOrDrop(game, 'fish', 1); SND.play('pickup');
     game.stats.fish = (game.stats.fish || 0) + 1;
-    if (game.stats.fish === 1) { game.mind.add(4); game.say('잡았다…! 손이 떨린다.'); } else game.toast('물고기를 낚았다.');
+    if (game.stats.fish === 1) { game.mind.add(4); game.say('잡았다…! 손이 떨린다. 미안, 고마워.'); } else game.toast('물고기를 낚았다.');
   } else {
     const junk = [['can', 3], ['bottle', 2], ['cloth', 2], ['scrap', 2], ['rope', 1]];
     const id = weightedPick(junk); giveOrDrop(game, id, 1);
@@ -151,7 +151,7 @@ let lifeUpdate = function (game, dt) {
     if (!hit) continue;
     o.cool = 15; SND.play('rattle', { d: Math.hypot(o.x - game.player.x, o.y - game.player.y) });
     for (const a of game.animals.list) if (a.kind === 'pack' && !a.gone && Math.hypot(a.x - o.x, a.y - o.y) < 10) { a.state = 'scatter'; a.t = CONFIG.dogScatterSec; a.chase = false; }
-    if (Math.hypot(o.x - game.player.x, o.y - game.player.y) < 45) game.say('깡통이 울렸다!');
+    if (Math.hypot(o.x - game.player.x, o.y - game.player.y) < 45) game.say('깡통이 울렸다! 누구야!');
   }
 };
 
@@ -193,22 +193,21 @@ function lifeMorning(game) {
   const spoil = list => { if (!list) return; for (let i = 0; i < list.length; i++) { const s = list[i]; if (s && (s.id === 'fish' || s.id === 'fish_grilled')) { n += s.n; list[i] = { id: 'spoiled', n: s.n }; } } };
   spoil(game.bag.slots);
   for (const o of game.objects) if (o.items) spoil(o.items);
-  spoil(game.map.base.loot);
   for (const d of game.drops) spoil(d.items);
   if (n) game.toast(`생선 ${n}마리가 상했다. 말려 둘 걸.`);
 }
 
 // 밤 습격: 경보줄이 있으면 깨서 쫓아낸다
 function alarmNearBase(game) {
-  const b = game.map.base, cx = b.x + b.w / 2, cy = b.y + b.d;
+  const b = game.map.base; if (!b) return false; const cx = b.x + b.w / 2, cy = b.y + b.d;
   return game.objects.some(o => o.kind === 'alarm' && Math.hypot(o.x - cx, o.y - cy) < 14);
 }
 
 // 큰 배낭 메기
 function wearBackpack(game) {
-  if (game.bag.slots.length >= CONFIG.bagSlots + 4) { game.say('이미 큰 배낭을 메고 있다.'); return false; }
-  for (let i = 0; i < 4; i++) game.bag.slots.push(null);
-  game.say('어깨가 묵직하다. 그래도 더 담을 수 있다.');
+  if (game.bag.slots.length >= CONFIG.bagSlots + CONFIG.backpackSlots) { game.say('이미 큰 배낭을 메고 있다.'); return false; }
+  for (let i = 0; i < CONFIG.backpackSlots; i++) game.bag.slots.push(null);
+  game.say('어깨가 묵직하다. 그래도 든든하다.');
   return true;
 }
 
@@ -311,7 +310,7 @@ const _lifeUse0 = lifeUseObject;
 lifeUseObject = function (game, o) {
   if (o.kind === 'filter') {
     if (o.clean > 0) { let k = 0; while (o.clean > 0 && game.bag.add('water', 1)) { o.clean--; k++; } game.toast(k ? `깨끗한 물 ${k}병.` : '가방에 자리가 없다.'); if (k) SND.play('drink'); return true; }
-    if (o.uses <= 0) { if (game.bag.takeId('charcoal', 1)) { o.uses = FILTER_USES; SND.play('craft'); game.toast('숯을 갈았다.'); } else game.say('숯이 있어야 한다. 모닥불이 다 타면 숯이 남는다.'); return true; }
+    if (o.uses <= 0) { if (game.bag.takeId('charcoal', 1)) { o.uses = FILTER_USES; SND.play('craft'); game.toast('숯을 갈았다.'); } else { game.say('숯이 없다.'); game.toast('모닥불이 다 타고 나면 숯이 남는다.'); }; return true; }
     let n = 0; while (o.dirty < FILTER_CAP && game.bag.takeId('dirty', 1)) { o.dirty++; n++; game.bag.add('bottle', 1); }
     if (n) { SND.play('drink'); game.toast(`더러운 물 ${n}병을 부었다. 천천히 걸러진다.`); } else game.say('부을 더러운 물이 없다.');
     return true;
@@ -349,7 +348,7 @@ function climbTower(game, o) {
   p.x = o.x; p.y = o.y + 0.3; SND.play('open');
   const packs = game.animals.list.filter(a => a.kind === 'pack' && !a.gone && Math.hypot(a.x - p.x, a.y - p.y) < 90);
   const dirName = a => { const dx = a.x - p.x, dy = a.y - p.y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '동쪽' : '서쪽') : (dy > 0 ? '남쪽' : '북쪽'); };
-  game.say(packs.length ? `들개 무리가 보인다: ${[...new Set(packs.map(dirName))].join(', ')}.` : '멀리까지 조용하다. 움직이는 건 없다.');
+  game.say(packs.length ? `들개 무리가 보인다: ${[...new Set(packs.map(dirName))].join(', ')}.` : '멀리까지 조용하다. 움직이는 건 나뿐이다.');
   if (!game.saidTower) { game.saidTower = true; game.mind.add(3); }
 }
 function leaveTower(game) { game.onTower = null; game.cam.zoom = CONFIG.zoomDefault; }

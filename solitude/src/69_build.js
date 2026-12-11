@@ -17,35 +17,18 @@ const BUILD = [
   { id: 'plot', name: '텃밭 상자', need: { wood: 3 }, w: 1.4, d: 1, solid: false, bench: true, score: 2, desc: '큰 밭. 비가 오면 저절로 물을 먹는다' },
 ];
 const BUILD_BY = Object.fromEntries(BUILD.map(b => [b.id, b]));
-// 텐트 걷기·치기
-function tentRectFree(game, x, y, w, d) { for (let yy = y + 0.1; yy < y + d; yy += 0.4) for (let xx = x + 0.1; xx < x + w; xx += 0.4) if (isBlocked(game.map, xx, yy)) return false; return true; }
-function placeTentAt(game, x, y, packed, loot) {
-  const b = game.map.base;
-  if (!b.packed) setCollision(game.map, b.x, b.y, b.w, b.d, 0);
-  b.x = x; b.y = y; b.packed = packed; if (loot !== undefined) b.loot = loot;
-  if (!packed) setCollision(game.map, b.x, b.y, b.w, b.d, 1);
-  game.renderer.buildBuckets();
+// 방 안에 둔 물건은 그 집 그 칸에서만 보인다 (방 틀을 같은 종류 건물끼리 같이 쓰므로)
+function roomTag(game) { const S = game.inside; return S ? { bi: game.map.buildings.indexOf(S.b), key: S.key } : null; }
+function objHere(game, o) {
+  if (!o.room) return true;
+  const S = game.inside; return !!S && game.map.buildings.indexOf(S.b) === o.room.bi && S.key === o.room.key;
 }
-function packTent(game) {
-  const b = game.map.base;
-  if (!game.bag.add('tent', 1)) { game.say('가방에 텐트를 넣을 자리가 없다.'); return; }
-  const first = b.owned === false;
-  placeTentAt(game, b.x, b.y, true);
-  if (first) { b.owned = true; b.label = '내 텐트'; }
-  game.ui.open = null; game.build = null; SND.play('craft');
-  game.say(first ? '찢어진 데도 없다. 이제 내 텐트다.' : '안에 둔 건 텐트와 함께 간다. 지은 것들은 여기 남는다.');
+// 방에 들어설 때: 이 방 틀의 다른 집 물건 충돌은 끄고, 이 집 물건 충돌을 켠다
+function roomObjCollision(game) {
+  for (const o of game.objects) if (o.room && objSolid(o)) applyObjCollision(game, o, false);
+  for (const o of game.objects) if (o.room && objSolid(o) && objHere(game, o)) applyObjCollision(game, o, true);
 }
-function pitchTent(game, spotProp) {
-  const s = game.map.campSpots[spotProp.spot], b = game.map.base;
-  if (!game.bag.has('tent')) { game.say(b.packed || b.owned === false ? '텐트가 없다.' : '좋은 자리다. 텐트를 걷어 오면 여기 칠 수 있다.'); return; }
-  const x = s.x - b.w / 2, y = s.y - b.d, p = game.player;
-  if (p.x > x - 0.3 && p.x < x + b.w + 0.3 && p.y > y - 0.3 && p.y < y + b.d + 0.3) { p.y = s.y + 0.8; }
-  if (!tentRectFree(game, x, y, b.w, b.d)) { game.say('뭔가 자리를 막고 있다.'); return; }
-  game.bag.takeId('tent', 1);
-  placeTentAt(game, x, y, false);
-  const f = game.animals.friend(); if (f) { f.x = s.x + 1.5; f.y = s.y + 1; }
-  SND.play('craft'); game.say(game.tut ? '여기면 되겠다.' : `오늘부터 ${s.name}에서 지내자.`);
-}
+const INDOOR = new Set(['workbench', 'storage', 'bed', 'chair', 'radio', 'pot', 'woodpile', 'filter', 'rack']);
 
 Object.assign(OBJ_NAME, { fence: '울타리', gate: '울타리 문', torchpost: '횃대', shelter: '비가림 천막' });
 const TORCH_HOURS_PER_FUEL = 6;
@@ -67,7 +50,8 @@ function buildCanAfford(game, B) { return Object.entries(B.need).every(([id, n])
 
 function buildToggle(game) {
   if (game.build) { game.build = null; return; }
-  if (game.inside) { game.say('안에서는 지을 수 없다.'); return; }
+  if (!game.camp()) { { game.say('어디 머물 데부터 정하자.'); game.toast('아무 빈집에 들어가 침대에서 E — 그 집이 캠프가 된다.'); }; return; }
+  if (game.inside && !game.inCampHouse()) { { game.say('남의 집에 못 박을 순 없지.'); game.toast('짓기는 캠프로 삼은 집 안, 또는 그 현관 앞 14m 안에서.'); }; return; }
   game.ui.open = null;
   game.build = { sel: 0, rot: false, ghost: null };
   game.showHint('build');
@@ -76,7 +60,7 @@ function buildToggle(game) {
 // 매 프레임. 짓기 모드에서 쓴 클릭은 true (휘두르기로 넘기지 않는다)
 function buildUpdate(game, inp) {
   const S = game.build; if (!S) return false;
-  if (game.inside) { game.build = null; return false; }
+  if (game.inside && !game.inCampHouse()) { game.build = null; return false; }
   for (let i = 0; i < 10; i++) if (inp.hit('Digit' + ((i + 1) % 10)) && BUILD[i]) S.sel = i;
   { const L = buildCardLayout(); for (const c of inp.clicks) if (c.button === 0) for (let i = 0; i < BUILD.length; i++) { const q = buildCardPos(L, i); if (inp.mouse.x >= q.x && inp.mouse.x <= q.x + L.cw && inp.mouse.y >= q.y && inp.mouse.y <= q.y + L.ch) { S.sel = i; c.card = true; } } }
   if (inp.wheel) S.sel = (S.sel + (inp.wheel > 0 ? 1 : -1) + BUILD.length) % BUILD.length;
@@ -90,7 +74,7 @@ function buildUpdate(game, inp) {
   const o = { kind: B.id, x: gx, y: gy, rot: B.rot ? S.rot : false };
   S.ghost = o; S.why = buildBlockReason(game, B, o);
   // 지어진 것 위에 마우스: X로 허물기
-  S.hover = game.objects.find(q => { const r = objRect(q) || { x: q.x - 0.5, y: q.y - 0.6, w: 1, d: 0.6 }; return mx >= r.x - 0.2 && mx <= r.x + r.w + 0.2 && my >= r.y - 0.4 && my <= r.y + r.d + 0.2; }) || null;
+  S.hover = game.objects.find(q => { if (!objHere(game, q)) return false; const r = objRect(q) || { x: q.x - 0.5, y: q.y - 0.6, w: 1, d: 0.6 }; return mx >= r.x - 0.2 && mx <= r.x + r.w + 0.2 && my >= r.y - 0.4 && my <= r.y + r.d + 0.2; }) || null;
   if (inp.hit('KeyX') && S.hover) { demolish(game, S.hover); return true; }
   let used = false;
   for (const c of inp.clicks) {
@@ -108,6 +92,8 @@ function buildUpdate(game, inp) {
 function buildBlockReason(game, B, o) {
   const p = game.player, r = objRect(o);
   if (!buildCanAfford(game, B)) return '재료가 모자라다.';
+  if (game.inside && !INDOOR.has(B.id)) return '이건 밖에 지어야 한다.';
+  if (!game.inside && !game.inBaseArea(o.x, o.y)) return '캠프에서 너무 멀다. (현관에서 14m 안)';
   if (B.bench && !game.objects.some(q => q.kind === 'workbench' && Math.hypot(q.x - p.x, q.y - p.y) < 4)) return '작업대 가까이에서 지어야 한다.';
   if (Math.hypot(o.x - p.x, o.y - r.d / 2 - p.y) > 4.5) return '너무 멀다.';
   const m = game.map;
@@ -115,23 +101,25 @@ function buildBlockReason(game, B, o) {
     if (isBlocked(m, x, y)) return '자리가 막혀 있다.';
     const gr = m.ground[(y | 0) * m.W + (x | 0)]; if (gr === m.G.WATER) return '물 위에는 못 짓는다.';
   }
-  for (const q of game.objects) { const qr = objRect(q) || { x: q.x - 0.4, y: q.y - 0.4, w: 0.8, d: 0.4 }; if (rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: qr.x, y: qr.y, w: qr.w, h: qr.d })) return '다른 것과 겹친다.'; }
+  for (const q of game.objects) { if (!objHere(game, q)) continue; const qr = objRect(q) || { x: q.x - 0.4, y: q.y - 0.4, w: 0.8, d: 0.4 }; if (rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: qr.x, y: qr.y, w: qr.w, h: qr.d })) return '다른 것과 겹친다.'; }
   if (B.solid && rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: p.x - 0.3, y: p.y - 0.3, w: 0.6, h: 0.4 })) return '내가 서 있는 자리다.';
   const base = game.map.base;
-  if (!base.packed && base.owned !== false && B.solid && rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: base.x + base.w / 2 - 0.8, y: base.y + base.d - 0.2, w: 1.6, h: 1.2 })) return '텐트 입구를 막으면 안 된다.';
+  if (!game.inside && base && B.solid && rectsOverlap({ x: r.x, y: r.y, w: r.w, h: r.d }, { x: base.x + base.w / 2 - 1, y: base.y + base.d, w: 2, h: 1.4 })) return '현관을 막으면 안 된다.';
+  if (game.inside && game.inside.room && game.inside.room.door && Math.hypot(o.x - game.inside.room.door.x, o.y - game.inside.room.door.y) < 1.6) return '문 앞은 비워 두자.';
   return null;
 }
 
 function placeObject(game, o) {
   const obj = makeObject(o.kind, o.x, o.y); obj.rot = o.rot;
+  if (game.inside) obj.room = roomTag(game);
   if (o.kind === 'torchpost') obj.fuel = TORCH_HOURS_PER_FUEL;
   if (o.kind === 'gate') obj.open = false;
   game.objects.push(obj);
   if (objSolid(obj)) applyObjCollision(game, obj, true);
   SND.play('craft'); game.toast(`${BUILD_BY[o.kind].name}을(를) 지었다.`);
   game.stats.built = (game.stats.built || 0) + 1;
-  if (game.stats.built === 1) game.say('조금은 내 자리 같아졌다.');
-  if (game.stats.built === 8) { game.mind.add(4); game.say('아무도 없는 도시에 불 켜진 곳이 하나 생겼다.'); }
+  if (game.stats.built === 1) game.say('하나 지었다. 조금은 내 자리 같다.');
+  if (game.stats.built === 8) { game.mind.add(4); game.say('아무도 없는 도시에, 사람 사는 집이 하나 생겼다.'); }
 }
 
 function demolish(game, o) {
@@ -254,7 +242,7 @@ function buildDrawUI(game, g) {
   g.save();
   g.fillStyle = 'rgba(16,15,13,0.94)'; roundRect(g, x0 - 16, y0 - 50, W + 32, L.H + 100, 10); g.fill();
   g.font = `600 20px ${UI_FONT_BODY}`; g.fillStyle = UI.accent; g.textBaseline = 'top'; g.textAlign = 'left';
-  g.fillText('짓기 · 텐트 곁 (점선 원 안)', x0, y0 - 38);
+  g.fillText(game.inside ? '짓기 · 캠프 집 안' : '짓기 · 캠프 현관에서 14m (점선 원 안)', x0, y0 - 38);
   g.font = `400 15px ${UI_FONT_BODY}`; g.fillStyle = UI.dim; g.textAlign = 'right';
   g.fillText('숫자·휠·클릭 고르기 · R 돌리기 · 왼쪽 클릭 짓기 · X 허물기 · B/오른쪽 클릭 닫기', x0 + W, y0 - 34); g.textAlign = 'left';
   BUILD.forEach((B, i) => {

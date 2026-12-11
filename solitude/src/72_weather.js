@@ -69,7 +69,6 @@ function applyNight(game, endedDisaster, level) {
     return lost;
   };
   let lost = 0;
-  if (game.map.base.loot) lost += eat(game.map.base.loot);
   for (const d of game.drops) lost += eat(d.items);
   game.drops = game.drops.filter(d => d.items.length);
   return lost;

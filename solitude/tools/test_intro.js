@@ -1,20 +1,41 @@
-// 시작 튜토리얼 따라가기: 연구소 → 손전등 → 비상구 → 철문 → 타이틀 (스크린샷)
+// 시작 튜토리얼 (2026-12-11): 연구소 → 손전등 → 빈 병 → 비상구 → 철문 → 약수터에서 마심 → 클로즈 아웃 → 타이틀
+// → 첫 집 → 뒤지기 → 침대로 캠프 → 작업대 → 모닥불. 걷기는 순간이동으로 줄이고 E는 진짜 키로 누른다.
 const { chromium } = require('playwright');
 (async () => {
   const S = process.argv[2] || '.'; const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto('file://' + process.cwd() + '/web/index.html?seed=42&intro'); await p.evaluate(() => localStorage.clear());
-  const st = () => p.evaluate(() => ({ phase: game.intro && game.intro.phase, x: +game.player.x.toFixed(1), y: +game.player.y.toFixed(1), clock: game.clockText(), lantern: game.lantern.have + '/' + game.lantern.on, target: game.target && (game.target.o.actLabel || game.target.o.label || game.target.type), say: game.speech && game.speech.text }));
-  const walkTo = async (x, y) => { for (let i = 0; i < 400; i++) { const s = await p.evaluate(() => ({ x: game.player.x, y: game.player.y, ph: game.intro && game.intro.phase })); if (s.ph === 'title') break; const dx = x - s.x, dy = y - s.y; if (Math.hypot(dx, dy) < 0.5) break; const keys = []; if (dx > 0.3) keys.push('KeyD'); if (dx < -0.3) keys.push('KeyA'); if (dy > 0.3) keys.push('KeyS'); if (dy < -0.3) keys.push('KeyW'); for (const k of keys) await p.keyboard.down(k); await p.waitForTimeout(60); for (const k of keys) await p.keyboard.up(k); } };
-  await p.waitForTimeout(3200); await p.screenshot({ path: S + '/in1_wake.png' }); console.log('wake', JSON.stringify(await st()));
-  await walkTo(338, 25.9); await p.waitForTimeout(200); console.log('at flashlight', JSON.stringify(await st()));
-  await p.keyboard.press('KeyE'); await p.waitForTimeout(600); await p.screenshot({ path: S + '/in2_flash.png' }); { const sp = await st(); console.log('picked', JSON.stringify(sp)); if (sp.lantern !== 'true/true') errs.push('flashlight not picked (stuck in lab?)'); }
-  await walkTo(339.5, 32.9); await p.waitForTimeout(200); console.log('at exit', JSON.stringify(await st()));
-  await p.screenshot({ path: S + '/in3_exit.png' });
-  await p.keyboard.press('KeyE'); await p.waitForTimeout(1500); await p.screenshot({ path: S + '/in4_slam.png' }); console.log('outside', JSON.stringify(await st()));
-  await p.waitForTimeout(2000); await walkTo(31, 15.9);
-  await p.waitForTimeout(300); console.log('door', JSON.stringify(await st())); await p.keyboard.press('KeyE'); await p.waitForTimeout(400); console.log('door2', JSON.stringify(await st()));
-  await walkTo(31.5, 28); await p.waitForTimeout(1200); await p.screenshot({ path: S + '/in5a_pan.png' }); await p.waitForTimeout(2600); await p.screenshot({ path: S + '/in5_title.png' }); console.log('title', JSON.stringify(await st()));
-  await p.waitForTimeout(4500); await p.screenshot({ path: S + '/in6_after.png' }); console.log('after', JSON.stringify(await st())); console.log('tut', await p.evaluate(() => JSON.stringify({ step: game.tut && game.tut.step, owned: game.map.base.owned, label: game.map.base.label })));
+  const st = () => p.evaluate(() => ({ phase: game.intro && game.intro.phase, step: game.tut && game.tut.step, x: +game.player.x.toFixed(1), y: +game.player.y.toFixed(1), clock: game.clockText(), target: game.target && (game.target.o.actLabel || game.target.o.label || game.target.type), bag: game.bag.slots.filter(Boolean).map(s => s.id + s.n).join(','), dlg: game.dlg.cur && game.dlg.cur.kind + ':' + game.dlg.cur.text, mark: game.tut && game.tut.mark && game.tut.mark.label }));
+  const tp = (x, y) => p.evaluate(([x, y]) => { game.player.x = x; game.player.y = y; game.player.dir = 'north'; }, [x, y]);
+  const E = async () => { await p.keyboard.press('KeyE'); await p.waitForTimeout(500); };
+  const log = async (n, shot) => { const s = await st(); console.log(n, JSON.stringify(s)); if (shot) await p.screenshot({ path: `${S}/in_${n}.png` }); return s; };
+  await p.waitForTimeout(3600); await log('wake', 1);
+  const fl = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'flashlight'); return [o.x + 0.4, o.iy + 0.3]; });
+  await tp(...fl); await p.waitForTimeout(200); await E(); await log('flash', 1);
+  const bo = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'labbottle'); return [o.x + 0.3, o.iy + 0.3]; });
+  await tp(bo[0] - 3, bo[1]); await p.waitForTimeout(300); await log('bottle_arrow', 1); await tp(...bo); await p.waitForTimeout(200); await E(); await log('bottle', 1);
+  const ex = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'labexit'); return [o.x + 1.5, o.iy]; });
+  await tp(...ex); await p.waitForTimeout(200); await E(); await p.waitForTimeout(1500); await log('outside', 1);
+  await p.waitForTimeout(5200); await log('thirst', 1);
+  // 약수터까지는 진짜로 걸어 본다 (길이 막혀 있으면 여기서 걸린다)
+  const sp = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'spring'); return [o.x + o.w / 2, o.iy + 0.2]; });
+  for (let i = 0; i < 600; i++) { const s = await p.evaluate(() => ({ x: game.player.x, y: game.player.y })); const dx = sp[0] - s.x, dy = sp[1] - s.y; if (Math.hypot(dx, dy) < 0.6) break; const keys = []; if (dx > 0.3) keys.push('KeyD'); if (dx < -0.3) keys.push('KeyA'); if (dy > 0.3) keys.push('KeyS'); if (dy < -0.3) keys.push('KeyW'); for (const k of keys) await p.keyboard.down(k); await p.waitForTimeout(50); for (const k of keys) await p.keyboard.up(k); }
+  await log('at_spring', 1); await E(); await p.waitForTimeout(500); await log('close', 1);
+  await p.waitForTimeout(1900); await log('title0', 1); await p.waitForTimeout(2500); await log('title', 1);
+  await p.waitForTimeout(5000); await log('after', 1); await p.waitForTimeout(2500); await log('after2', 1);
+  const fh = await p.evaluate(() => { const f = game.map.firstHouse; return [f.x + f.w / 2, f.y + f.d + 2.5]; });
+  await tp(fh[0], fh[1] + 6); await p.waitForTimeout(400); await log('house_arrow', 1);
+  await tp(...fh); await p.waitForTimeout(300); await tp(fh[0], fh[1] - 1.6); await p.waitForTimeout(300); await log('door', 1); await E(); await p.waitForTimeout(800); await log('inside', 1);
+  // 가구 하나 뒤지기 (나무·고철이 든 첫 가구)
+  await p.evaluate(() => { const R = game.inside.room, q = R.furn.find(f => f.searchable); game.player.x = q.x + q.w / 2; game.player.y = q.y + q.h + 0.5; });
+  await p.waitForTimeout(200); await E(); await p.waitForTimeout(2500); await log('search', 1); console.log('cont0', await p.evaluate(() => JSON.stringify({ open: game.ui.open, c: game.ui.container && game.ui.container.items })));
+  for (let i = 0; i < 6; i++) { const d = await p.evaluate(() => game.drops[0] && [game.drops[0].x, game.drops[0].y]); if (!d) break; await tp(d[0], d[1] + 0.2); await p.waitForTimeout(150); await E(); }
+  await p.waitForTimeout(300); await log('took'); console.log('cont', await p.evaluate(() => JSON.stringify({ open: game.ui.open, c: game.ui.container && game.ui.container.items, drops: game.drops.map(d => d.items) })));
+  await p.evaluate(() => { const R = game.inside.room, q = R.furn.find(f => f.furn === 'bedf'); game.player.x = q.x + q.w / 2; game.player.y = q.y + q.h + 0.5; });
+  await p.waitForTimeout(300); await log('bed'); await E(); await p.waitForTimeout(400); await log('claim', 1);
+  const bed = await p.evaluate(() => { const R = game.inside.room, q = R.furn.find(f => f.furn === 'bedf'); return [q.x - 0.6, q.y + q.h / 2]; });
+  await p.keyboard.press('KeyB'); await p.waitForTimeout(300); await log('build', 1);
+
+  console.log('base', await p.evaluate(() => !!game.map.base && game.map.base === game.map.firstHouse));
   console.log(errs.length ? 'ERRORS ' + errs.slice(0, 5).join(' | ') : 'no errors'); await b.close();
 })();

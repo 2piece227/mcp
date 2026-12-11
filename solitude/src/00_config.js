@@ -25,7 +25,7 @@ const CONFIG = {
   mindStart: 80, mindPerHour: 0.3, mindDark: 2,
   mindAloneNight: 4, mindSkipSleep: 10, mindSleep: 3,
   autoSayGap: 60,                       // 저절로 나오는 혼잣말 최소 간격(초)
-  baseRadius: 10,                        // 캠프 영역(m)
+  baseRadius: 14,                        // 캠프 영역(m): 캠프로 삼은 집 현관에서
   ratNight: 0.1, ratNightRats: 0.3,     // 밤마다 쥐가 먹는 비율
 
   fireRadius: 5, fireHoursPerWood: 2, boilHours: 0.5, torchRadius: 4, craftSec: 2,
@@ -43,7 +43,7 @@ const CONFIG = {
   toolDurability: { spear: 35, saw: 40, rod: 30, axe: 40, pipe: 40, hammer: 30, shovel: 50, umbrella: 15 },
 
   // 가방과 시작 소지품 (C2 미결정: 임시값)
-  bagSlots: 12,
+  bagSlots: 20, bagCols: 5, backpackSlots: 5,
   startItems: [['canned', 2], ['water', 2]],
   shutterPipe: 5, shutterHammer: 2.5,   // 셔터 여는 시간(초)
 
@@ -78,6 +78,14 @@ const DONGS = {
   damjaengi: { name: '담쟁이동', style: 'villa',     residential: true  },
   cheolgil:  { name: '철길동',   style: 'industrial',residential: false },
   gyedan:    { name: '계단마을', style: 'slum',      residential: true, fixedOnly: true },
+  // 2026-12-11 도시 맵
+  haneulsan: { name: '하늘산',   residential: false, fixedOnly: true },
+  bital:     { name: '비탈마을', residential: true,  fixedOnly: true },
+  villachon: { name: '빌라촌',   residential: true,  fixedOnly: true },
+  sijang:    { name: '하나전통시장', residential: false, fixedOnly: true },
+  jungang:   { name: '중앙대로', residential: false, fixedOnly: true },
+  gaecheon:  { name: '하나천',   residential: true,  fixedOnly: true },
+  gongwon:   { name: '하나근린공원', residential: false, fixedOnly: true },
 };
 
 // 동 성격별 도로·블록·건물 규칙 (건물 크기는 실제의 약 1/2로 압축, 단위 m)
