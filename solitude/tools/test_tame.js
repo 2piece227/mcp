@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log(c ? 'ok  ' : 'FAIL', m); };
   const r = await p.evaluate(() => {
     const g = game, A = g.animals; let a = A.list.find(q => q.kind === 'lone');
-    if (!a) { A.list.push(new Animal('lone', g.player.x + 6, g.player.y, { fed: 0, fedDays: [], hungryDays: 0, lastFed: -1 })); a = A.list[A.list.length - 1]; }
+    if (!a) { A.list.push(new A.list[0].constructor('lone', g.player.x + 6, g.player.y, { fed: 0, fedDays: [], hungryDays: 0, lastFed: -1 })); a = A.list[A.list.length - 1]; }
     g.bag.add('canned', 6); const si = g.bag.slots.findIndex(s => s && s.id === 'canned'); g.quick[0] = si; g.quickSel = 0;
     const cnt = () => g.bag.count('canned'), toasts = [], tw = g.toast.bind(g); g.toast = m => { toasts.push(m); tw(m); };
     const out = { c0: cnt() };

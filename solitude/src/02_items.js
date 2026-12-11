@@ -12,7 +12,7 @@ const ITEMS = {
   energy:   { name: '에너지 드링크', cat: 'water', stack: 5, use: { thirst: 15, stamina: 100, wake: true }, leaves: 'bottle', desc: '숨이 트인다. 피로도 잠깐 잊는다.' },
   coffee:   { name: '캔커피',     cat: 'water', stack: 5,  use: { thirst: 10, wake: true }, desc: '쓴맛에 정신이 든다. 피로가 풀린다.' },
   spoiled:  { name: '상한 채소',  cat: 'food',  stack: 5,  use: { hunger: 10, sick: 0.7 }, desc: '먹으면 배탈이 날 것 같다. 씨앗은 건질 수 있겠다.' },
-  potato:   { name: '싹 난 감자', cat: 'seed',  stack: 5,  use: null,           desc: '너도 혼자 버티고 있었구나. 심을 수 있다.' },
+  potato:   { name: '싹 난 감자', cat: 'seed',  stack: 5,  use: null,           desc: '싹이 길게 튼 감자. 먹기엔 글렀지만 심으면 자란다.' },
   water:    { name: '생수',       cat: 'water', stack: 5,  use: { thirst: 35 }, leaves: 'bottle', desc: '깨끗한 물. 귀하다.' },
   dirty:    { name: '더러운 물',  cat: 'water', stack: 5,  use: { thirst: 35, sick: 0.4 }, leaves: 'bottle', desc: '끓이면 마실 수 있다. 그냥 마시면 탈이 날 수 있다.' },
   bottle:   { name: '빈 병',      cat: 'misc',  stack: 5,  use: null,           desc: '물을 담는 용기. 분해하면 플라스틱.' },

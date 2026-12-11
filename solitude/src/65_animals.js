@@ -114,7 +114,7 @@ class AnimalSystem {
       g.sfx('use');
       if (a.kind === 'lone') {
         if (!a.fedDays.includes(g.day)) a.fedDays.push(g.day);
-        if (a.fedDays.length === 1) g.say(Math.random() < 0.5 ? '너도 혼자야?' : '겁먹지 마. 나도 무서워.');
+        if (a.fedDays.length === 1) g.say(Math.random() < 0.5 ? '…먹어. 안 건드려.' : '말라서 갈비뼈가 보인다.');
         if (a.fedDays.length >= CONFIG.tameFeedDays) { a.kind = 'friend'; a.state = 'follow'; a.lastFed = g.day; a.hungryDays = 0; g.say('오늘은 둘이네.'); g.mind.add(8); g.dogDays = g.dogDays || 0; g.toast('개가 따라온다. 하루에 한 번은 먹을 걸 나눠 주자. (먹을 걸 들고 E)'); }
         else {
           const k = a.fedDays.length;
@@ -209,11 +209,25 @@ class AnimalSystem {
       } else if (a.kind === 'friend') {
         if (a.state === 'waitBowl' && a.bowl) { to(a.bowl.x, a.bowl.y, 3); if (Math.hypot(a.x - a.bowl.x, a.y - a.bowl.y) < 0.6) { a.bowl = null; a.state = 'follow'; } }
         else if (g.sleeping && g.campDoor()) { const d = g.campDoor(); to(d.x + 1.5, d.y + 0.5, 3); }
+        else if (a.guarding) { /* 아래 지켜 주기에서 움직인다 */ }
         else if (d > 3) to(p.x - 1.2, p.y + 0.6, d > 8 ? 6.5 : 4); else if (d < 1.5) away(1.5);
         // 벽에 걸려 못 따라오면 (멀리 떨어진 채 몇 초) 화면 밖에서 조용히 따라붙는다
         a.lagT = d > 14 ? (a.lagT || 0) + dt : 0;
         if (a.lagT > 4 || d > 60) { for (const [ox, oy] of [[-1.2, 0.6], [1.2, 0.6], [0, 1.2], [-1.2, -0.4], [1.2, -0.4]]) if (!animalBlocked(g.map, p.x + ox, p.y + oy, 0.32)) { a.x = p.x + ox; a.y = p.y + oy; break; } a.lagT = 0; a.state = 'follow'; a.bowl = null; }
         if (a.wag > 0) a.wag -= dt;
+        // 지켜 주기: 들개가 주인공에게 으르렁대며 다가오거나(위협·돌진·추격) 8m 안이면, 사이로 뛰어들어 막아서고 쫓아낸다
+        const foe = a.state !== 'waitBowl' && !g.inside && this.list.filter(o => o.kind === 'pack' && !o.gone && (o.state === 'threat' || o.chase || o.charging) && Math.hypot(o.x - p.x, o.y - p.y) < 8)
+          .sort((o1, o2) => Math.hypot(o1.x - p.x, o1.y - p.y) - Math.hypot(o2.x - p.x, o2.y - p.y))[0];
+        a.guardCool = (a.guardCool || 0) - dt;
+        if (foe) {
+          a.guarding = true; to(foe.x, foe.y, 7);
+          if (Math.random() < dt * 1.2) SND.play('bark', { d: 1 });
+          if (Math.hypot(foe.x - a.x, foe.y - a.y) < 1.6 && a.guardCool <= 0) { // 맞붙는다: 들개가 물러나 한동안 다가오지 않는다
+            a.guardCool = 1.2; foe.state = 'scatter'; foe.t = 2.5; foe.chase = false; foe.charging = false; foe.calm = 0; foe.ignoreT = CONFIG.dogIgnoreSec; foe.cool = Math.max(foe.cool || 0, 4);
+            SND.play('growl', { d: 1 }); a.wag = 0;
+            if (!g.saidGuard) { g.saidGuard = true; g.toast('개가 들개 앞을 막아선다. 들개가 물러났다'); }
+          }
+        } else a.guarding = false;
         // 위험이 20m 안에 오면 먼저 짖는다
         const danger = this.list.find(o => (o.kind === 'pack' || o.kind === 'boar') && !o.gone && Math.hypot(o.x - p.x, o.y - p.y) < CONFIG.friendWarn);
         if (danger && (a.barkCool || 0) <= 0) { a.barkCool = 6; SND.play('bark', { d: 2 }); g.say('…개가 어딘가를 보며 짖는다.'); }
