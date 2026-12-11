@@ -10,7 +10,7 @@
 const FIXED = { W: 360, H: 240, townW: 296, townH: 228 };
 // 연구소 내부(시작 방): 동쪽 숲 너머 따로 막힌 방. 비상구로 나가면 하늘산 연구소 철문 앞으로 옮겨진다
 const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
-const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney']);
+const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking']);
 
 // Catmull-Rom 곡선으로 촘촘한 점 목록
 function smoothPts(pts, n = 10) {
@@ -53,7 +53,7 @@ const CITY_ROADS = {
   side:   { name: '은행나무길', style: 'road', w: 6, sw: 2, center: 'white', vertical: true, pts: [[259, 54], [246, 88], [232, 120], [226, 154]] },
   laneA:  { name: '비탈 윗골목', style: 'lane', w: 3.6, sw: 0, pts: [[4, 84], [30, 82], [56, 77], [80, 70], [102, 59], [120, 47]] },
   laneB:  { name: '비탈 아랫골목', style: 'lane', w: 3.6, sw: 0, pts: [[4, 104], [34, 101], [62, 96], [90, 88], [118, 77], [142, 66], [160, 67]] },
-  villa:  { name: '빌라 골목', style: 'lane', w: 4, sw: 0, pts: [[4, 145], [40, 143], [78, 140], [108, 137]] },
+  villa:  { name: '빌라 골목', style: 'lane', w: 4, sw: 0, pts: [[4, 145], [40, 143], [78, 140], [108, 137], [130, 135], [152, 134]] },
   market: { name: '시장골목', style: 'market', w: 4.4, sw: 0, vertical: true, pts: [[100, 108], [110, 122], [121, 138], [131, 150], [137, 160]] },
   south:  { name: '개천 윗골목', style: 'lane', w: 4, sw: 0, pts: [[4, 189], [50, 187], [100, 189], [140, 192], [172, 193]] },
   trail:  { name: '등산로', style: 'trail', w: 2.4, sw: 0, pts: [[30, 22], [24, 30], [19, 38], [22, 46], [34, 51], [48, 53], [58, 54]] },
@@ -119,8 +119,42 @@ function buildFixedMap(seed) {
         else if (d <= outer && g0 !== G.ASPHALT) setG(x, y, G.SIDEWALK);
       }
   };
+  // 블록 속 골목 (2026-12-11 2차): 바둑판으로 집을 흩뿌리지 않고, 큰길과 나란한 골목을 내고 집이 골목을 보고 줄지어 선다.
+  // 골목은 큰길 모양을 따라 휘고, 블록이 좁아지면 막다른 골목이 된다. 샛길이 골목들을 큰길에 잇는다.
+  const edgeBot = (k, x) => rY(k, x) + roads[k].w / 2 + roads[k].sw;
+  const vEdge = (k, y, side) => rX(k, y) + side * (roads[k].w / 2 + roads[k].sw);
+  const BLOCKS = [
+    { key: 'w', name: '하나로', base: x => rY('villa', x), offs: [14, 28, 42, 56], x0: 4, x1: 156, west: () => 3, east: y => vEdge('blvd', y, -1), top: x => edgeBot('ring', x), bot: x => edgeTop('ave', x), room: 10.5, conn: [[24, '빌라 샛길'], [74, '빌라 샛길']] },
+    { key: 'jw', name: '중앙로', base: x => rY('ave', x), offs: [35, 66, 85, 103], x0: 150, x1: 262, west: y => vEdge('blvd', y, 1), east: y => vEdge('side', y, -1), top: x => edgeBot('ring', x), bot: x => edgeTop('ave', x), room: 11, conn: [[198, '중앙 샛길']] },
+    { key: 'je', name: '은행나무', base: x => rY('ave', x), offs: [35, 66, 85, 103], x0: 222, x1: 292, west: y => vEdge('side', y, 1), east: () => FIXED.townW - 7, top: x => edgeBot('ring', x), bot: x => edgeTop('ave', x), room: 11, conn: [[270, '은행나무 샛길']] },
+  ];
+  const GEN_LANES = [];
+  for (const B of BLOCKS) {
+    for (let i = 1; i <= B.offs.length; i++) {
+      const off = B.offs[i - 1], pts = []; let runs = [];
+      for (let x = B.x0; x <= B.x1; x += 4) {
+        const y = B.base(x) - off + 1.1 * Math.sin(x * 0.06 + i * 1.7 + B.key.length);
+        const ok = y - 2 > B.top(x) + B.room && y + 2 < B.bot(x) - 1 && x > B.west(y) + 1 && x < B.east(y) - 1;
+        if (ok) { if (!pts.length && x - 4 >= B.x0) { const yw = B.base(x - 4) - off; if (x - 4 <= B.west(yw) + 1) pts.push([B.west(yw) - 2.5, yw]); } pts.push([x, y]); }
+        else if (pts.length) { if (x >= B.east(y) - 1) pts.push([B.east(y) + 2.5, y]); runs.push(pts.splice(0)); }
+      }
+      if (pts.length) runs.push(pts.splice(0));
+      runs = runs.filter(r => r.length >= 4 && r[r.length - 1][0] - r[0][0] >= 14);
+      runs.forEach((r, j) => { const k = B.key + i + (j ? '_' + j : ''); GEN_LANES.push({ k, block: B, i }); roads[k] = { name: `${B.name} ${i * 2 + j}길`, style: 'lane', w: 3.2, sw: 0, key: k, gen: true, pts: r, sp: smoothPts(r) }; });
+    }
+    for (const [cx, nm] of B.conn || []) { // 샛길: 큰길에서 큰길까지 남북으로
+      const t = B.top(cx), bt = B.bot(cx), k = B.key + 'c' + cx;
+      const pts = [[cx, t - 1.5], [cx + 1.2, t + (bt - t) * 0.35], [cx - 0.8, t + (bt - t) * 0.7], [cx, bt + 1.5]];
+      roads[k] = { name: nm, style: 'lane', w: 3, sw: 0, key: k, gen: true, vertical: true, pts, sp: smoothPts(pts) };
+    }
+  }
+  // 골목 자리: 집이 올라앉지 못한다 (골목 바닥이 마당과 같은 시멘트라 땅 종류로는 구별이 안 된다)
+  const laneMask = new Uint8Array(W * H);
+  const markLane = r => { const half = r.w / 2 + 0.3; for (const [px, py] of r.sp) for (let y = Math.floor(py - half - 1); y <= py + half + 1; y++) for (let x = Math.floor(px - half - 1); x <= px + half + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H && distToCurve(r.sp, x + 0.5, y + 0.5) <= half) laneMask[idx(x, y)] = 1; };
   // 산길·골목 먼저, 찻길이 위에 덮이게
-  for (const k of ['trail', 'trail2', 'laneA', 'laneB', 'villa', 'south', 'market', 'side', 'ave', 'ring', 'blvd']) paint(roads[k]);
+  const genKeys = Object.keys(roads).filter(k => roads[k].gen);
+  for (const k of ['trail', 'trail2', 'laneA', 'laneB', 'villa', 'south', 'market', ...genKeys]) markLane(roads[k]);
+  for (const k of ['trail', 'trail2', 'laneA', 'laneB', 'villa', 'south', 'market', ...genKeys, 'side', 'ave', 'ring', 'blvd']) paint(roads[k]);
   // 다리: 대로가 개천을 건너는 곳(남쪽 경계, 버스가 엉켜 막혀 있다) · 공원 앞 보행교
   const bridges = [];
   { const bx = rX('blvd', 207); for (let y = 196; y < 222; y++) for (let x = Math.floor(bx - 8); x < bx + 8; x++) setG(x, y, G.BRIDGE); bridges.push({ x: bx, y0: 199, y1: 216, blocked: true }); }
@@ -154,18 +188,31 @@ function buildFixedMap(seed) {
   const OPEN = new Set([G.PLAZA, G.ALLEY, G.GRASS, G.PARK, G.LOT]);
   const sizeOf = (sprite) => (typeof ASSET_DATA !== 'undefined' && ASSET_DATA[sprite]) ? spriteSize(sprite) : { w: 8, d: 3 };
   const fits = (x, y, w, d) => {
-    for (let yy = Math.floor(y); yy < Math.ceil(y + d); yy++) for (let xx = Math.floor(x); xx < Math.ceil(x + w); xx++) if (!OPEN.has(getG(xx, yy))) return false;
+    for (let yy = Math.floor(y); yy < Math.ceil(y + d); yy++) for (let xx = Math.floor(x); xx < Math.ceil(x + w); xx++) if (!OPEN.has(getG(xx, yy)) || laneMask[idx(xx, yy)]) return false;
     if (stairs.some(s => x < s.x1 + 0.5 && s.x0 - 0.5 < x + w && y < s.y1 && s.y0 < y + d)) return false;
     return !buildings.some(b => x < b.x + b.w + 0.4 && b.x - 0.4 < x + w && y < b.y + b.d + 0.4 && b.y - 0.4 < y + d);
+  };
+  // 그림(지붕)이 골목·찻길이나 남의 문 앞을 덮지 않는가
+  const artTop = (spr, y, d) => { const m = typeof ASSET_DATA !== 'undefined' && ASSET_DATA[spr] ? ASSET_DATA[spr].meta : null; return m ? y + d - m.h / CONFIG.ppm : y - 3; };
+  const ov = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
+  const artOK = (x, y, w, d, spr) => {
+    const top = artTop(spr, y, d);
+    for (let yy = Math.floor(top + 0.5); yy < y; yy++) for (let xx = Math.floor(x + 0.5); xx < x + w - 0.5; xx++) {
+      if (yy >= 0 && laneMask[idx(xx, yy)]) return false;
+      const g = getG(xx, yy); if (g === G.ASPHALT || g === G.SIDEWALK || g === G.WATER || g === G.BRIDGE) return false;
+    }
+    if (stairs.some(s => x < s.x1 && s.x0 < x + w && top < s.y1 && s.y0 < y)) return false;
+    return !buildings.some(b => (ov(x, x + w, b.x + b.w * 0.2, b.x + b.w * 0.8) && top < b.y + b.d + 2 && y + d > b.y + b.d)
+      || (ov(b.x, b.x + b.w, x + w * 0.2, x + w * 0.8) && b.y > y + d - 0.5 && artTop(b.sprite, b.y, b.d) < y + d + 2));
   };
   // spec: { sprite, kind, facility, room, label, enter, floors, state }
   function bldg(spec, cx, front, force) {
     const { w, d } = sizeOf(spec.sprite);
     let x = Math.round((cx - w / 2) * 2) / 2, y = Math.round((front - d) * 2) / 2;
-    if (!force && !fits(x, y, w, d)) {
+    if (!force && !(fits(x, y, w, d) && (!spec.near || artOK(x, y, w, d, spec.sprite)))) {
       if (!spec.near) return null; // 줄 세우기(row)는 자리가 없으면 건너뛴다. 꼭 있어야 할 건물은 근처를 찾아본다
       let ok = false;
-      for (let r = 1; r <= 16 && !ok; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, -r / 2], [r, -r / 2], [-r, -r / 2], [0, r / 2], [r, r / 2], [-r, r / 2]]) if (fits(x + dx, y + dy, w, d)) { x += dx; y += dy; ok = true; break; }
+      for (let r = 1; r <= 16 && !ok; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, -r / 2], [r, -r / 2], [-r, -r / 2], [0, r / 2], [r, r / 2], [-r, r / 2]]) if (fits(x + dx, y + dy, w, d) && artOK(x + dx, y + dy, w, d, spec.sprite)) { x += dx; y += dy; ok = true; break; }
       if (!ok) { (FIXED.missed || (FIXED.missed = [])).push(spec.sprite + '@' + cx + ',' + front); return null; }
     }
     const r = regionAt(cx, front - 1);
@@ -212,20 +259,37 @@ function buildFixedMap(seed) {
     villa_white: { sprite: 'cb_villa_white', kind: 'villa', room: 'villa', floors: 5 },
     hanok: { sprite: 'cb_hanok', kind: 'house', room: 'homeC', floors: 1 },
   };
-  // 길 윗변을 따라 늘어놓는다. 물러앉음·틈은 집마다 다르게. skip: 비워 둘 x 구간
+  // 길 윗변을 따라 늘어놓는다 (집은 모두 길을 보고 선다). 물러앉음·틈은 집마다 다르게. skip: 비워 둘 x 구간
+  // kinds: 종류 목록 또는 x → 목록. at: [[x, 종류]] 이 줄에 꼭 넣을 건물(먼저 놓는다)
   let mixI = 0;
+  const tryPlace = (k, spec, x, sb) => {
+    const { w, d } = sizeOf(spec.sprite);
+    const front = Math.min(edgeTop(k, x + 0.3), edgeTop(k, x + w / 2), edgeTop(k, x + w - 0.3)) - sb;
+    const bx = Math.round(x * 2) / 2, by = Math.round((front - d) * 2) / 2;
+    if (!fits(bx, by, w, d) || !artOK(bx, by, w, d, spec.sprite)) return null;
+    return bldg(spec, bx + w / 2, by + d, true);
+  };
   function row(k, x0, x1, kinds, opt = {}) {
+    const at = (opt.at || []).slice().sort((p, q) => p[0] - q[0]); // 꼭 넣을 건물은 줄을 채우다 그 자리에 이르면 끼워 넣는다 (틈이 생기지 않게)
     let x = x0;
     while (x < x1) {
       if ((opt.skip || []).some(([a, b]) => x + 2 > a && x < b)) { x += 1; continue; }
-      const spec = S[kinds[mixI % kinds.length]], { w } = sizeOf(spec.sprite); mixI++;
-      if (x + w > x1) break;
-      const h = hash2(mixI, x | 0, 909), sb = opt.set != null ? opt.set : 0.5 + Math.round(h * 4) / 2;
-      const front = Math.min(edgeTop(k, x + 0.3), edgeTop(k, x + w / 2), edgeTop(k, x + w - 0.3)) - sb;
-      const b = bldg(spec, x + w / 2, front);
-      if (b) { if (opt.facility) b.facility = opt.facility; x = b.x + b.w + (opt.gap != null ? opt.gap : 1.5 + Math.round(h * 6) / 2); }
+      const list = typeof kinds === 'function' ? kinds(x) : kinds, h = hash2(mixI, x | 0, 909);
+      const sb = opt.set != null ? opt.set : 0.5 + Math.round(h * 3) / 2;
+      let b = null;
+      if (at.length && x + sizeOf(S[at[0][1]].sprite).w / 2 >= at[0][0] - 1) {
+        if ((b = tryPlace(k, S[at[0][1]], x, Math.min(sb, 1)))) at.shift();
+        else if (x > at[0][0] + 10) { (FIXED.missed || (FIXED.missed = [])).push(at[0][1] + '@' + k); at.shift(); }
+        if (!b) { x += 1; continue; }
+      }
+      if (opt.prefer && h < 0.75) for (let t = 0; t < opt.prefer.length && !b; t++) { const spec = S[opt.prefer[(mixI + t) % opt.prefer.length]]; if (x + sizeOf(spec.sprite).w <= x1) b = tryPlace(k, spec, x, sb); } // 높은 건물 먼저
+      for (let t = 0; t < list.length && !b; t++) { const spec = S[list[(mixI + t) % list.length]]; if (x + sizeOf(spec.sprite).w > x1) continue; b = tryPlace(k, spec, x, sb); }
+      for (const n of opt.small || ['shophouse_grey', 'house_small']) if (!b && x + sizeOf(S[n].sprite).w <= x1) b = tryPlace(k, S[n], x, sb); // 좁은 틈은 작은 집으로
+      mixI++;
+      if (b) { if (opt.facility) b.facility = opt.facility; b.street = k; x = b.x + b.w + (opt.gap != null ? opt.gap : 0.5 + Math.round(h * 2) / 2); }
       else x += 1;
     }
+    for (const [ax, n] of at) (FIXED.missed || (FIXED.missed = [])).push(n + '@' + k + ':' + ax);
   }
 
   // 하늘산: 연구소(철문), 송신탑
@@ -238,85 +302,45 @@ function buildFixedMap(seed) {
   row('laneA', 74, 118, ['house_small', 'house_stone', 'house_small']);
   row('laneB', 4, 56, ['villa_beige', 'house_small', 'house_gate', 'house_small']);
   row('laneB', 68, 150, ['house_stone', 'house_small', 'villa_red', 'house_small', 'house_gate']);
-  // 순환로 윗변: 동네 편의점 · 식당 · 집
-  bldg({ ...S.conv, near: 1 }, 92, edgeTop('ring', 92) - 0.5);
-  bldg({ ...S.restaurant, near: 1 }, 40, edgeTop('ring', 40) - 0.5);
-  row('ring', 4, 30, ['house_small', 'villa_beige']);
-  row('ring', 48, 82, ['house_stone', 'house_small'], { skip: [[60, 68]] });
-  // 동북 언덕: 교회 (첨탑이 멀리서 보인다)
-  const church = bldg({ ...S.church, near: 1 }, 206, edgeTop('ring', 206) - 0.5);
-  // 빌라촌 (순환로 ~ 하나로 사이)
-  row('villa', 4, 104, ['villa_red', 'villa_beige', 'house_small', 'villa_red', 'house_stone', 'villa_beige']);
-  row('ave', 4, 96, ['villa_beige', 'house_small', 'villa_red', 'restaurant', 'villa_beige'], { skip: [[56, 64]] });
+  // 쓰임새: 큰길가는 가게·상가, 골목 안은 집, 산자락으로 갈수록 오래된 집, 중앙동은 높은 건물
+  const OLD = ['house_small', 'hanok', 'house_stone', 'house_small', 'house_gate', 'villa_beige'];
+  const HOMES = ['villa_red', 'villa_white', 'house_stone', 'villa_beige', 'house_small', 'villa_red', 'shophouse_grey'];
+  const SHOPS = ['shophouse_red', 'restaurant', 'shophouse_grey', 'bakery', 'villa_beige', 'shophouse_red', 'cafe'];
+  const MARKET = ['shophouse_red', 'restaurant', 'bakery', 'shophouse_grey', 'house_small', 'cafe'];
+  const TALL = ['commercial', 'office', 'glass_tower', 'shophouse_grey', 'cafe', 'apt_tower', 'bakery'];
+  const TOWERS = ['glass_tower', 'apt_tower', 'office', 'commercial', 'apt_tower'];
+  const INNER = ['apt_tower', 'villa_white', 'glass_tower', 'shophouse_red', 'apt_low', 'cafe', 'office', 'shophouse_grey', 'commercial', 'villa_red'];
+  // 산자락 위 높은 아파트: 송신탑에서 내려다보면 도시가 솟아 있다
+  for (const [cx, fy] of [[128, 70], [142, 62]]) bldg({ ...S.apt_tower, near: 1 }, cx, fy);
+  row('laneA', 4, 54, OLD);
+  row('laneA', 74, 118, OLD);
+  row('laneB', 4, 56, OLD);
+  row('laneB', 68, 150, ['house_stone', 'house_small', 'villa_red', 'hanok', 'house_gate', 'villa_white']);
+  // 순환로 윗변: 동네 편의점 · 식당 · 집 / 동북 언덕: 주유소·교회·편의점 사이 언덕 집
+  row('ring', 4, 100, OLD, { at: [[40, 'restaurant'], [92, 'conv']], skip: [[57, 69]] });
+  row('ring', 156, 288, ['house_stone', 'villa_white', 'house_gate', 'hanok'], { at: [[186, 'gas'], [206, 'church'], [250, 'conv2']] });
+  const church = buildings.find(b => b.facility === 'church');
   // 시장골목: 사선 골목 양옆 가게 (정면은 아래쪽)
-  const mk = [['hardware', 108, 0], ['restaurant', 119, 1], ['cafe', 128, 1], ['house_small', 100, 0]];
   for (const [n, yy, side] of [['hardware', 128, 1], ['restaurant', 116, 0], ['house_small', 146, 0], ['cafe', 140, 1]]) {
     const cx = rX('market', yy) + (side ? 1 : -1) * (sizeOf(S[n].sprite).w / 2 + 3); bldg({ ...S[n], near: 1 }, cx, yy + 2);
   }
-  // 중앙대로 서쪽(시장 쪽)·동쪽: 상가 빌딩, 약국, 카페, 오피스, 소방서
-  bldg({ ...S.commercial, near: 1 }, rX('blvd', 108) - 15, 108);
-  bldg({ ...S.pharmacy, near: 1 }, rX('blvd', 132) - 12, 132);
-  bldg({ ...S.cafe, near: 1 }, rX('blvd', 150) - 13, 150);
-  bldg({ ...S.office, near: 1 }, rX('blvd', 96) + 16, 96);
-  bldg({ ...S.commercial, near: 1 }, rX('blvd', 122) + 16, 122);
-  bldg({ ...S.firestation, near: 1 }, rX('blvd', 148) + 16, 148);
-  bldg({ ...S.restaurant, near: 1 }, rX('blvd', 84) + 14, 79);
-  // 은행나무길 양옆
-  bldg({ ...S.cafe, near: 1 }, 212, 80); bldg({ ...S.villa_red, near: 1 }, 268, 92); bldg({ ...S.office, near: 1 }, 256, 118); bldg({ ...S.conv, near: 1 }, 214, 104); bldg({ ...S.villa_beige, near: 1 }, 272, 136); bldg({ ...S.commercial, near: 1 }, 210, 138);
-  // 하나로 남쪽 줄 (개천 윗골목 위): 마트, 빌라, 지하철 입구(대로·하나로 교차로)
+  // 하나로 북쪽 가게 줄 · 빌라 골목 · 그 위 골목들
+  const blvdW = y => vEdge('blvd', y, -1);
+  row('ave', 4, blvdW(160) - 1, SHOPS, { at: [[30, 'pharmacy'], [76, 'conv2'], [104, 'bank'], [148, 'police']], skip: [[128, 142]] });
+  row('villa', 4, blvdW(134) - 1, x => x < 94 ? HOMES : MARKET, { at: [[40, 'center'], [142, 'pharmacy']] });
+  for (const L of GEN_LANES.filter(L => L.block.key === 'w')) row(L.k, 4, blvdW(rY(L.k, 150)) - 1, x => x < 98 ? HOMES : MARKET);
+  // 중앙동: 하나로 북쪽은 상가·빌딩, 안쪽 골목은 아파트·오피스텔·가게
+  const sideW = y => vEdge('side', y, -1), sideE = y => vEdge('side', y, 1);
+  row('ave', vEdge('blvd', 156, 1) + 1, sideW(154) - 1, TALL, { at: [[172, 'firestation'], [204, 'hospital']], set: 0.5, prefer: TOWERS });
+  row('ave', sideE(152) + 1, 288, TALL, { at: [[244, 'post']], set: 0.5, prefer: TOWERS });
+  GEN_LANES.filter(L => L.block.key === 'jw').forEach((L, i) => row(L.k, 150, 262, i === 0 ? TALL : INNER, { at: i === 0 ? [[214, 'conv']] : [], set: i === 0 ? 0.5 : undefined, prefer: i === 0 ? TOWERS : null }));
+  GEN_LANES.filter(L => L.block.key === 'je').forEach((L, i) => row(L.k, 222, 290, i === 0 ? TALL : INNER, { at: i === 0 ? [[262, 'restaurant']] : [], set: i === 0 ? 0.5 : undefined, prefer: i === 0 ? TOWERS : null }));
+  // 하나로 남쪽 (개천 윗골목을 보고 선다): 학교 · 마트 · 지하철 입구(대로·하나로 교차로)
   const subway = bldg({ ...S.subway, near: 1 }, rX('blvd', 170) + 14, 170);
-  bldg({ ...S.mart, near: 1 }, 120, edgeTop('south', 120) - 1);
-  row('south', 4, 100, ['villa_red', 'house_small', 'villa_beige', 'house_stone', 'restaurant', 'villa_red'], { skip: [[24, 36]] });
-  row('south', 140, 160, ['house_small']);
+  row('south', 4, 172, ['villa_red', 'house_small', 'villa_beige', 'shophouse_red', 'house_stone', 'restaurant', 'villa_white'], { at: [[60, 'school'], [120, 'mart']], skip: [[24, 36]] });
   bldg({ ...S.pharmacy, near: 1 }, rX('blvd', 186) - 12, 184);
   bldg({ ...S.commercial, near: 1 }, rX('blvd', 186) + 16, 186);
-
-  // ---- 2026-12-11: 도시 채우기 ----
-  // 새 시설 (한 곳씩): 큰길가에 둔다
-  bldg({ ...S.hospital, near: 1 }, rX('blvd', 118) + 34, 118);
-  bldg({ ...S.bank, near: 1 }, rX('blvd', 104) - 30, 106);
-  bldg({ ...S.post, near: 1 }, 236, rY('ave', 236) - 6);
-  bldg({ ...S.police, near: 1 }, rX('blvd', 160) - 14, rY('ave', 140) - 6);
-  bldg({ ...S.center, near: 1 }, 40, rY('villa', 40) - 3);
-  bldg({ ...S.school, near: 1 }, 60, edgeTop('south', 60) - 1);
-  bldg({ ...S.gas, near: 1 }, 186, edgeTop('ring', 186) - 0.5);
-  bldg({ ...S.conv2, near: 1 }, 76, rY('ave', 76) - 6);
-  bldg({ ...S.conv2, near: 1 }, 250, edgeTop('ring', 250) - 0.5);
-  bldg({ ...S.bakery, near: 1 }, rX('market', 132) - 8, 134);
-  bldg({ ...S.pharmacy, near: 1 }, 30, rY('ave', 30) - 6);
-  // 산자락의 높은 아파트 · 중앙동 빌딩숲: 송신탑에서 내려다보면 도시가 솟아 있다
-  for (const [n, cx, fy] of [['apt_tower', 128, 70], ['apt_tower', 142, 62], ['apt_tower', 112, 80], ['glass_tower', 176, 80], ['glass_tower', 196, 98], ['apt_tower', 224, 76],
-    ['apt_tower', 240, 104], ['glass_tower', 190, 122], ['office', 214, 120], ['apt_tower', 280, 80], ['glass_tower', 262, 132], ['apt_low', 30, 196], ['apt_low', 150, 140]]) bldg({ ...S[n], near: 1 }, cx, fy);
-  // 동네마다 남은 빈터를 줄지어 채운다 (앞 3m는 골목으로 비워 둔다)
-  const artTop = (spr, y, d) => { const m = typeof ASSET_DATA !== 'undefined' && ASSET_DATA[spr] ? ASSET_DATA[spr].meta : null; return m ? y + d - m.h / CONFIG.ppm : y - 3; }; // 그림의 꼭대기 (지붕이 남의 문을 가리지 않게)
-  const fillOK = (x, y, w, d, spr) => {
-    if (!fits(x, y, w, d)) return false;
-    const top = artTop(spr, y, d);
-    const ov = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
-    if (buildings.some(b => (ov(x, x + w, b.x + b.w * 0.25, b.x + b.w * 0.75) && top < b.y + b.d + 2.5 && y + d > b.y + b.d) // 내 지붕이 남의 문 앞을 가린다
-      || (ov(b.x, b.x + b.w, x + w * 0.25, x + w * 0.75) && b.y > y + d - 0.5 && artTop(b.sprite, b.y, b.d) < y + d + 2.5))) return false; // 남의 지붕이 내 문 앞을 가린다
-    for (let yy = Math.floor(y + d); yy < y + d + 2.5; yy++) for (let xx = Math.floor(x + w * 0.3); xx < x + w * 0.7; xx++) if (!OPEN.has(getG(xx, yy)) && getG(xx, yy) !== G.SIDEWALK) return false; // 문 앞은 걸어 다닐 수 있게
-    return !buildings.some(b => (x < b.x + b.w && b.x < x + w && y < b.y + b.d + 3 && b.y < y + d + 3)); // 앞뒤 3m 골목
-  };
-  const FILL = [
-    { r: [4, 62, 146, 120], g: [G.ALLEY], kinds: ['house_small', 'hanok', 'house_stone', 'villa_white', 'house_small', 'shophouse_grey', 'villa_beige'] },
-    { r: [4, 120, 118, 176], g: [G.PLAZA, G.ALLEY], kinds: ['villa_red', 'villa_white', 'shophouse_red', 'villa_beige', 'shophouse_grey', 'house_small', 'apt_low'] },
-    { r: [92, 100, 150, 162], g: [G.PLAZA, G.ALLEY], kinds: ['shophouse_red', 'restaurant', 'shophouse_grey', 'cafe', 'bakery', 'house_small'] },
-    { r: [150, 58, 292, 162], g: [G.PLAZA], kinds: ['commercial', 'shophouse_grey', 'apt_tower', 'cafe', 'glass_tower', 'shophouse_red', 'villa_white', 'office', 'restaurant'] },
-    { r: [4, 168, 186, 200], g: [G.PLAZA, G.ALLEY], kinds: ['villa_beige', 'shophouse_red', 'villa_white', 'house_stone', 'villa_red', 'apt_low', 'shophouse_grey'] },
-  ];
-  let fillI = 0;
-  for (const F of FILL) {
-    const [rx0, ry0, rx1, ry1] = F.r;
-    for (let y = ry0; y < ry1; y += 1) for (let x = rx0; x < rx1; x += 1) {
-      if (!F.g.includes(getG(x, y))) continue;
-      const spec = S[F.kinds[fillI % F.kinds.length]], { w, d } = sizeOf(spec.sprite);
-      if (x + w > rx1 + 4 || y + d > ry1 + 2) continue;
-      if (!fillOK(x, y, w, d, spec.sprite)) continue;
-      if (hash2(x, y, 5150) < 0.12) continue; // 군데군데 빈터
-      const b = bldg(spec, x + w / 2, y + d); if (b) { b.fill = true; fillI++; x += w + 1; }
-    }
-  }
+  bldg({ ...S.apt_low, near: 1 }, 30, 196);
 
   // 집 속은 겉모습을 따른다
   for (const b of buildings) {
@@ -413,6 +437,24 @@ function buildFixedMap(seed) {
     || props.some(p => (p.solid || p.kind === 'steps' || p.kind === 'crosswalk' || p.act) && x < p.x + p.w + 0.6 && p.x - 0.6 < x + w && y < p.y + p.h + 0.8 && p.y - 0.6 < y + h);
   const keepClear = (x, y) => distToCurve(roads.trail.sp, x, y) < 2.4 || distToCurve(roads.trail2.sp, x, y) < 2.2 || stairs.some(s => x > s.x0 - 2 && x < s.x1 + 2 && y > s.y0 - 2 && y < s.y1 + 2) || Math.hypot(x - 30, y - 22) < 6;
   const tree = (x, y, pine) => add({ kind: 'tree', x, y, w: 0.5, h: 0.5, hgt: 5, solid: true, pine: !!pine });
+  // 빈 마당: 집 뒤로 남은 시멘트 빈터는 주차장·화단으로 (도시에 휑한 광장이 없게)
+  const underArt = (x, y, w, h) => buildings.some(b => { const t = artTop(b.sprite, b.y, b.d); return x < b.x + b.w && b.x < x + w && y < b.y && t < y + h; });
+  const lotR = [];
+  const freeLot = (x, y, w, h) => { if (lotR.some(([a, b]) => x < a + 7 + 3 && a - 3 < x + w && y < b + 6 + 3 && b - 3 < y + h)) return false; for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { const g = getG(xx, yy); if ((g !== G.PLAZA && g !== G.ALLEY) || laneMask[idx(xx, yy)]) return false; } return !occupied(x, y, w, h) && !underArt(x, y, w, h); };
+  let lots = 0;
+  for (let y = 62; y < 200; y += 1) for (let x = 4; x < TW - 8; x += 1) {
+    if (!freeLot(x, y, 7, 6)) continue;
+    const r = hash2(x, y, 3131); lotR.push([x, y]);
+    if (r < 0.4) { // 주차장: 금 그은 칸, 차는 있을 수도 없을 수도
+      add({ kind: 'parking', x, y, w: 7, h: 6, hgt: 0, solid: false });
+      if (r < 0.28) car(x + 0.6 + (r < 0.14 ? 4.7 : 0), y + 0.9, 'v', r < 0.2);
+    } else { // 화단: 나무 한두 그루, 평상
+      tree(x + 1.2, y + 1.5); if (r > 0.7) tree(x + 5.2, y + 3.6);
+      if (r < 0.85) add({ kind: 'pyeongsang', x: x + 2.4, y: y + 2.6, w: 2.2, h: 1.4, hgt: 0.5, solid: true });
+    }
+    lots++; x += 8;
+  }
+  FIXED.lots = lots;
   for (let y = 4; y < TH; y += 2) for (let x = 3; x < TW - 3; x += 2) {
     const g = getG(x, y), r = hash2(x, y, 4242);
     if (g === G.GRASS) {

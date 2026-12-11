@@ -530,6 +530,12 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       ctx.textAlign = 'left';
       break;
     }
+    case 'parking': { // 주차장: 아스팔트 칸 + 흰 주차선
+      ctx.fillStyle = 'rgba(70,70,68,0.55)'; ctx.fillRect(x0, y0, w, h);
+      ctx.fillStyle = 'rgba(225,222,210,0.7)';
+      for (let xx = p.x; xx <= p.x + p.w + 0.01; xx += p.w / 3) ctx.fillRect(sx(xx), y0, Math.max(1, Math.round(P * 0.12)), Math.round(h * 0.82));
+      break;
+    }
     case 'crosswalk': { // 건널목: 찻길 방향으로 긴 흰 띠
       ctx.fillStyle = 'rgba(222,220,208,0.72)';
       for (let yy = p.y + 0.3; yy < p.y + p.h - 0.3; yy += 1) ctx.fillRect(x0, sy(yy), w, Math.round(P * 0.5));
