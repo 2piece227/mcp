@@ -105,6 +105,10 @@ class AnimalSystem {
     const g = this.g, slot = g.quick[g.quickSel], item = slot != null ? g.bag.slots[slot] : null;
     const isFood = item && ITEMS[item.id].cat === 'food' && ITEMS[item.id].use;
     if (isFood) {
+      const need = CONFIG.tameFeedDays;
+      if (a.kind === 'lone' && a.fedDays.includes(g.day)) { // 하루에 한 번: 같은 날 더 줘도 마음이 더 열리지 않는다 (먹을 것을 아낀다)
+        g.say('오늘은 이만하면 됐다. 내일 다시 오자.'); g.toast(`오늘은 이미 먹였다 · 길들이기 ${a.fedDays.length}/${need}일 — 내일 다시 먹이를 주자`); SND.play('boop'); return;
+      }
       g.bag.take(slot, 1);
       a.bowl = { x: (a.x + g.player.x) / 2, y: (a.y + g.player.y) / 2 }; a.state = 'waitBowl';
       g.sfx('use');
@@ -112,7 +116,12 @@ class AnimalSystem {
         if (!a.fedDays.includes(g.day)) a.fedDays.push(g.day);
         if (a.fedDays.length === 1) g.say(Math.random() < 0.5 ? '너도 혼자야?' : '겁먹지 마. 나도 무서워.');
         if (a.fedDays.length >= CONFIG.tameFeedDays) { a.kind = 'friend'; a.state = 'follow'; a.lastFed = g.day; a.hungryDays = 0; g.say('오늘은 둘이네.'); g.mind.add(8); g.dogDays = g.dogDays || 0; g.toast('개가 따라온다. 하루에 한 번은 먹을 걸 나눠 주자. (먹을 걸 들고 E)'); }
-        else g.toast('개가 경계하며 거리를 둔다. 내가 물러나면 먹을 것 같다.');
+        else {
+          const k = a.fedDays.length;
+          if (k === 2) g.say('어제 그 녀석이지? 오늘은 덜 무서워하네.');
+          g.toast(`길들이기 ${k}/${need}일 · ${k === 1 ? '조금 물러나 있으면 먹는다. 내일 같은 곳에서 다시 주자' : '꼬리가 조금 움직였다. 하루만 더'}`);
+          a.home = { x: a.bowl.x, y: a.bowl.y }; // 먹이를 받은 자리 근처에 머문다 (다음 날 찾을 수 있게)
+        }
       } else { a.lastFed = g.day; a.hungryDays = 0; g.toast('개가 꼬리를 흔든다.'); }
       return;
     }
@@ -192,8 +201,9 @@ class AnimalSystem {
       } else if (a.kind === 'lone') {
         if (a.state === 'waitBowl' && a.bowl) { // 주인공이 물러난 뒤에 먹는다
           if (Math.hypot(p.x - a.bowl.x, p.y - a.bowl.y) > 4) { to(a.bowl.x, a.bowl.y, 2.5); if (Math.hypot(a.x - a.bowl.x, a.y - a.bowl.y) < 0.6) { a.bowl = null; a.state = 'wander'; } }
-        } else if (d < 5) { away(p.running ? 5 : 2.5); a.state = 'wary'; }
-        else if (d < 12) { a.state = 'wary'; a.dir = dir8From(dx, dy); }
+        } else if (d < 5 - 1.5 * a.fedDays.length) { away(p.running ? 5 : 2.5); a.state = 'wary'; }
+        else if (d < 12 - 3 * a.fedDays.length) { a.state = 'wary'; a.dir = dir8From(dx, dy); }
+        else if (a.fedDays.length && d < 14 && !p.running) { a.state = 'wary'; a.dir = dir8From(dx, dy); if (d > 6) to(p.x, p.y, 0.9); } // 먹인 적 있으면 멀찍이서 다가와 바라본다
         else { a.state = 'wander'; this.wander(a, a.home.x, a.home.y, 14, 1.2, dt); speed = a.ws; mx = a.wx; my = a.wy; }
         if (a.fedDays.length && !this.lonelySaid) { this.lonelySaid = true; }
       } else if (a.kind === 'friend') {

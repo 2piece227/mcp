@@ -227,7 +227,7 @@ function drawWorldPrompts(game, g, view) {
   } else if ((game.target || game.dogTarget) && !game.ui.open) {
     const dog = game.dogTarget, t = dog ? { x: dog.x, y: dog.y - 0.4 } : game.target, [x, y] = toUI(t.x, t.y - (!dog && game.target.type === 'bldg' ? 2.4 : 1.6));
     const held = game.bag.slots[game.quick[game.quickSel]], food = held && ITEMS[held.id].cat === 'food' && ITEMS[held.id].use;
-    const label = dog ? (food ? '먹이 주기' : dog.kind === 'friend' ? '쓰다듬기' : '먹을 것을 손에 들어야 한다') : interactLabel(game, t);
+    const label = dog ? (dog.kind === 'lone' && dog.fedDays && dog.fedDays.includes(game.day) ? `오늘은 먹였다 (${dog.fedDays.length}/${CONFIG.tameFeedDays}일)` : food ? (dog.kind === 'lone' ? `먹이 주기 (${(dog.fedDays || []).length}/${CONFIG.tameFeedDays}일)` : '먹이 주기') : dog.kind === 'friend' ? '쓰다듬기' : '먹을 것을 손에 들어야 한다 (하루 한 번씩 사흘)') : interactLabel(game, t);
     const canAct = !label.startsWith('셔터가') && !label.startsWith('먹을 것을') && !label.startsWith('고양이 (');
     g.font = `400 17px ${UI_FONT_BODY}`; const w = g.measureText(label).width + (canAct ? 52 : 24);
     panel(g, x - w / 2, y - 18, w, 34);
