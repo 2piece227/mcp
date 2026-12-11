@@ -170,6 +170,7 @@ class Hud {
     if (game.ui.open === 'container') drawContainerWindow(game, g);
     drawDialog(game, g);
     if (game.fade > 0) { g.fillStyle = `rgba(0,0,0,${clamp(game.fade, 0, 1)})`; g.fillRect(0, 0, 1920, 1080); }
+    if (game.sleeping) drawSleepScreen(game, g);
     if (game.cards) drawCardScreen(game, g, game.realTime);
     if (game.paused) drawPauseScreen(game, g);
     if (game.over) drawResultScreen(game, g);

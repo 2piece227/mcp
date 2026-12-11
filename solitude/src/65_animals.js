@@ -38,7 +38,7 @@ class AnimalSystem {
     const extra = Math.floor((this.g.day - 1) / 7);
     for (const p of this.packs) for (let k = 0; k < p.size + extra; k++) {
       const a = new Animal('pack', p.x + this.R.range(-4, 4), p.y + this.R.range(-3, 3), { pack: p.id });
-      if (!isBlocked(this.g.map, a.x, a.y)) this.list.push(a); else { a.x = p.x; a.y = p.y; this.list.push(a); }
+      const f = freeSpotNear(this.g.map, a.x, a.y, 0.35); if (!f) continue; a.x = f.x; a.y = f.y; this.list.push(a); // 막힌 자리에 태어나지 않게
     }
   }
   spawnLoners() {
@@ -138,7 +138,10 @@ class AnimalSystem {
       let speed = 0, mx = 0, my = 0;
       const to = (tx, ty, sp) => { const ddx = tx - a.x, ddy = ty - a.y, l = Math.hypot(ddx, ddy); if (l > 0.2) { mx = ddx / l; my = ddy / l; speed = sp; } };
       const away = (sp) => { if (d > 0.01) { mx = -dx / d; my = -dy / d; speed = sp; } };
-      if (a.state === 'knock') { a.t -= dt; a.x += a.vx * dt; a.y += a.vy * dt; a.vx *= 0.85; a.vy *= 0.85; if (a.t <= 0) a.state = a.gone ? 'flee' : 'wander'; this.move(a, 0, 0, 0, dt); continue; }
+      if (a.state === 'knock') { // 맞고 밀려날 때도 벽·물건을 뚫지 않는다
+        a.t -= dt; const v = Math.hypot(a.vx, a.vy); if (v > 0.05) { const dir = a.dir; this.move(a, a.vx / v, a.vy / v, v, dt, true); a.dir = dir; }
+        a.vx *= 0.85; a.vy *= 0.85; if (a.t <= 0) a.state = a.gone ? 'flee' : 'wander'; continue;
+      }
       if (a.state === 'flee') { a.t -= dt; away(7); a.alpha = Math.max(0, a.t / 2.5); this.move(a, mx, my, speed, dt); continue; }
       const nearFire = fires.some(f => Math.hypot(f.x - a.x, f.y - a.y) < f.r + 2);
       if (a.kind === 'pack') {
@@ -162,13 +165,17 @@ class AnimalSystem {
           if (a.chase || d < CONFIG.dogThreat - (a.ignoreT > 0 ? 3 : 0)) {
             a.state = 'threat'; a.calm = 0;
             to(p.x, p.y, a.chase ? CONFIG.dogChaseSpeed : (a.charging ? 6 : 2.6));
-            if (d < 5 && Math.random() < dt * 0.6) a.charging = true;
+            if (d < 5.5 && Math.random() < dt * 1.6) a.charging = true; // 가까우면 곧 달려든다
             if (Math.random() < dt * 0.8) SND.play('bark', { d });
           } else if (d < det && !(a.ignoreT > 0)) { // 경계: 마주 본 채 물러나면 서서히 풀린다
-            a.state = 'alert'; a.charging = false; a.dir = dir8From(dx, dy);
-            const backing = !p.moving || (a.lastD != null && d > a.lastD + 0.001);
-            a.calm = (a.calm || 0) + (backing ? dt : -dt * 0.5);
+            a.state = 'alert'; a.charging = false;
+            // 풀리는 건 오직 '마주 본 채 천천히 물러날 때'. 가만히 서 있으면 개가 한 걸음씩 다가온다.
+            const fv = DIR_VEC[p.dir] || [0, 1], facing = d > 0.01 && (-dx * fv[0] + -dy * fv[1]) / d > 0.35;
+            const backing = p.moving && !p.running && facing && a.lastD != null && d > a.lastD + 0.001;
+            a.calm = Math.max(0, (a.calm || 0) + (backing ? dt : -dt * 0.7));
             if (a.calm > CONFIG.dogCalmSec) { a.state = 'wander'; a.ignoreT = CONFIG.dogIgnoreSec; a.calm = 0; }
+            else if (!backing) to(p.x, p.y, 1.1); // 슬금슬금
+            a.dir = dir8From(dx, dy);
             if (Math.random() < dt * 0.3) SND.play('growl', { d });
           } else { a.state = 'wander'; a.charging = false; a.calm = 0; this.wander(a, pack.x, pack.y, night ? 40 : 22, 1.3, dt); speed = a.ws; mx = a.wx; my = a.wy; }
           a.lastD = d;
@@ -213,15 +220,24 @@ class AnimalSystem {
     const dx = a.tx - a.x, dy = a.ty - a.y, l = Math.hypot(dx, dy) || 1;
     a.wx = dx / l; a.wy = dy / l; a.ws = a.pause ? 0 : sp;
   }
-  move(a, mx, my, speed, dt) {
+  // 몸 반지름만큼 벽·물건을 피해서 움직인다. 막히면 옆으로 비껴 돌아간다(돌진하는 멧돼지와 밀려나는 중은 비끼지 않는다)
+  move(a, mx, my, speed, dt, noSteer) {
     a.moving = speed > 0.05;
     if (!a.moving) return;
-    if (a.kind !== 'boar' || a.state !== 'charge') a.dir = dir8From(mx, my); else if (!a.dirSet) a.dir = dir8From(mx, my);
-    const nx = a.x + mx * speed * dt, ny = a.y + my * speed * dt, m = this.g.map;
-    if (!isBlocked(m, nx, a.y)) a.x = nx; else { a.wanderT = 0; if (a.state === 'charge') a.t = 0; }
-    if (!isBlocked(m, a.x, ny)) a.y = ny; else { a.wanderT = 0; if (a.state === 'charge') a.t = 0; }
+    const charge = a.kind === 'boar' && a.state === 'charge';
+    if (!charge) a.dir = dir8From(mx, my); else if (!a.dirSet) a.dir = dir8From(mx, my);
+    const m = this.g.map, r = a.kind === 'boar' ? 0.45 : 0.32, step = speed * dt;
+    const stuck = animalBlocked(m, a.x, a.y, r); // 이미 끼어 있으면 중심만 보고 빠져나온다
+    const free = (x, y) => stuck ? !isBlocked(m, x, y) : !animalBlocked(m, x, y, r);
+    const ang = Math.atan2(my, mx), offs = charge || noSteer ? [0] : [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
+    for (const o of offs) {
+      const ux = Math.cos(ang + o), uy = Math.sin(ang + o), nx = a.x + ux * step, ny = a.y + uy * step;
+      if (free(nx, ny)) { a.x = nx; a.y = ny; if (o && !charge) a.dir = dir8From(ux, uy); return; }
+      if (o === 0 && free(nx, a.y)) { a.x = nx; return; } // 벽을 따라 미끄러지기
+      if (o === 0 && free(a.x, ny)) { a.y = ny; return; }
+    }
+    a.wanderT = 0; if (charge) a.t = 0;
   }
-
   // 렌더러에 넘길 서 있는 물체 목록
   drawables() {
     return this.list.filter(a => a.alpha > 0.01).map(a => ({ y: a.y - 0.3, h: 0.3, draw: (ctx, sx, sy, P) => drawAnimal(ctx, a, sx, sy, P, this.g) }));
@@ -313,4 +329,13 @@ function nightRaid(game, ended) {
   if (Math.random() < 0.35) { game.hurt(CONFIG.raidBite, '자다가 들개에게 물렸다'); }
   game.raids = (game.raids || 0) + 1;
   return `밤새 들개들이 캠프 앞을 헤집어 놓았다. 음식 ${eaten}개를 잃었다. 보관함이나 울타리가 있었다면…`;
+}
+
+// 동물 몸통(반지름 r)이 막힌 칸에 걸리는지: 가운데와 네 귀퉁이
+function animalBlocked(m, x, y, r) {
+  return isBlocked(m, x, y) || isBlocked(m, x - r, y) || isBlocked(m, x + r, y) || isBlocked(m, x, y - r * 0.6) || isBlocked(m, x, y + r * 0.4);
+}
+function freeSpotNear(m, x, y, r) {
+  for (let k = 0; k <= 12; k++) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, px = x + Math.cos(a) * k * 0.5, py = y + Math.sin(a) * k * 0.5; if (!animalBlocked(m, px, py, r)) return { x: px, y: py }; if (!k) break; }
+  return null;
 }

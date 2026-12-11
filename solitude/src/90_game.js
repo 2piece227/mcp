@@ -87,7 +87,7 @@ class SolitudeGame {
     const c = this.cards; if (!c) return;
     this.pending = c.ids[i]; this.cards = null; SND.play('cardPick');
     if (c.hidden) this.say(`…${DISASTERS[this.pending].omen}.`); else this.say(DISASTERS[this.pending].say);
-    if (this.sleepAfterCard) { this.sleepAfterCard = false; this.sleeping.t = 1.2; this.sleeping.waitCard = false; }
+    if (this.sleepAfterCard) { this.sleepAfterCard = false; this.sleeping.t = SLEEP_T.close; this.sleeping.waitCard = false; }
   }
 
   // 아침 06:00: 밤이 남긴 것, 정신력, 오늘의 재해, 자동 저장
@@ -225,7 +225,7 @@ class SolitudeGame {
   }
 
   sleep() {
-    this.ui.open = null; this.sleeping = { t: 0, waitCard: false }; SND.play('sleep');
+    this.ui.open = null; this.sleeping = { t: 0, waitCard: false, day: this.day, from: this.gameMinutes, dream: pickDream(this) }; SND.play('sleep');
     const p = this.player; p.moving = false;
     const got = Object.entries(this.collected).filter(([id]) => ['water', 'canned', 'ramen', 'rice', 'snack'].includes(id)).map(([id, n]) => `${ITEMS[id].name} ${n}`);
     this.say(got.length ? `오늘 수확은 ${got.slice(0, 2).join(', ')}. 나쁘지 않았다.` : '오늘은 빈손. 내일은 다르겠지.');
@@ -342,19 +342,20 @@ class SolitudeGame {
     if (inp.hit('Escape')) { if (this.build) this.build = null; else if (this.ui.open) this.ui.open = null; else this.paused = !this.paused; }
     if (this.paused) { inp.endFrame(); return; }
 
-    // 잠: 화면이 어두워졌다가 06:00에 깬다
+    // 잠 (2026-12-11 연출): 눈이 감기고(어두워짐) → 밤하늘에 달이 지나가며 시계가 빠르게 돈다 → 동이 트며 'N일차' → 눈을 뜬다
     if (this.sleeping) {
-      const sl = this.sleeping;
+      const sl = this.sleeping, T1 = SLEEP_T.close, T2 = T1 + SLEEP_T.night;
       sl.t += dt;
-      this.fade = Math.min(1, sl.t / 1.2);
+      this.fade = Math.min(1, sl.t / T1);
       // 21:00~24:00에 잠들면 자정에 잠깐 깨어 징조를 고른 뒤 다시 잠든다
-      if (sl.t >= 1.2 && !sl.done && !sl.waitCard && this.cardsDay !== this.day && this.gameMinutes < 24 * 60) {
+      if (sl.t >= T1 && !sl.done && !sl.waitCard && this.cardsDay !== this.day && this.gameMinutes < 24 * 60) {
         this.decay((24 * 60 - this.gameMinutes) / 60, true); this.gameMinutes = 24 * 60;
         sl.waitCard = true; this.sleepAfterCard = true; this.openCards(); inp.endFrame(); return;
       }
-      if (sl.t > 2.2 && !sl.done) { sl.done = true; this.finishSleep(); if (this.over) { inp.endFrame(); return; } }
-      if (this.sleeping.t > 2.2) this.fade = Math.max(0, 1 - (this.sleeping.t - 2.2) / 1.2);
-      if (this.sleeping.t > 3.4) { this.sleeping = null; this.fade = 0; }
+      if (sl.t >= T1 && sl.showFrom == null) sl.showFrom = this.gameMinutes;
+      if (sl.t > T2 && !sl.done) { sl.done = true; this.finishSleep(); if (this.over) { inp.endFrame(); return; } SND.play('chime'); }
+      if (sl.t > T2) this.fade = Math.max(0, 1 - (sl.t - T2) / SLEEP_T.wake);
+      if (sl.t > T2 + SLEEP_T.wake) { this.sleeping = null; this.fade = 0; }
       inp.endFrame(); return;
     }
 
@@ -634,6 +635,57 @@ class SolitudeGame {
 
 // 개발용: 브라우저 콘솔에서 game.debugMind = true 로 정신력 값 보기
 let VINE_LEVEL = 0; // 날이 갈수록 벽의 덩굴이 짙어진다
+const SLEEP_T = { close: 1.4, night: 3.8, wake: 1.8 }; // 잠 연출 길이(실제 초)
+const DREAMS = {
+  good: ['꿈에서 누가 밥 먹으라고 불렀다.', '바다 꿈을 꿨다. 파도 소리가 아직 귀에 남아 있다.', '아무 꿈도 꾸지 않았다. 그게 좋았다.'],
+  normal: ['꿈속의 연구소는 불이 환했다.', '누군가 문을 두드리는 꿈.', '지하철을 타는 꿈. 사람이 가득했다.'],
+  low: ['꿈에서도 혼자였다.', '이름을 부르는 소리. 대답하려는데 목소리가 안 나온다.', '복도가 끝나지 않는 꿈.'],
+  verylow: ['깨고 싶지 않은 꿈이었다.', '…꿈이었나, 이게.', '눈을 감아도 감은 것 같지가 않다.'],
+};
+function pickDream(game) { const L = DREAMS[game.mind.stage()] || DREAMS.normal; return L[(game.day * 7 + Math.floor(game.mind.v)) % L.length]; }
+// 잠 화면 (HUD 맨 위, 1920x1080 기준)
+function drawSleepScreen(game, g) {
+  const sl = game.sleeping; if (!sl || game.cards) return;
+  const T1 = SLEEP_T.close, T2 = T1 + SLEEP_T.night, t = sl.t, now = game.realTime;
+  // 눈이 감기는 동안: 주인공 위로 z z z
+  if (t < T1 && game.view) {
+    const v = game.view, k2 = 1920 / CONFIG.viewW, px = (game.player.x - v.left) * v.P * k2, py = (game.player.y - v.top) * v.P * k2 - 150;
+    g.save(); g.fillStyle = '#e8e2d0'; g.textAlign = 'center';
+    for (let i = 0; i < 3; i++) { const q = (t * 0.8 + i / 3) % 1; g.globalAlpha = Math.sin(q * Math.PI) * (1 - t / T1 * 0.6); g.font = `700 ${22 + i * 8}px ${UI_FONT_TITLE}`; g.fillText('z', px + 20 + q * 40 + i * 6, py - q * 70); }
+    g.restore(); return;
+  }
+  if (t <= T2 + 0.01) { // 밤하늘
+    const a = clamp((t - T1) / 0.5, 0, 1) * clamp((T2 + 0.6 - t) / 0.6, 0, 1), k = smooth((t - T1) / SLEEP_T.night);
+    g.save(); g.globalAlpha = a;
+    const sky = g.createLinearGradient(0, 0, 0, 1080);
+    sky.addColorStop(0, lerpColor('#070b18', '#3a3c5e', k * k)); sky.addColorStop(1, lerpColor('#141a30', '#c98a5e', k * k * k));
+    g.fillStyle = sky; g.fillRect(0, 0, 1920, 1080);
+    for (let i = 0; i < 140; i++) { const x = hash2(i, 1, 3) * 1920, y = hash2(i, 2, 3) * 760, tw = 0.5 + 0.5 * Math.sin(now * (1 + hash2(i, 3, 3) * 3) + i); g.fillStyle = `rgba(240,236,220,${(0.25 + tw * 0.6) * (1 - k * 0.8)})`; const r = hash2(i, 4, 3) < 0.1 ? 3 : 2; g.fillRect(x, y, r, r); }
+    const mx = lerp(260, 1660, k), my = 620 - Math.sin(k * Math.PI) * 420; // 달이 하늘을 가로지른다
+    const glow = g.createRadialGradient(mx, my, 10, mx, my, 160); glow.addColorStop(0, 'rgba(240,232,200,0.35)'); glow.addColorStop(1, 'rgba(240,232,200,0)'); g.fillStyle = glow; g.fillRect(mx - 160, my - 160, 320, 320);
+    if (!drawSleepScreen.moon) { const c = document.createElement('canvas'); c.width = c.height = 100; const q = c.getContext('2d'); q.fillStyle = '#efe6c8'; q.beginPath(); q.arc(50, 50, 46, 0, 6.283); q.fill(); q.globalCompositeOperation = 'destination-out'; q.beginPath(); q.arc(68, 40, 42, 0, 6.283); q.fill(); drawSleepScreen.moon = c; } // 초승달 (오려 낸 부분은 하늘이 비친다)
+    g.drawImage(drawSleepScreen.moon, mx - 50, my - 50);
+    // 도시 실루엣 (불 꺼진 건물들 + 송신탑)
+    g.fillStyle = '#05070d';
+    for (let i = 0, x = 0; x < 1920; i++) { const w = 60 + hash2(i, 7, 9) * 120, h = 90 + hash2(i, 8, 9) * 220; g.fillRect(x, 1080 - h, w - 6, h); x += w; }
+    g.fillRect(1380, 640, 14, 440); g.fillRect(1362, 700, 50, 30); g.beginPath(); g.moveTo(1387, 520); g.lineTo(1383, 640); g.lineTo(1391, 640); g.fill();
+    // 시계: 잠든 시각에서 06:00까지 빠르게
+    const m = lerp(sl.showFrom != null ? sl.showFrom : sl.from, (24 + CONFIG.dayStartHour) * 60, k) % (24 * 60);
+    const hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(Math.floor(m % 60 / 10) * 10).padStart(2, '0');
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 12;
+    g.fillStyle = 'rgba(232,226,208,0.75)'; g.font = `400 26px ${UI_FONT_TITLE}`; g.fillText(`${sl.day}일차 밤`, 960, 330);
+    g.fillStyle = '#efe8d6'; g.font = `300 96px ${UI_FONT_TITLE}`; g.fillText(`${hh}:${mm}`, 960, 420);
+    for (let i = 0; i < 3; i++) { const q = (now * 0.35 + i / 3) % 1; g.globalAlpha = a * Math.sin(q * Math.PI) * 0.8; g.font = `700 ${26 + i * 10}px ${UI_FONT_TITLE}`; g.fillText('z', 1060 + q * 60 + i * 14, 470 - q * 90); }
+    g.globalAlpha = a * clamp((t - T1 - 1) / 0.8, 0, 1); g.fillStyle = 'rgba(232,226,208,0.8)'; g.font = `italic 400 24px ${UI_FONT_BODY}`; g.fillText(sl.dream, 960, 540);
+    g.restore(); return;
+  }
+  // 동틀 녘: 'N일차'가 떴다가 화면이 밝아진다
+  const w = t - T2, a = 1 - smooth(w / SLEEP_T.wake);
+  g.save(); g.globalAlpha = a; const sky = g.createLinearGradient(0, 0, 0, 1080); sky.addColorStop(0, '#9fb3c8'); sky.addColorStop(1, '#f1c48a'); g.fillStyle = sky; g.fillRect(0, 0, 1920, 1080);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2a2620'; g.font = `400 24px ${UI_FONT_TITLE}`; g.fillText('아침 06:00', 960, 440);
+  g.font = `300 92px ${UI_FONT_TITLE}`; g.fillText(`${game.day}일차`, 960, 520); g.restore();
+}
+function lerpColor(a, b, k) { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], clamp(k, 0, 1)))).join(',')})`; }
 const MORNING_LINES = ['…아침이다. 살아 있다.', '새소리. 그거 하나는 여전하네.', '눈 떴다. 오늘 할 일부터.', '아침 공기가 차다. 정신이 든다.', '또 아침. 다행이다, 아마도.'];
 const PLACE_FIRST = { bital: '비탈길에 집들이 다닥다닥. 다들 이 계단을 매일 오르내렸겠지.', villachon: '빌라촌. 베란다마다 빨래가 그대로 걸려 있다.', sijang: '시장이다. 천막 아래 좌판이 그대로다. 냄새는… 상상에 맡기자.', jungang: '중앙대로. 차선이 이렇게 넓었나. 차가 없으니 바다 같다.', gaecheon: '물소리. 개천이 아직 흐른다.', gongwon: '공원. 그네가 바람에 혼자 흔들린다.', haneulsan: '산 냄새. 저 위가 내가 나온 곳이다.' };
 const TRACE_LINES = {
