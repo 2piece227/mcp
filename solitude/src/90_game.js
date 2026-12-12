@@ -196,8 +196,8 @@ class SolitudeGame {
   dropItem(id, n) {
     if (n <= 0) return;
     const p = this.player;
-    let d = this.drops.find(d => Math.hypot(d.x - p.x, d.y - p.y) < 1);
-    if (!d) { d = { x: p.x, y: p.y + 0.2, items: [] }; this.drops.push(d); }
+    let d = this.drops.find(d => dropHere(this, d) && Math.hypot(d.x - p.x, d.y - p.y) < 1);
+    if (!d) { d = tagDrop(this, { x: p.x, y: p.y + 0.2, items: [] }); this.drops.push(d); }
     const e = d.items.find(e => e.id === id); if (e) e.n += n; else d.items.push({ id, n });
   }
   takeFromContainer(i) {
@@ -622,7 +622,7 @@ class SolitudeGame {
     const g = this.wctx;
     if (this.mode === 'title') { this.ui.regions = []; this.uctx.save(); this.uctx.scale(this.uiCanvas.width / 1920, this.uiCanvas.height / 1080); this.title.draw(this.uctx, g, this.realTime); this.uctx.restore(); return; }
     g.fillStyle = '#283224'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
-    const extras = this.drops.map(d => ({ y: d.y - 0.2, h: 0.2, draw: (ctx, sx, sy, P) => drawLootDrop(ctx, d, sx, sy, P, this) }));
+    const extras = this.drops.filter(d => dropHere(this, d)).map(d => ({ y: d.y - 0.2, h: 0.2, draw: (ctx, sx, sy, P) => drawLootDrop(ctx, d, sx, sy, P, this) }));
     for (const d of this.animals.drawables()) extras.push(d);
     for (const d of wildDrawables(this)) extras.push(d);
     if (this.roofView) { // 옥상에 선 주인공: 건물 그림 바로 다음에 그린다 (지붕 위에 보이게)

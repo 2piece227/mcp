@@ -13,7 +13,7 @@ function spillLoot(game, t) {
     const ang = (n === 1 ? 0.5 : i / (n - 1)) * Math.PI * 0.9 + Math.PI * 0.05, r = 0.55 + (i % 2) * 0.35;
     let x = cx + Math.cos(ang) * r * (n === 1 ? 0 : 1.3), y = cy + Math.sin(ang) * r * 0.6;
     [x, y] = freeFloor(game, x, y, cx, cy);
-    game.drops.push({ x, y, items: [e], loot: true, from: { x: cx, y: cy - 0.5 }, t0: game.realTime + i * 0.12 });
+    game.drops.push(tagDrop(game, { x, y, items: [e], loot: true, from: { x: cx, y: cy - 0.5 }, t0: game.realTime + i * 0.12 }));
   });
   SND.play('open');
   return n;

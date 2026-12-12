@@ -59,7 +59,7 @@ function applyDayStart(game) {
     R.shuffle(trees);
     for (const tr of trees.slice(0, 14 + lv * 6)) game.drops.push({ x: tr.x + R.range(-1.2, 1.2), y: tr.y + R.range(0.6, 1.6), items: [{ id: 'wood', n: R.int(1, 2) }], natural: true });
     // 캠프 밖에 둔 물건이 흩어진다
-    for (const d of game.drops) if (!d.natural && !game.inBaseArea(d.x, d.y)) { d.x += R.range(-4, 4); d.y += R.range(-4, 4); }
+    for (const d of game.drops) if (!d.natural && !d.room && !game.inBaseArea(d.x, d.y)) { d.x += R.range(-4, 4); d.y += R.range(-4, 4); }
   }
 }
 

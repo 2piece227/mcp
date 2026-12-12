@@ -38,6 +38,7 @@ function loadRun(game, s) {
   if (!sameMap) { // 지도가 바뀐 뒤의 옛 저장: 몸·가방·날짜는 살리고 동네 상태는 새로 (캠프 앞에서 깨어난다)
     game.player.x = m.start.x; game.player.y = m.start.y; game.cam.x = m.start.x; game.cam.y = m.start.y;
     s = { ...s, bld: [], prp: [], trees: [], camp: -1, objects: null, dogs: null };
+    game.drops = game.drops.filter(d => !d.room); // 집 번호가 바뀌었으니 방 안 더미는 주인을 알 수 없다
   }
   for (const [i, sr, loot, st, inter] of s.bld) { const b = m.buildings[i]; if (!b) continue; b.searched = !!sr; b.loot = loot; b.state = st; if (inter) b.interior = inter; }
   for (const [i, sr, loot] of s.prp) { const p = m.props[i]; if (!p) continue; p.searched = !!sr; p.loot = loot; }

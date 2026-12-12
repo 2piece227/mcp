@@ -24,6 +24,14 @@ function campHasBench(game) {
   return game.objects.some(q => q.kind === 'workbench' && (q.room ? q.room.bi === bi : game.inBaseArea(q.x, q.y)));
 }
 function roomTag(game) { const S = game.inside; return S ? { bi: game.map.buildings.indexOf(S.b), key: S.key } : null; }
+// 바닥에 놓인 물건도 같은 규칙: 방 안에서 떨군 것은 그 집 그 칸에만 있다
+function dropHere(game, d) { return objHere(game, d); }
+function tagDrop(game, d) { const t = roomTag(game); if (t) d.room = t; return d; }
+// 예전 저장의 꼬리표 없는 방 안 더미는, 그 방 틀에 처음 들어선 집의 것으로 붙인다
+function claimRoomDrops(game) {
+  const S = game.inside, r = S && S.room; if (!r) return;
+  for (const d of game.drops) if (!d.room && d.x >= r.x0 - 1 && d.x <= r.x1 + 1 && d.y >= r.y0 - 1 && d.y <= r.y1 + 2) tagDrop(game, d);
+}
 function objHere(game, o) {
   if (!o.room) return true;
   const S = game.inside; return !!S && game.map.buildings.indexOf(S.b) === o.room.bi && S.key === o.room.key;

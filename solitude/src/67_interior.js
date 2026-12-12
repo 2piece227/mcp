@@ -359,7 +359,7 @@ function loadRoom(game, b, type, key, at) {
     if (q.deco && !q.gone && !I.f[i]) { q.gone = true; setCollision(game.map, q.x, q.y, q.w, q.h, 0, true); } // 옛 저장: 이 자리에 물건 기록이 없다
   });
   const S = game.inside; S.room = room; S.key = key; S.type = type;
-  roomObjCollision(game);
+  roomObjCollision(game); claimRoomDrops(game);
   const pos = at || room.door;
   p.x = pos.x; p.y = pos.y; p.dir = at ? 'south' : 'north';
   game.cam.x = (room.x0 + room.x1) / 2; game.cam.y = (room.y0 + room.y1) / 2 - 0.6; game.fade = 0.9;

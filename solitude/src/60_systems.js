@@ -35,7 +35,7 @@ function findInteractable(game) {
   else if (pr.around && pr.act && !pr.gone) { const cx = clamp(p.x, pr.x, pr.x + pr.w), cy = clamp(p.y, pr.y - 0.3, pr.y + pr.h + 0.3); consider({ type: 'prop', o: pr, x: cx, y: cy }, cx, cy); } // 어느 쪽에서든 (약수터)
   else if ((pr.searchable || pr.act) && !pr.gone && !(pr.searched && !pr.act && !(pr.loot && pr.loot.length))) consider({ type: 'prop', o: pr, x: pr.x + pr.w / 2, y: pr.y }, pr.x + pr.w / 2, pr.iy != null ? pr.iy : pr.y + pr.h + 0.3);
   // 바닥의 물건이 손 닿는 곳에 있으면 가구보다 먼저 (뒤지고 나서 E를 또 누르면 줍게)
-  for (const d of game.drops) { const dd = Math.hypot(p.x - d.x, p.y - d.y); if (dd < R + 0.3 && dd - 1.2 < bd) { bd = Math.max(0, dd - 1.2); best = { type: 'drop', o: d, x: d.x, y: d.y }; } }
+  for (const d of game.drops) if (dropHere(game, d)) { const dd = Math.hypot(p.x - d.x, p.y - d.y); if (dd < R + 0.3 && dd - 1.2 < bd) { bd = Math.max(0, dd - 1.2); best = { type: 'drop', o: d, x: d.x, y: d.y }; } }
   for (const o of game.objects) if (objHere(game, o) && o.kind !== 'fence' && o.kind !== 'shelter' && o.kind !== 'alarm') { const r = o.rot && objRect(o); consider({ type: 'obj', o, x: o.x, y: o.y }, o.x, r ? r.y + r.d / 2 : o.y); }
   return best;
 }

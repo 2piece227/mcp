@@ -369,7 +369,7 @@ function tutUpdate(game) {
     if (!game.inside) { t.step = 'house'; tutMark(game, f, '빈집'); }
     else if (R && R.furn.some(q => q.searchable && q.searched)) tutStep(game, 'pick', '물건이 바닥에 튀어나왔어요. 다가가 E로 주워요. 주운 건 Tab 가방에서 볼 수 있어요.', 'E 줍기 · Tab 가방');
   } else if (t.step === 'pick') {
-    if (game.bag.has('wood') || (game.inside && !game.drops.some(d => d.loot && Math.hypot(d.x - p.x, d.y - p.y) < 12))) tutStep(game, 'claim', '잘했어요. 이제 침대에 다가가 E — 이 집을 캠프로 삼아요. 캠프는 언제든 다른 집으로 옮길 수 있어요.', 'E 침대');
+    if (game.bag.has('wood') || (game.inside && !game.drops.some(d => d.loot && dropHere(game, d) && Math.hypot(d.x - p.x, d.y - p.y) < 12))) tutStep(game, 'claim', '잘했어요. 이제 침대에 다가가 E — 이 집을 캠프로 삼아요. 캠프는 언제든 다른 집으로 옮길 수 있어요.', 'E 침대');
   } else if (t.step === 'claim') {
     if (base) tutStep(game, 'bench', '여기가 캠프예요. B를 눌러 짓기 → 작업대(나무 3 · 고철 2)를 집 안에 놓아요. 재료는 방금 뒤진 곳에서 나왔을 거예요.', 'B 짓기 · 클릭 놓기 · R 돌리기');
   } else if (t.step === 'bench') {
