@@ -73,13 +73,13 @@ class AnimalSystem {
 
   // 플레이어가 휘두름: 앞쪽 부채꼴 안의 동물을 맞힌다
   swing() {
-    const p = this.g.player, f = DIR_VEC[p.dir] || [0, 1];
+    const p = this.g.player;
     let hitAny = false;
     for (const a of this.list) {
       if (a.gone || a.kind === 'friend') continue; // 곁의 개는 휘두름에 맞지 않는다 (실수로 떠나보내지 않게)
       const dx = a.x - p.x, dy = a.y - p.y, d = Math.hypot(dx, dy);
       const tl = this.g.toolInHand(), reach = (tl && CONFIG.toolReach[tl.id]) || CONFIG.swingRange;
-      if (d > reach || (d > 0.6 && (dx * f[0] + dy * f[1]) / d < 0.0)) continue;
+      if (!inSwing(this.g, dx, dy, d, reach + 0.3)) continue; // 개는 움직이므로 조금 넉넉히
       hitAny = true;
       a.flash = 0.18; a.vx = dx / (d || 1) * 7; a.vy = dy / (d || 1) * 7; a.state = 'knock'; a.t = 0.25;
       SND.play('boop');

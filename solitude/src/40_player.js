@@ -40,13 +40,15 @@ class Player {
     if (input.isDown('KeyS') || input.isDown('ArrowDown')) dy += 1;
     this.moving = dx !== 0 || dy !== 0;
     this.running = this.moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && this.stamina > 0;
-    if (!this.moving) { if (this.faceTo) this.dir = dir8From(this.faceTo.x - this.x, this.faceTo.y - this.y); return; }
+    if (this.swingFx > 0 && this.swingDir) { this.swingLockDir = true; } else this.swingLockDir = false;
+    if (!this.moving) { if (this.swingLockDir) return; if (this.faceTo) this.dir = dir8From(this.faceTo.x - this.x, this.faceTo.y - this.y); return; }
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; } // 대각선 속도 보정
     if (Math.abs(dx) > Math.abs(dy)) this.face = dx < 0 ? 'left' : 'right'; else this.face = dy < 0 ? 'up' : 'down';
     this.dir = dir8From(dx, dy);
     // 경계 자세: 들개를 마주 본 채 천천히 걷는다 (뛰면 등을 보인다)
     const stance = this.faceTo && !this.running;
     if (stance) this.dir = dir8From(this.faceTo.x - this.x, this.faceTo.y - this.y);
+    if (this.swingLockDir) this.dir = this.swingDir; // 휘두르는 중엔 걸어도 몸은 겨눈 쪽을 본다
     const sp = (this.running ? CONFIG.runSpeed : CONFIG.walkSpeed * (stance ? CONFIG.stanceSpeed : 1)) * (this.slow || 1) * dt * (typeof onStairs === 'function' && map.stairs && onStairs(map, this.x, this.y) && dy ? 0.72 : 1);
     this.anim += dt;
     // X, Y 따로 충돌 검사 → 벽을 따라 미끄러짐
@@ -79,8 +81,6 @@ class Player {
   collides(map, x, y) { // 발밑 0.8×0.5m (y = 발 위치, 상자는 발 위쪽 0.5m)
     const hw = CONFIG.footW / 2, hh = CONFIG.footH;
     const e = 0.001;
-    for (const [px, py] of [[x - hw, y - hh], [x + hw - e, y - hh], [x - hw, y - e], [x + hw - e, y - e], [x, y - hh], [x, y - e]])
-      if (isBlocked(map, px, py)) return true;
-    return false;
+    return !footFree(map, x, y);
   }
 }

@@ -13,14 +13,13 @@ const isAxe = tool => !!tool && (tool.id === 'axe' || tool.id === 'fireaxe');
 
 // 손에 든 것을 휘둘렀는데 동물을 맞히지 못했을 때 앞의 나무를 찾는다
 function treeInFront(game) {
-  const p = game.player, f = DIR_VEC[p.dir] || [0, 1], m = game.map;
+  const p = game.player, m = game.map;
   let best = null, bd = 2.1;
   for (const t of game.nearbyTrees(5)) {
     if (t.felled != null) continue;
     // 줄기 상자의 가장 가까운 점까지 (큰 나무도 옆에 붙으면 닿는다)
     const cx = clamp(p.x, t.x, t.x + t.w), cy = clamp(p.y - 0.2, t.y, t.y + t.h), dx = cx - p.x, dy = cy - (p.y - 0.2), d = Math.hypot(dx, dy);
-    if (d > bd) continue;
-    if (d > 0.9 && (dx * f[0] + dy * f[1]) / d < -0.1) continue;
+    if (d > bd || !inSwing(game, dx, dy, d, 2.1)) continue;
     bd = d; best = t;
   }
   return best;
@@ -100,13 +99,21 @@ function gatherUpdate(game, dt) {
 }
 
 // 휘두르기 조준: 클릭한 쪽을 바라본다. 그쪽에 아무것도 없으면 손 닿는 곳의 가장 가까운 대상(동물·나무·가구)으로 돈다
+// 휘두르는 방향: 마우스 쪽 그대로 (8방향으로 깎지 않는다). 휘두르는 동안 이 방향으로 고정된다
+function swingVec(game) { const p = game.player; if (p.swingVec) return p.swingVec; const f = DIR_VEC[p.dir] || [0, 1], l = Math.hypot(f[0], f[1]) || 1; return [f[0] / l, f[1] / l]; }
+// 맞았는지: 손 닿는 거리 안, 겨눈 쪽 좌우 약 75° 안이면 맞는다 (몸에 붙은 것은 어느 쪽이든)
+function inSwing(game, dx, dy, d, reach) { const f = swingVec(game); return d <= reach && (d < 0.9 || (dx * f[0] + dy * f[1]) / d > 0.26); }
 function aimSwing(game, c) {
   const p = game.player, v = game.view;
+  let aimed = false;
   if (v && c && c.x != null) {
-    const wx = v.left + c.x / 2 / v.P, wy = v.top + c.y / 2 / v.P;
-    if (Math.hypot(wx - p.x, wy - (p.y - 0.6)) > 0.3) p.dir = dir8From(wx - p.x, wy - (p.y - 0.6));
+    const wx = v.left + c.x / 2 / v.P, wy = v.top + c.y / 2 / v.P, dx = wx - p.x, dy = wy - (p.y - 0.6), l = Math.hypot(dx, dy);
+    if (l > 0.3) { p.swingVec = [dx / l, dy / l]; aimed = true; }
   }
-  const f = DIR_VEC[p.dir] || [0, 1], cands = [];
+  if (!aimed) { const f = DIR_VEC[p.dir] || [0, 1], l = Math.hypot(f[0], f[1]) || 1; p.swingVec = [f[0] / l, f[1] / l]; }
+  p.dir = dir8From(p.swingVec[0], p.swingVec[1]); p.swingDir = p.dir;
+  if (aimed) return; // 마우스로 겨눴으면 그쪽으로만 (멋대로 돌지 않는다)
+  const f = p.swingVec, cands = [];
   for (const a of game.animals.list) if (!a.gone && (a.kind === 'pack' || a.kind === 'boar' || a.kind === 'hostile')) cands.push([a.x, a.y]);
   if (!game.inside) for (const t of game.nearbyTrees(4)) if (t.felled == null) cands.push([clamp(p.x, t.x, t.x + t.w), clamp(p.y - 0.2, t.y, t.y + t.h)]);
   if (game.inside) for (const q of game.inside.room.furn) if (q.breakable && !q.gone) cands.push([clamp(p.x, q.x, q.x + q.w), clamp(p.y - 0.2, q.y, q.y + q.h)]);
@@ -116,5 +123,5 @@ function aimSwing(game, c) {
     if (d < 0.9 || (dx * f[0] + dy * f[1]) / d > 0.35) { front = true; break; }
     if (d < bd) { bd = d; best = [dx, dy]; }
   }
-  if (!front && best) p.dir = dir8From(best[0], best[1]);
+  if (!front && best) { const l = Math.hypot(best[0], best[1]) || 1; p.swingVec = [best[0] / l, best[1] / l]; p.dir = p.swingDir = dir8From(best[0], best[1]); }
 }

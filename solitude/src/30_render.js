@@ -431,12 +431,14 @@ function drawProp(ctx, p, sx, sy, P, alpha) {
 // 주인공이 깨어나는 캡슐의 상태 (시작 연출이 바꾼다). 이어하기·시드 시작이면 늘 열려 있다
 const POD = { open: true, shake: 0 };
 // 손에 든 도구: 몸 옆에 들고 있다가, 휘두르면 앞쪽으로 크게 돈다
+function swingEase(t) { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); } // 빨리 나가서 끝에서 멈춘다
 function drawHeldTool(ctx, pl, x, y, P) {
   const at = SPRITES.icons; if (!at || !at.ready || at.meta.map[pl.heldTool] == null || pl.hidden || pl.action) return;
   const v = DIR_VEC[pl.dir] || [0, 1], side = v[0] < -0.1 ? -1 : 1, i = at.meta.map[pl.heldTool], n = at.meta.size, cols = at.meta.cols;
-  const hx = x + side * P * 0.32 + v[0] * P * 0.1, hy = y - P * 0.7 + v[1] * P * 0.15, base = Math.atan2(v[1], v[0]);
+  const sv = pl.swingFx > 0 && pl.swingVec ? pl.swingVec : v;
+  const hx = x + side * P * 0.32 + sv[0] * P * 0.12, hy = y - P * 0.7 + sv[1] * P * 0.15, base = Math.atan2(sv[1], sv[0]);
   let ang;
-  if (pl.swingFx > 0) { const t = 1 - pl.swingFx / 0.22; ang = base - 1.3 + t * 2.6; } // 앞쪽으로 크게 한 바퀴
+  if (pl.swingFx > 0) { const t = swingEase(1 - pl.swingFx / 0.22), dirS = sv[0] < -0.1 ? -1 : 1; ang = base - dirS * 1.15 + dirS * t * 2.3; } // 겨눈 쪽을 가운데 두고 한 번 쓸어 낸다
   else ang = side < 0 ? -2.4 : -0.75; // 평소: 날을 위로
   const d = Math.round(P * 0.8);
   ctx.save(); ctx.translate(Math.round(hx), Math.round(hy)); ctx.rotate(ang + Math.PI / 4);
@@ -448,11 +450,12 @@ function drawPlayer(ctx, pl, sx, sy, P) {
   if (pl.hidden) return;
   const x = sx(pl.x), y = sy(pl.y);
   if (pl.swingFx > 0) { // 휘두름: 앞쪽 부채꼴 (닿는 범위가 보이게)
-    const v = DIR_VEC[pl.dir] || [0, 1], a = Math.atan2(v[1], v[0]), t = pl.swingFx / 0.22, R = P * 1.9;
-    const cy0 = y - P * 0.5, sweep = (1 - t) * 2.2 - 1.1;
-    ctx.fillStyle = `rgba(240,236,220,${t * 0.16})`; ctx.beginPath(); ctx.moveTo(x, cy0); ctx.arc(x, cy0, R, a - 1.1, a + sweep); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = `rgba(250,246,230,${t * 0.85})`; ctx.lineWidth = Math.max(2, P / 7);
-    ctx.beginPath(); ctx.arc(x, cy0, R * 0.92, a - 1.1, a + sweep); ctx.stroke();
+    const v = pl.swingVec || DIR_VEC[pl.dir] || [0, 1], a = Math.atan2(v[1], v[0]), t = pl.swingFx / 0.22, R = P * 1.9;
+    const cy0 = y - P * 0.5, k = swingEase(1 - t), dirS = v[0] < -0.1 ? -1 : 1, a0 = a - dirS * 1.15, a1 = a0 + dirS * k * 2.3;
+    const lo = Math.min(a0, a1), hi = Math.max(a0, a1), tail = Math.max(lo, hi - 0.9); // 휘두른 자리에 남는 잔상 (끝부분이 진하다)
+    ctx.fillStyle = `rgba(240,236,220,${t * 0.14})`; ctx.beginPath(); ctx.moveTo(x, cy0); ctx.arc(x, cy0, R, lo, hi); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = `rgba(250,246,230,${t * 0.9})`; ctx.lineWidth = Math.max(2, P / 6);
+    ctx.beginPath(); dirS > 0 ? ctx.arc(x, cy0, R * 0.92, tail, hi) : ctx.arc(x, cy0, R * 0.92, lo, Math.min(hi, lo + 0.9)); ctx.stroke();
   }
   const behind = pl.heldTool && (pl.dir === 'north' || pl.dir === 'north-east' || pl.dir === 'north-west');
   if (behind) drawHeldTool(ctx, pl, x, y, P);

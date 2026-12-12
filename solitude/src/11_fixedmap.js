@@ -450,10 +450,10 @@ function buildFixedMap(seed) {
   // 문 앞은 비워 둔다: 드나드는 자리에 분리수거함·흔적이 놓이면 나오자마자 끼인다
   const doorXs = b => (b.doors || [0.5]).map(f => b.x + b.w * f);
   const nearDoor = (x, y, w) => buildings.some(b => b.enterable && doorXs(b).some(dx => x < dx + 2.2 && dx - 2.2 < x + w) && y > b.y + b.d - 1 && y < b.y + b.d + 4);
-  const TRACE = ['trace_table', 'trace_laundry', 'trace_toy', 'trace_photo'];
+  const TRACE = ['trace_laundry', 'trace_toy']; // 밖에 있을 법한 것만 (식탁·액자가 골목에 나와 있을 리 없고, 다섯 달 지난 라면 그릇도 말이 안 된다)
   const laneOf = (blk, i) => (GEN_LANES.find(L => L.block.key === blk && L.i === i) || {}).k;
   [[36, laneOf('nw', 1)], [80, laneOf('nw', 2)], [140, laneOf('nc', 1)], [20, laneOf('sw', 1)], [60, laneOf('sw', 2)]].forEach(([x, k], i) => {
-    if (!k) return; const y = rY(k, x) + 2.2, kind = TRACE[i % 4]; if (nearDoor(x, y, 1.8)) return;
+    if (!k) return; const y = rY(k, x) + 2.2, kind = TRACE[i % TRACE.length]; if (nearDoor(x, y, 1.8)) return;
     add({ kind, x, y, w: kind === 'trace_table' ? 1.8 : 1.4, h: 0.8, hgt: 0.9, solid: kind === 'trace_table', trace: true });
   });
   // 분리수거함 · 헌옷수거함 (골목·단지 안길)

@@ -343,7 +343,7 @@ function buildMap(seed) {
     for (const b of R.shuffle(homes.slice()).slice(0, R.int(6, 10))) add({ kind: 'clothesbin', x: b.x + b.w + 0.2, y: b.y + b.d - 1.2, w: 1, h: 0.8, hgt: 1.6, solid: true, searchable: true });
     for (const b of R.shuffle(homes.slice()).slice(0, R.int(6, 10))) add({ kind: 'recyclebin', x: b.x - 1.4, y: b.y + b.d - 1.1, w: 1.2, h: 0.8, hgt: 1.1, solid: true, searchable: true });
     // 사람의 흔적 (2장): 파밍 대상이 아니라 '보는' 대상. 주거 동의 집 앞에
-    const TRACE = ['trace_table', 'trace_laundry', 'trace_toy', 'trace_photo'];
+    const TRACE = ['trace_laundry', 'trace_toy']; // 밖에 있을 법한 것만 (식탁·액자가 골목에 나와 있을 리 없고, 다섯 달 지난 라면 그릇도 말이 안 된다)
     const homes2 = R.shuffle(buildings.filter(b => DONGS[b.dong].residential || b.kind === 'house' || b.kind === 'villa').slice());
     let tn = 0;
     for (const b of homes2) {
@@ -396,12 +396,12 @@ function fitToSprite(b, name) {
   b.d = dM; b.y = front - dM; b.sprite = name;
 }
 
-// 0.5m 충돌 격자
+// 0.25m 충돌 격자 (0.5m였을 때는 가구가 그림보다 최대 25cm씩 커져, 눈으로는 지나갈 틈이 막혀 있었다)
 function buildCollision(map) {
-  const S = 2, CW = map.W * S, CH = map.H * S;
+  const S = 4, CW = map.W * S, CH = map.H * S;
   const col = new Uint8Array(CW * CH);
   for (let y = 0; y < map.H; y++) for (let x = 0; x < map.W; x++) if (G_SOLID.has(map.ground[y * map.W + x])) {
-    const i = (y * S) * CW + x * S; col[i] = col[i + 1] = col[i + CW] = col[i + CW + 1] = 1;
+    for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) col[(y * S + a) * CW + x * S + b] = 1;
   }
   const mark = (x, y, w, h) => {
     for (let cy = Math.floor(y * S); cy < Math.ceil((y + h) * S); cy++) for (let cx = Math.floor(x * S); cx < Math.ceil((x + w) * S); cx++)
@@ -412,6 +412,13 @@ function buildCollision(map) {
   map.col = col; map.colW = CW; map.colH = CH; map.colS = S;
 }
 
+// 주인공 발밑 상자(footW×footH)가 (x, y)에 설 수 있는가. Player.collides와 같은 점을 본다
+function footFree(map, x, y) {
+  const hw = CONFIG.footW / 2, hh = CONFIG.footH, e = 0.001;
+  for (const [px, py] of [[x - hw, y - hh], [x + hw - e, y - hh], [x - hw, y - e], [x + hw - e, y - e], [x, y - hh], [x, y - e], [x - hw, y - hh / 2], [x + hw - e, y - hh / 2]])
+    if (isBlocked(map, px, py)) return false;
+  return true;
+}
 function isBlocked(map, x, y) { // 월드 좌표(m)
   const cx = Math.floor(x * map.colS), cy = Math.floor(y * map.colS);
   if (cx < 0 || cy < 0 || cx >= map.colW || cy >= map.colH) return true;
@@ -421,8 +428,8 @@ function isBlocked(map, x, y) { // 월드 좌표(m)
 // 검증: 시작 지점에서 모든 동과 들어갈 수 있는 건물 입구까지 걸어서 갈 수 있는가 (플러드 필)
 function validate(map) {
   const { col, colW: CW, colH: CH, colS: S } = map;
-  // 주인공 발밑(0.8×0.5m)을 고려해 한 칸(0.5m) 팽창한 격자에서 탐색
-  const free = (cx, cy) => cx > 0 && cy > 0 && cx < CW - 1 && cy < CH - 1 && !col[cy * CW + cx] && !col[cy * CW + cx + 1] && !col[cy * CW + cx - 1];
+  // 주인공 발밑 상자가 들어가는 칸만 따라 탐색
+  const free = (cx, cy) => cx > 0 && cy > 0 && cx < CW - 1 && cy < CH - 1 && footFree(map, (cx + 0.5) / S, (cy + 0.5) / S);
   const seen = new Uint8Array(CW * CH);
   const sx = Math.floor(map.start.x * S), sy = Math.floor(map.start.y * S);
   if (!free(sx, sy)) return false;
@@ -439,7 +446,7 @@ function validate(map) {
     if (!b.enterable) continue;
     const dx = Math.floor((b.x + b.w / 2) * S), dy = Math.floor((b.y + b.d + 0.6) * S);
     let ok = false;
-    for (let oy = 0; oy < 4 && !ok; oy++) for (let ox = -3; ox <= 3 && !ok; ox++) if (seen[(dy + oy) * CW + dx + ox]) ok = true;
+    for (let oy = 0; oy < 2 * S && !ok; oy++) for (let ox = -1.5 * S; ox <= 1.5 * S && !ok; ox++) if (seen[(dy + oy) * CW + dx + ox]) ok = true;
     b.reachable = ok;
     if (!ok) { if (b.facility && b.facility !== 'home') bad++; else b.enterable = false; }
   }

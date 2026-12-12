@@ -54,7 +54,7 @@ const CONFIG = {
   // 이동
   walkSpeed: 4,          // m/s
   runSpeed: 6.5,
-  footW: 0.8, footH: 0.5, // 발밑 충돌 크기(m)
+  footW: 0.7, footH: 0.45, // 발밑 충돌 크기(m)
 
   // 맵
   mapW: 800, mapH: 600,

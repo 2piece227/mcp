@@ -94,7 +94,10 @@ function applyHousehold(game, b, key, type, I) {
       cands.sort((A, B) => hash2(A[0] * 4 | 0, A[1] * 4 | 0, bi * 13 + i) - hash2(B[0] * 4 | 0, B[1] * 4 | 0, bi * 13 + i));
       for (const [x, y] of cands) {
         if (Math.abs(x + w / 2 - room.door.x) < w / 2 + 1.4 && y + h > room.y1 - 2.4) continue; // 문간
-        if (placed.some(o => x < o.x + o.w + 0.35 && o.x - 0.35 < x + w && y < o.y + o.h + 0.35 && o.y - 0.35 < y + h)) continue;
+        if (placed.some(o => { // 바짝 붙이거나(35cm 안), 사람이 지나갈 만큼(95cm) 띄운다. 어중간한 틈은 지나갈 수 있어 보이는데 막힌다
+          const gx = Math.max(o.x - (x + w), x - (o.x + o.w)), gy = Math.max(o.y - (y + h), y - (o.y + o.h)), gap = Math.max(gx, gy);
+          return gap < 0.35 || gap < 0.95 && (gx < 0.35 || gy < 0.35) && gap > 0.45;
+        })) continue;
         if (room.links.some(o => x < o.x + o.w + 0.8 && o.x - 0.8 < x + w && y < o.y + o.h + 0.8 && o.y - 0.8 < y + h)) continue;
         q.x = x; q.y = y; q.gone = false; placed.push(q); setCollision(map, x, y, w, h, 1, true);
         if (roomReachable(map, room, placed)) break;
@@ -115,7 +118,7 @@ function roomReachable(map, room, placed) {
   const seen = new Set(), q = [[Math.floor(room.door.x * cs), Math.floor(room.door.y * cs)]];
   while (q.length) {
     const [x, y] = q.pop(), k = y * map.colW + x;
-    if (x < X0 || x >= X1 || y < Y0 || y >= Y1 || seen.has(k) || map.col[k]) continue;
+    if (x < X0 || x >= X1 || y < Y0 || y >= Y1 || seen.has(k) || !footFree(map, (x + 0.5) / cs, (y + 0.5) / cs)) continue; // 사람이 실제로 지나갈 수 있는 틈만
     seen.add(k); q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
   }
   const near = (o, d) => { for (const k of seen) { const wx = (k % map.colW + 0.5) / cs, wy = (Math.floor(k / map.colW) + 0.5) / cs; if (wx > o.x - d && wx < o.x + o.w + d && wy > o.y - d && wy < o.y + o.h + d) return true; } return false; };

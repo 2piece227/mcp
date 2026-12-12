@@ -481,10 +481,11 @@ class SolitudeGame {
         if (it && it.cat !== 'tool' && it.use) { startUse(this, qs); this.swingCool = 0.35; continue; } } // 손에 든 게 먹을 것·약이면 바로 쓴다
       if (this.player.stamina < CONFIG.swingStamina) { this.say('팔이 안 올라간다.'); break; }
       this.swingCool = 0.45; this.swingFx = 0.22; this.player.stamina -= CONFIG.swingStamina; SND.play('swing');
-      aimSwing(this, c); // 마우스 쪽으로 돌아서 휘두른다 (앞에 아무것도 없으면 가장 가까운 대상)
+      aimSwing(this, c); this.player.swingFx = this.swingFx; // 마우스 쪽으로 돌아서 휘두른다. 휘두르는 동안 그 방향으로 고정
       const tool = this.toolInHand();
       const hitAnimal = this.animals.swing();
       if (!hitAnimal) { if (!swingAtTree(this, tool)) swingAtFurniture(this, tool); continue; }
+      this.shake = Math.max(this.shake || 0, 0.06); // 맞았다는 손맛
       if (tool) {
         wearTool(this, tool);
       }
