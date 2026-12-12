@@ -34,7 +34,7 @@ const CONFIG = {
 
   // 동물 (12장, 20장)
   dogPacks: [1, 3], dogPackSize: [3, 5], dogDetect: 15, dogThreat: 8, dogBite: 15, dogScatterSec: 4,
-  dogChaseSpeed: 7.2, dogCalmSec: 3, dogIgnoreSec: 12, stanceSpeed: 0.6, raidChance: 0.4, raidChanceDogs: 0.85, raidBite: 12,
+  dogChaseSpeed: 7.2, dogChaseTire: 5.0, dogTerritory: 38, dogLightSee: 46, dogCalmSec: 3, dogIgnoreSec: 12, stanceSpeed: 0.6, raidChance: 0.4, raidChanceDogs: 0.85, raidBite: 12,
   dogHitsToFlee: 2, swingRange: 2.0, swingStamina: 8, friendWarn: 20, tameFeedDays: 3, dogLeaveDays: 2,
   boarNotice: 8, boarCharge: 9, boarHit: 35,
   mindPet: 3, mindDogLeft: 20, mindDogScared: 10,

@@ -73,6 +73,38 @@ class SoundEngine {
     o.connect(g); node.connect(this.sfxBus); o.start(t); o.stop(t + dur + 0.05);
   }
 
+  // 개 짖는 소리 한 번 ('컹'): 성대(톱니파)가 짧게 올랐다 떨어지고, 입·목의 울림(포먼트 두 개)을 지난다. 멀수록 고음이 깎인다
+  woof({ pitch = 1, gain = 0.12, delay = 0, far = 0, pan = 0 }) {
+    if (!this.ok()) return;
+    const c = this.ctx, t = c.currentTime + delay, f0 = 340 * pitch * (0.94 + Math.random() * 0.12), dur = 0.15 + Math.random() * 0.05;
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * 0.9, t); o.frequency.linearRampToValueAtTime(f0 * 1.25, t + 0.025); o.frequency.exponentialRampToValueAtTime(f0 * 0.62, t + dur);
+    const sh = c.createWaveShaper(); const cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.4); } sh.curve = cv; // 거친 목소리
+    const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 780 * pitch; f1.Q.value = 3.5;
+    const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1650 * pitch; f2.Q.value = 5;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200 - far * 3300; lp.Q.value = 0.7;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.012); g.gain.setValueAtTime(gain * 0.8, t + dur * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g2 = c.createGain(); g2.gain.value = 0.55;
+    o.connect(sh); sh.connect(f1); sh.connect(f2); f1.connect(lp); f2.connect(g2); g2.connect(lp); lp.connect(g);
+    let node = g; if (pan && c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = pan; g.connect(pn); node = pn; }
+    node.connect(this.sfxBus); o.start(t); o.stop(t + dur + 0.05);
+    this.burst({ freq: 1400 * pitch, q: 1.2, dur: dur * 0.7, gain: gain * 0.25, delay, attack: 0.006 }); // 숨소리
+  }
+  // 으르렁: 낮은 성대음이 잘게 떨리고(초당 20번쯤), 목 울림이 붕붕거린다
+  growl({ gain = 0.08, dur = 0.9, delay = 0, pitch = 1 }) {
+    if (!this.ok()) return;
+    const c = this.ctx, t = c.currentTime + delay;
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(92 * pitch, t); o.frequency.linearRampToValueAtTime(104 * pitch, t + dur * 0.6); o.frequency.linearRampToValueAtTime(88 * pitch, t + dur);
+    const lfo = c.createOscillator(); lfo.frequency.value = 18 + Math.random() * 6; const lg = c.createGain(); lg.gain.value = 0.45;
+    const trem = c.createGain(); trem.gain.value = 0.55; lfo.connect(lg); lg.connect(trem.gain);
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 1.6;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.18); g.gain.setValueAtTime(gain, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(trem); trem.connect(f); f.connect(lp); lp.connect(g); g.connect(this.sfxBus);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    this.burst({ type: 'lowpass', freq: 300, q: 2, dur, gain: gain * 0.35, buf: 'brown', attack: 0.15, delay });
+  }
+
   // ---- 효과음 ----
   play(name, opt = {}) {
     switch (name) {
@@ -98,8 +130,14 @@ class SoundEngine {
       case 'chime': this.tone({ freq: 1318, dur: 1.6, gain: 0.035 }); this.tone({ freq: 1976, dur: 1.2, gain: 0.015, delay: 0.02 }); break;
       case 'sleep': this.tone({ freq: 220, dur: 2.2, gain: 0.05 }); this.tone({ freq: 330, dur: 2.4, gain: 0.03, delay: 0.3 }); break;
       case 'boop': this.tone({ freq: 330, to: 160, dur: 0.12, gain: 0.12, type: 'square' }); break; // 레트로한 '부' 소리 (피 없음)
-      case 'bark': { const g = clamp(0.12 - (opt.d || 0) * 0.004, 0.02, 0.12); this.burst({ freq: 700, q: 3, dur: 0.09, gain: g, sweep: 0.6 }); this.burst({ freq: 600, q: 3, dur: 0.1, gain: g * 0.8, sweep: 0.6, delay: 0.16 }); break; }
-      case 'growl': { const g = clamp(0.08 - (opt.d || 0) * 0.003, 0.015, 0.08); this.burst({ type: 'lowpass', freq: 260, q: 6, dur: 0.7, gain: g, buf: 'brown', attack: 0.1 }); break; }
+      case 'bark': { // 한 마리가 '컹, 컹' (거리에 따라 작고 먹먹해진다). opt.pitch: 개마다 목소리
+        const d = opt.d || 0, far = clamp((d - 4) / 40, 0, 1), g = clamp(0.16 - d * 0.0035, 0.025, 0.16), n = opt.n || (Math.random() < 0.5 ? 2 : Math.random() < 0.6 ? 1 : 3);
+        for (let i = 0; i < n; i++) this.woof({ pitch: (opt.pitch || 1) * (1 - i * 0.03), gain: g * (1 - i * 0.12), delay: i * (0.24 + Math.random() * 0.08), far });
+        break; }
+      case 'barkFar': { // 밤에 먼 데서 들려오는 개들 (여러 마리가 엇갈려)
+        for (let k = 0; k < 3; k++) { const pt = 0.8 + Math.random() * 0.5, st = k * 0.5 + Math.random() * 0.4; for (let i = 0; i < 2; i++) this.woof({ pitch: pt, gain: 0.03, delay: st + i * 0.28, far: 1, pan: (Math.random() - 0.5) * 1.4 }); }
+        break; }
+      case 'growl': { const g = clamp(0.1 - (opt.d || 0) * 0.004, 0.015, 0.1); this.growl({ gain: g, dur: 0.8 + Math.random() * 0.5, pitch: opt.pitch || 1 }); break; }
       case 'snort': this.burst({ freq: 400, q: 2, dur: 0.25, gain: 0.1, sweep: 0.5 }); this.burst({ freq: 300, q: 2, dur: 0.2, gain: 0.08, delay: 0.28 }); break;
       case 'swing': this.burst({ type: 'highpass', freq: 1500, dur: 0.12, gain: 0.05, sweep: 0.4, attack: 0.02 }); break;
       case 'craft': for (let i = 0; i < 3; i++) this.burst({ freq: 1200 + i * 300, q: 3, dur: 0.06, gain: 0.06, delay: i * 0.12 }); break;

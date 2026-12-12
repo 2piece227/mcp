@@ -8,6 +8,7 @@ class Animal {
   constructor(kind, x, y, opt = {}) {
     Object.assign(this, { kind, x, y, vx: 0, vy: 0, dir: 'south', state: 'wander', t: 0, hits: 0, flash: 0, alpha: 1, gone: false, home: { x, y }, cool: 0, anim: 0 }, opt);
     this.wanderT = 0; this.tx = x; this.ty = y;
+    if (this.voice == null) this.voice = 0.82 + ((Math.abs(Math.floor(x * 13 + y * 7)) % 37) / 37) * 0.4; // 개마다 목소리 높낮이
   }
   get sprite() { return this.kind === 'boar' ? 'boar' : this.kind === 'pack' ? 'dog_pack' : 'dog_lone'; }
 }
@@ -144,6 +145,10 @@ class AnimalSystem {
   }
 
   update(dt) {
+    { const g0 = this.g, nt = g0.hour() >= 20 || g0.hour() < 5; // 밤: 가끔 먼 데서 개들이 짖는다 (어느 쪽에 무리가 있는지 귀로 안다)
+      this.farT = (this.farT == null ? 20 : this.farT) - dt;
+      if (nt && this.farT <= 0 && !g0.sleeping && g0.today !== 'calm') { this.farT = 25 + Math.random() * 40; const pl = g0.player, pk = (this.packs || []).find(q => { const dd = Math.hypot(q.x - pl.x, q.y - pl.y); return dd > 30 && dd < 120; }); if (pk) SND.play('barkFar'); }
+    }
     const g = this.g, p = g.inside ? { x: g.inside.out.x, y: g.inside.out.y, running: false } : g.player, night = g.hour() >= 20 || g.hour() < 5, calm = g.today === 'calm';
     const fires = g.fireSources();
     for (const a of this.list) {
@@ -179,12 +184,27 @@ class AnimalSystem {
         else {
           if (a.ignoreT > 0) a.ignoreT -= dt;
           if (p.running && d < det && !a.chase) { a.chase = true; a.chaseT = 0; if (!g.saidChase) { g.saidChase = true; g.say('…뛰면 안 됐는데! 바보!'); } } // 등을 보이고 뛰었다: 쫓는다
-          if (a.chase) { a.chaseT = (a.chaseT || 0) + dt; if (d > det * 1.8 || a.chaseT > 25 || g.inside) a.chase = false; } // 멀어지거나 지치면 포기
-          if (a.chase || d < CONFIG.dogThreat - (a.ignoreT > 0 ? 3 : 0)) {
+          const fromHome = Math.hypot(a.x - pack.x, a.y - pack.y);
+          if (a.chase) { // 영역 밖까지는 안 쫓는다 · 오래 뛰면 지친다 · 멀어지거나 건물로 들어가면 포기
+            a.chaseT = (a.chaseT || 0) + dt;
+            const out = fromHome > CONFIG.dogTerritory;
+            if (d > det * 1.6 || a.chaseT > 12 || g.inside || out) {
+              a.chase = false; a.charging = false; a.ignoreT = CONFIG.dogIgnoreSec; a.state = 'border'; a.t = 2.5 + Math.random();
+              if (out && !g.saidBorder) { g.saidBorder = true; g.say('…멈췄다. 저기까지가 저놈들 영역인가 보다.'); }
+            }
+          }
+          if (!a.chase && fromHome > CONFIG.dogTerritory * 1.3 && a.state !== 'border') { a.state = 'border'; a.t = 1.5; a.ignoreT = Math.max(a.ignoreT || 0, 6); } // 영역을 벗어났으면 돌아간다
+          const lightOn = night && g.lantern && g.lantern.on && !g.inside;
+          if (a.state === 'border') { // 영역 끝: 멈춰 서서 짖다가 무리 쪽으로 돌아간다
+            a.t -= dt; a.dir = dir8From(dx, dy); if (Math.random() < dt * 1.5) SND.play('bark', { d, pitch: a.voice });
+            if (a.t <= 0) { a.state = 'return'; }
+          } else if (a.state === 'return') { to(pack.x, pack.y, 2.4); if (fromHome < 10) a.state = 'wander'; }
+          else if (a.chase || d < CONFIG.dogThreat - (a.ignoreT > 0 ? 3 : 0)) {
             a.state = 'threat'; a.calm = 0;
-            to(p.x, p.y, a.chase ? CONFIG.dogChaseSpeed : (a.charging ? 6 : 2.6));
+            const tire = a.chaseT > 4 ? Math.max(CONFIG.dogChaseTire, CONFIG.dogChaseSpeed - (a.chaseT - 4) * 0.6) : CONFIG.dogChaseSpeed; // 처음엔 사람보다 빠르지만 금방 지친다
+            to(p.x, p.y, a.chase ? tire : (a.charging ? 6 : 2.6));
             if (d < 5.5 && Math.random() < dt * 1.6) a.charging = true; // 가까우면 곧 달려든다
-            if (Math.random() < dt * 0.8) SND.play('bark', { d });
+            if (Math.random() < dt * 0.8) SND.play('bark', { d, pitch: a.voice });
           } else if (d < det && !(a.ignoreT > 0)) { // 경계: 마주 본 채 물러나면 서서히 풀린다
             a.state = 'alert'; a.charging = false;
             // 풀리는 건 '걸어서 천천히 물러날 때'. 가만히 서 있으면 개가 한 걸음씩 다가온다.
@@ -194,8 +214,12 @@ class AnimalSystem {
             if (a.calm > CONFIG.dogCalmSec) { a.state = 'wander'; a.ignoreT = CONFIG.dogIgnoreSec; a.calm = 0; }
             else if (!backing) to(p.x, p.y, 1.1); // 슬금슬금
             a.dir = dir8From(dx, dy);
-            if (Math.random() < dt * 0.3) SND.play('growl', { d });
-          } else { a.state = 'wander'; a.charging = false; a.calm = 0; this.wander(a, pack.x, pack.y, night ? 40 : 22, 1.3, dt); speed = a.ws; mx = a.wx; my = a.wy; }
+            if (Math.random() < dt * 0.3) SND.play('growl', { d, pitch: a.voice });
+          } else if (lightOn && d < CONFIG.dogLightSee && !(a.ignoreT > 0) && fromHome < CONFIG.dogTerritory) { // 어둠 속 불빛: 무엇인지 보러 다가온다
+            a.state = 'curious'; a.charging = false; a.calm = 0; to(p.x, p.y, 1.9);
+            if (!g.saidLight) { g.saidLight = true; g.say('…불빛을 보고 뭔가 다가온다. 손전등을 끄는 게 낫겠다.'); }
+            if (Math.random() < dt * 0.25) SND.play('bark', { d, pitch: a.voice, n: 1 });
+          } else { a.state = a.state === 'return' ? 'return' : 'wander'; a.charging = false; a.calm = 0; this.wander(a, pack.x, pack.y, night ? 40 : 22, 1.3, dt); speed = a.ws; mx = a.wx; my = a.wy; }
           a.lastD = d;
         }
       } else if (a.kind === 'lone') {
@@ -221,16 +245,16 @@ class AnimalSystem {
         a.guardCool = (a.guardCool || 0) - dt;
         if (foe) {
           a.guarding = true; to(foe.x, foe.y, 7);
-          if (Math.random() < dt * 1.2) SND.play('bark', { d: 1 });
+          if (Math.random() < dt * 1.2) SND.play('bark', { d: 1, pitch: a.voice });
           if (Math.hypot(foe.x - a.x, foe.y - a.y) < 1.6 && a.guardCool <= 0) { // 맞붙는다: 들개가 물러나 한동안 다가오지 않는다
             a.guardCool = 1.2; foe.state = 'scatter'; foe.t = 2.5; foe.chase = false; foe.charging = false; foe.calm = 0; foe.ignoreT = CONFIG.dogIgnoreSec; foe.cool = Math.max(foe.cool || 0, 4);
-            SND.play('growl', { d: 1 }); a.wag = 0;
+            SND.play('growl', { d: 1, pitch: a.voice }); a.wag = 0;
             if (!g.saidGuard) { g.saidGuard = true; g.toast('개가 들개 앞을 막아선다. 들개가 물러났다'); }
           }
         } else a.guarding = false;
         // 위험이 20m 안에 오면 먼저 짖는다
         const danger = this.list.find(o => (o.kind === 'pack' || o.kind === 'boar') && !o.gone && Math.hypot(o.x - p.x, o.y - p.y) < CONFIG.friendWarn);
-        if (danger && (a.barkCool || 0) <= 0) { a.barkCool = 6; SND.play('bark', { d: 2 }); g.say('…개가 어딘가를 보며 짖는다.'); }
+        if (danger && (a.barkCool || 0) <= 0) { a.barkCool = 6; SND.play('bark', { d: 2, pitch: a.voice }); g.say('…개가 어딘가를 보며 짖는다.'); }
         a.barkCool = (a.barkCool || 0) - dt;
       } else if (a.kind === 'boar') {
         if (g.absHours() > a.until) { a.state = 'flee'; a.gone = true; a.t = 3; continue; }

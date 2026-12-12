@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
     A.list = A.list.filter(a => a === dog); const pl = g.player;
     // 넓은 대로 위
     pl.x = 200; pl.y = g.map.roads.ave ? 0 : 0; const sp = g.map.roads.ave.sp[Math.floor(g.map.roads.ave.sp.length * 0.6)]; pl.x = sp[0]; pl.y = sp[1]; pl.moving = false; pl.running = false;
-    dog.x = pl.x + 7; dog.y = pl.y; dog.state = 'wander'; dog.gone = false; dog.alpha = 1; dog.chase = false; dog.ignoreT = 0; dog.cool = 0;
+    dog.x = pl.x + 7; dog.y = pl.y; A.packs[dog.pack].x = pl.x + 10; A.packs[dog.pack].y = pl.y; // 무리 영역 안에서 dog.state = 'wander'; dog.gone = false; dog.alpha = 1; dog.chase = false; dog.ignoreT = 0; dog.cool = 0;
     g.gameMinutes = 14 * 60; const hp0 = g.stats.hp; let bit = -1;
     for (let i = 0; i < 60 * 20; i++) { A.update(1 / 60); if (g.stats.hp < hp0) { bit = i / 60; break; } }
     return { bitAfterSec: bit, hp0, hp: g.stats.hp };
