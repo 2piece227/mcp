@@ -158,7 +158,7 @@ class SolitudeGame {
       if (g === G.WATER) return { type: 'river', x: p.x, y: p.y - 0.5, icy: this.today === 'cold' };
     }
     const L = this.lightInfo;
-    if (L && L.dark > 0.6 && !this.lantern.on && !this.status.torch && this.today !== 'rain' && this.today !== 'fog') {
+    if (L && L.dark > 0.6 && !this.lantern.on && !this.status.torch && this.today !== 'rain' && this.today !== 'fog' && !this.inside) { // 지붕 아래(실내)에서는 하늘이 안 보인다
       const g = m.ground[(p.y | 0) * m.W + (p.x | 0)];
       if (OPEN_SKY.has(g) && !this.fireSources().some(f => Math.hypot(f.x - p.x, f.y - p.y) < f.r + 1)) return { type: 'sky', x: p.x, y: p.y };
     }
@@ -376,7 +376,7 @@ class SolitudeGame {
     if (this.stargazing) {
       const sg = this.stargazing; sg.t += dt;
       const gh2 = dt * 4 / CONFIG.secPerGameHour;
-      this.gameMinutes += gh2 * 60; this.decay(gh2, false); this.mind.add(CONFIG.mindStars * gh2);
+      this.gameMinutes += gh2 * 60; this.decay(gh2, false); this.mind.add(CONFIG.mindStars * gh2 * (sg.mind || 1));
       this.animals.update(dt * 4);
       const anyKey = inp.pressed.size > 0 || inp.clicks.length > 0;
       if ((sg.t > 1 && anyKey) || this.gameMinutes >= 24 * 60 && this.cardsDay !== this.day || this.lightInfo && this.lightInfo.dark < 0.5) { this.stargazing = null; }
@@ -557,7 +557,7 @@ class SolitudeGame {
         const t = this.target, label = interactLabel(this, t);
         if (t.type === 'obj') useObject(this, t.o);
         else if (t.type === 'river') { if (t.icy) this.say('강이 얼어 물을 뜰 수 없다.'); else if (this.bag.takeId('bottle', 1)) { this.bag.add('dirty', 1); SND.play('drink'); this.toast('강물을 떴다. 끓여야 마실 수 있다.'); } else this.say('맨손으론 못 뜬다. 병이 필요해.'); }
-        else if (t.type === 'sky') { this.stargazing = { t: 0 }; this.say(Math.random() < 0.5 ? '사람이 없어지니까 별이 돌아왔네.' : '서울에서 은하수를 보다니. 아니, 하나시였지.'); }
+        else if (t.type === 'sky') { const sky = nightSky(this); this.stargazing = { t: 0, mind: sky.mind }; this.say(skyLine(this)); }
         else if (t.type === 'drop') pickDrop(this, t.o);
         else if (t.type === 'cat') feedCat(this, t.o);
         else if (t.type === 'prop' && t.o.searched && !t.o.act) this.say('여긴 이미 털었다.');

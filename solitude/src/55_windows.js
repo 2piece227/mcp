@@ -243,27 +243,81 @@ function drawToasts(game, g) {
   if (game.hitFlash > 0) { g.fillStyle = `rgba(255,255,255,${game.hitFlash * 0.35})`; g.fillRect(0, 0, 1920, 1080); } // 다쳤을 때: 붉은색 대신 하얗게
 }
 
-// 하늘 보기 (14장): 화면이 위로 올라가며 별이 가득한 밤하늘. 은하수, 가끔 별똥별
+// 하늘 보기 (14장): 화면이 위로 올라가며 밤하늘. 밤마다 다르다 — 달의 모양(하루에 한 칸씩, 8단계로 압축한 한 달),
+// 그리고 그날 밤의 일(유성우 · 인공위성 · 밝은 행성 · 엷은 구름). 달이 밝을수록 흐린 별과 은하수가 묻힌다(실제처럼)
 const SKY_STARS = Array.from({ length: 520 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() < 0.1 ? 2 : 1, b: 0.25 + Math.random() * 0.75, tw: Math.random() * 6.28 }));
+const MOON_PHASES = [
+  { name: '그믐', f: 0 }, { name: '초승달', f: 0.125 }, { name: '상현달', f: 0.25 }, { name: '차오르는 달', f: 0.375 },
+  { name: '보름달', f: 0.5 }, { name: '기우는 달', f: 0.625 }, { name: '하현달', f: 0.75 }, { name: '그믐달', f: 0.875 }];
+const SKY_EVENTS = {
+  clear:     { name: null, mind: 1, lines: ['조용하다. 별이 많다.', '목이 아플 때까지 올려다봤다.'] },
+  meteors:   { name: '유성우', mind: 1.6, lines: ['또 떨어진다. 세다가 잊어버렸다.', '별똥별이 이렇게 흔한 거였나.'] },
+  satellite: { name: '인공위성', mind: 1.1, lines: ['저 점은 움직인다. 인공위성이다. 저건 아직 돌고 있다.', '누가 띄운 건지도 모르는 게 머리 위를 지나간다.'] },
+  planet:    { name: '밝은 행성', mind: 1.1, lines: ['저 밝은 건 깜빡이지 않는다. 별이 아니라 행성이다.', '서쪽에 유난히 밝은 게 하나 떠 있다.'] },
+  clouds:    { name: '엷은 구름', mind: 0.7, lines: ['구름이 자꾸 가린다. 그래도 사이사이로 보인다.', '오늘은 하늘이 반쯤만 열렸다.'] },
+};
+// 그날 밤의 하늘: 판 seed와 날짜로 정해진다 (같은 날 다시 봐도 같다)
+function nightSky(game) {
+  const seed = (game.map && game.map.seed) || 0, day = game.day || 1;
+  const phaseI = ((seed % 8) + day + 3) % 8, ph = MOON_PHASES[phaseI];
+  const r = hash2(day, seed % 997, 515);
+  const event = r < 0.22 ? 'meteors' : r < 0.40 ? 'satellite' : r < 0.56 ? 'planet' : r < 0.70 ? 'clouds' : 'clear';
+  const illum = (1 - Math.cos(ph.f * Math.PI * 2)) / 2; // 0 그믐 ~ 1 보름
+  const mind = SKY_EVENTS[event].mind * (illum < 0.2 ? 1.2 : 1); // 달 없는 밤은 은하수가 선명하다
+  return { phaseI, phase: ph.name, f: ph.f, illum, event, ev: SKY_EVENTS[event], mind, label: [ph.name, SKY_EVENTS[event].name].filter(Boolean).join(' · ') };
+}
+function skyLine(game) {
+  const s = nightSky(game), L = s.event !== 'clear' ? s.ev.lines : s.illum > 0.85 ? ['보름달이 밝아서 그림자가 진다. 별은 좀 묻혔다.', '달빛만으로도 동네가 다 보인다.'] : s.illum < 0.15 ? ['달이 없다. 은하수가 강처럼 흐른다.', '이렇게 깜깜한 서울 하늘은 처음이다.'] : s.ev.lines;
+  return L[(game.day + ((game.map && game.map.seed) || 0)) % L.length];
+}
+// 달 그리기: 밝은 반원 + 명암 경계(타원). 차오를 때는 오른쪽, 기울 때는 왼쪽이 밝다
+function drawMoon(g, cx, cy, R, f) {
+  const k = Math.cos(f * Math.PI * 2), waxing = f <= 0.5;
+  g.save(); g.translate(cx, cy); if (!waxing) g.scale(-1, 1);
+  const glow = g.createRadialGradient(0, 0, R * 0.8, 0, 0, R * (2.4 + 2 * (1 - k) / 2)); glow.addColorStop(0, `rgba(230,228,210,${0.10 + 0.18 * (1 - k) / 2})`); glow.addColorStop(1, 'rgba(230,228,210,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, R * 4.5, 0, 6.283); g.fill();
+  g.fillStyle = 'rgba(40,44,56,0.55)'; g.beginPath(); g.arc(0, 0, R, 0, 6.283); g.fill(); // 지구빛에 희미한 나머지
+  if (f > 0.02 && f < 0.98) {
+    g.fillStyle = '#ece8d4'; g.beginPath(); g.moveTo(0, -R); g.arc(0, 0, R, -Math.PI / 2, Math.PI / 2, false);
+    g.ellipse(0, 0, Math.max(0.01, Math.abs(k) * R), R, 0, Math.PI / 2, -Math.PI / 2, k > 0); g.closePath(); g.fill();
+    g.clip(); // 바다 무늬는 밝은 쪽에만
+    g.fillStyle = 'rgba(160,156,140,0.35)'; for (const [x, y, r] of [[0.3, -0.2, 0.16], [0.45, 0.25, 0.11], [0.1, 0.4, 0.09], [-0.25, -0.1, 0.14], [-0.4, 0.3, 0.1]]) { g.beginPath(); g.arc(x * R, y * R, r * R, 0, 6.283); g.fill(); }
+  }
+  g.restore();
+}
 function drawStargaze(game, g) {
   const sg = game.stargazing; if (!sg) return;
-  const t = sg.t, a = clamp(t / 1.6, 0, 1), rise = (1 - a) * 500;
+  const sky = nightSky(game), dimF = 1 - sky.illum * 0.55, cloudy = sky.event === 'clouds';
+  const t = sg.t, a = clamp(t / 1.6, 0, 1), rise = (1 - a) * 500, rt = game.realTime;
   g.save(); g.globalAlpha = a;
-  const grd = g.createLinearGradient(0, 0, 0, 1080); grd.addColorStop(0, '#03050b'); grd.addColorStop(0.75, '#0b1020'); grd.addColorStop(1, '#131a28');
+  const grd = g.createLinearGradient(0, 0, 0, 1080); const lift = Math.round(sky.illum * 14);
+  grd.addColorStop(0, `rgb(${3 + lift},${5 + lift},${11 + lift * 1.5})`); grd.addColorStop(0.75, `rgb(${11 + lift},${16 + lift},${32 + lift})`); grd.addColorStop(1, '#131a28');
   g.fillStyle = grd; g.fillRect(0, 0, 1920, 1080);
   g.translate(0, rise);
+  // 은하수: 달이 밝으면 묻힌다
   g.save(); g.translate(960, 420); g.rotate(-0.42);
-  for (let k = 0; k < 3; k++) { const mw = g.createLinearGradient(0, -140 + k * 30, 0, 140 - k * 30); mw.addColorStop(0, 'rgba(190,200,230,0)'); mw.addColorStop(0.5, `rgba(190,200,230,${0.05 + k * 0.02})`); mw.addColorStop(1, 'rgba(190,200,230,0)'); g.fillStyle = mw; g.fillRect(-1400, -140 + k * 30, 2800, 280 - k * 60); }
+  for (let k = 0; k < 3; k++) { const mw = g.createLinearGradient(0, -140 + k * 30, 0, 140 - k * 30); mw.addColorStop(0, 'rgba(190,200,230,0)'); mw.addColorStop(0.5, `rgba(190,200,230,${(0.05 + k * 0.02) * (1 - sky.illum * 0.85) * (cloudy ? 0.5 : 1)})`); mw.addColorStop(1, 'rgba(190,200,230,0)'); g.fillStyle = mw; g.fillRect(-1300, -140 + k * 30, 2600, 280 - k * 60); }
   g.restore();
-  for (const s of SKY_STARS) { g.fillStyle = `rgba(228,230,242,${s.b * (0.6 + 0.4 * Math.sin(game.realTime * 1.1 + s.tw))})`; g.fillRect(s.x * 1920, s.y * 900, s.s, s.s); }
-  // 별똥별
-  const ph = (game.realTime % 7) / 7;
-  if (ph < 0.08) { const p = ph / 0.08, sx = 1500 - p * 600, sy = 120 + p * 260; const tr = g.createLinearGradient(sx, sy, sx + 120, sy - 52); tr.addColorStop(0, 'rgba(240,240,255,0.9)'); tr.addColorStop(1, 'rgba(240,240,255,0)'); g.strokeStyle = tr; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 120, sy - 52); g.stroke(); }
+  // 별: 흐린 별부터 달빛에 묻힌다
+  for (const s of SKY_STARS) { const vis = s.b - (1 - dimF) * 0.75; if (vis <= 0.05) continue; g.fillStyle = `rgba(228,230,242,${vis * (0.6 + 0.4 * Math.sin(rt * 1.1 + s.tw))})`; g.fillRect(s.x * 1920, s.y * 900, s.s, s.s); }
+  // 달: 모양에 따라 떠 있는 자리도 다르다 (초저녁 서쪽 초승달 ~ 동쪽 하현달)
+  if (sky.f > 0.02 && sky.f < 0.98) drawMoon(g, 260 + sky.f * 1400, 170 + Math.abs(sky.f - 0.5) * 260, 34, sky.f);
+  // 그날 밤의 일
+  if (sky.event === 'planet') { g.fillStyle = 'rgba(255,248,220,0.95)'; g.fillRect(330, 610, 4, 4); g.fillStyle = 'rgba(255,248,220,0.18)'; g.beginPath(); g.arc(332, 612, 10, 0, 6.283); g.fill(); }
+  if (sky.event === 'satellite') { const p = ((rt % 26) / 26), sx = 200 + p * 1500, sy = 640 - p * 420; if (p < 0.9) { g.fillStyle = `rgba(235,238,245,${0.85 * Math.min(1, (0.9 - p) * 6)})`; g.fillRect(sx, sy, 2, 2); } }
+  const meteors = sky.event === 'meteors' ? [[2.3, 0], [3.1, 0.4], [4.2, 0.7], [5.6, 0.2]] : [[7, 0]];
+  for (const [per, off] of meteors) {
+    const ph = ((rt + off * per) % per) / per; if (ph >= 0.08 * (7 / per)) continue;
+    const p = ph / (0.08 * (7 / per)), x0 = 1500 - off * 900, y0 = 120 + off * 200, sx = x0 - p * 600, sy = y0 + p * 260;
+    const tr = g.createLinearGradient(sx, sy, sx + 120, sy - 52); tr.addColorStop(0, 'rgba(240,240,255,0.9)'); tr.addColorStop(1, 'rgba(240,240,255,0)'); g.strokeStyle = tr; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 120, sy - 52); g.stroke();
+  }
+  if (cloudy) for (let i = 0; i < 5; i++) { const cx = ((rt * (8 + i * 3) + i * 520) % 2600) - 340, cy = 140 + i * 150; g.save(); g.translate(cx, cy); g.scale(1, 0.28); const cg = g.createRadialGradient(0, 0, 10, 0, 0, 360); cg.addColorStop(0, 'rgba(46,52,66,0.8)'); cg.addColorStop(0.6, 'rgba(46,52,66,0.45)'); cg.addColorStop(1, 'rgba(46,52,66,0)'); g.fillStyle = cg; g.beginPath(); g.arc(0, 0, 360, 0, 6.283); g.fill(); g.restore(); } // 가장자리가 흐린 구름
   g.restore();
-  // 아래쪽: 불 꺼진 건물 실루엣과 앉은 주인공
-  g.globalAlpha = a; g.fillStyle = '#06080e';
+  // 아래쪽: 불 꺼진 건물 실루엣 (보름이면 달빛에 윤곽이 보인다)
+  g.globalAlpha = a; g.fillStyle = sky.illum > 0.6 ? '#0c1018' : '#06080e';
   for (let i = 0, x = 0; x < 1920; i++) { const w = 60 + (i * 37) % 110, h = 80 + (i * 53) % 170; g.fillRect(x, 1080 - h, w, h); x += w + 6; }
-  g.fillStyle = UI.dim; g.font = `400 17px ${UI_FONT_BODY}`; g.textAlign = 'center'; g.fillText('아무 키나 누르면 돌아온다 · 시간이 빨리 흐른다', 960, 1030); g.textAlign = 'left';
+  g.fillStyle = 'rgba(230,223,204,0.8)'; g.font = `400 26px ${UI_FONT_TITLE}`; g.textAlign = 'center'; g.fillText(`${game.day}일째 밤 · ${sky.label}`, 960, 70);
+  g.fillStyle = UI.dim; g.font = `400 17px ${UI_FONT_BODY}`; g.fillText('아무 키나 누르면 돌아온다 · 시간이 빨리 흐른다', 960, 1030); g.textAlign = 'left';
   g.globalAlpha = 1;
 }
 
