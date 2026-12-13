@@ -603,7 +603,7 @@ class SolitudeGame {
     const RV = this.roofView, ctx0 = RV ? RV.x : IR ? (IR.x0 + IR.x1) / 2 : p.x, cty0 = RV ? RV.y : IR ? (IR.y0 + IR.y1) / 2 - 0.6 : p.y - 0.9 + (this.stairLook || 0);
     this.cam.x = lerp(this.cam.x, ctx0, k); this.cam.y = lerp(this.cam.y, cty0, k);
     const P = CONFIG.ppm * this.cam.zoom, hw = CONFIG.viewW / 2 / P, hh = CONFIG.viewH / 2 / P;
-    this.cam.x = clamp(this.cam.x, hw, this.map.W - hw); this.cam.y = clamp(this.cam.y, hh, this.map.H - hh);
+    this.cam.x = clamp(this.cam.x, hw, this.map.W - hw); this.cam.y = clamp(this.cam.y, inLab(this) ? -hh : hh, this.map.H - hh); // 연구소 복도는 지도 맨 위에 붙어 있다: 위로 더 볼 수 있게 (바깥은 새까맣다)
     introCamera(this); tutCamera(this);
     if (this.shake > 0) { this.shake -= dt; this.cam.x += (Math.random() - 0.5) * 0.35 * this.shake / 0.5; this.cam.y += (Math.random() - 0.5) * 0.35 * this.shake / 0.5; }
 

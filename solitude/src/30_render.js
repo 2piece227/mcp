@@ -581,6 +581,30 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       for (let yy = p.y + 0.3; yy < p.y + p.h - 0.3; yy += 1) ctx.fillRect(x0, sy(yy), w, Math.round(P * 0.5));
       break;
     }
+    case 'labdoor_open': { // 비틀어 연 비상계단 문: 시커먼 문간 + 안쪽으로 젖혀진 문짝 + 휜 문틀
+      const hh = Math.round(P * 2.3), top = y1 - hh;
+      ctx.fillStyle = '#4a4e4a'; ctx.fillRect(x0 - u * 3, top - u * 3, w + u * 6, hh + u * 3);
+      ctx.fillStyle = '#0c0d0e'; ctx.fillRect(x0, top, w, hh);
+      ctx.fillStyle = '#2f4a38'; ctx.fillRect(x0, top + u * 2, Math.round(w * 0.22), hh - u * 2); // 젖혀진 문짝 (옆으로 얇게 보인다)
+      ctx.fillStyle = '#1d2a22'; ctx.fillRect(x0 + Math.round(w * 0.22), top + u * 2, u, hh - u * 2);
+      ctx.fillStyle = '#6a6e6a'; ctx.fillRect(x1 - u * 2, top + Math.round(hh * 0.45), u * 3, u * 4); // 비틀린 걸쇠 자리
+      ctx.fillStyle = '#2a6a3a'; ctx.fillRect(x0 + Math.round(w * 0.3), top - u * 7, Math.round(w * 0.4), u * 4); // 꺼진 비상구 표시
+      break;
+    }
+    case 'watercooler': { // 정수기: 흰 몸통 + 빈 물통(뒤집힌 파란 통)
+      const hh = Math.round(P * 1.05), top = y1 - hh;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0 + 1, y1 - 2, w, 4);
+      ctx.fillStyle = '#d8dad6'; ctx.fillRect(x0, top, w, hh); ctx.fillStyle = '#b4b7b2'; ctx.fillRect(x1 - u * 3, top, u * 3, hh);
+      ctx.fillStyle = '#5a5e60'; ctx.fillRect(x0 + Math.round(w * 0.3), top + Math.round(hh * 0.35), Math.round(w * 0.4), u * 3); // 꼭지
+      ctx.fillStyle = 'rgba(150,190,220,0.55)'; ctx.fillRect(x0 + Math.round(w * 0.12), top - Math.round(P * 0.55), Math.round(w * 0.76), Math.round(P * 0.55)); // 빈 물통
+      ctx.fillStyle = 'rgba(210,230,245,0.6)'; ctx.fillRect(x0 + Math.round(w * 0.18), top - Math.round(P * 0.5), u * 2, Math.round(P * 0.4));
+      break;
+    }
+    case 'papers': { // 바닥에 흩어진 서류
+      ctx.fillStyle = '#d8d4c8'; for (const [dx, dy, a] of [[0.05, 0.1, 0], [0.45, 0.3, 1], [0.6, 0.0, 0], [0.2, 0.38, 1]]) { ctx.fillStyle = a ? '#c8c4b6' : '#e2ded2'; ctx.fillRect(Math.round(x0 + dx * P), Math.round(y0 + dy * P), Math.round(P * 0.32), Math.round(P * 0.22)); }
+      ctx.fillStyle = 'rgba(60,60,60,0.35)'; ctx.fillRect(Math.round(x0 + 0.1 * P), Math.round(y0 + 0.16 * P), Math.round(P * 0.2), u);
+      break;
+    }
     case 'labpipe': { // 천장에서 떨어진 배관 토막 + 부스러진 천장 조각
       if (p.gone) break;
       const ph = Math.max(3, Math.round(P * 0.2)), yy = y1 - ph - 1;

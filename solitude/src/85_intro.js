@@ -23,6 +23,7 @@ function introStart(game) {
   game.player.hidden = true;
   game.cam.x = game.player.x; game.cam.y = game.player.y - 0.9;
   game.lantern.have = false; game.lantern.on = false;
+  game.stats.thirst = 36; // 다섯 달을 누워 있었다: 깨어날 때부터 목이 탄다 (나가는 순간 갑자기 줄지 않게)
   game.gameMinutes = CONFIG.dayStartHour * 60;
   game.hint = null; game.speech = null;
   game.hintsShown.add('start'); game.hintsShown.add('search'); // 일반 안내는 튜토리얼이 대신한다
@@ -32,8 +33,8 @@ function introStart(game) {
 }
 // 안내: 대화 상자에 '안내'로, 화면 위에는 짧게 조작키를 붙여 둔다
 // 튜토리얼 패널 (2026-12-11): 화면 위 가운데 큰 카드. 단계가 끝날 때까지 계속 떠 있다. 대화 상자는 혼잣말 몫.
-const TUT_STEPS = ['flash', 'bottle', 'exit', 'pipe', 'spring', 'house', 'search', 'pick', 'claim', 'bench', 'fire'];
-const TUT_TITLE = { flash: '손전등 찾기', bottle: '빈 병 챙기기', exit: '비상계단으로', pipe: '지렛대 찾기', spring: '약수터에서 물 마시기', house: '빈집 찾기', search: '집 안 뒤지기', pick: '물건 줍기', claim: '캠프 정하기', bench: '작업대 놓기', fire: '모닥불 피우기', end: '준비 끝' };
+const TUT_STEPS = ['flash', 'exit', 'pipe', 'bottle', 'out', 'spring', 'house', 'search', 'pick', 'claim', 'bench', 'fire'];
+const TUT_TITLE = { flash: '손전등 찾기', exit: '비상계단으로', pipe: '지렛대 찾기', bottle: '복도 · 빈 병 챙기기', out: '밖으로', spring: '약수터에서 물 마시기', house: '빈집 찾기', search: '집 안 뒤지기', pick: '물건 줍기', claim: '캠프 정하기', bench: '작업대 놓기', fire: '모닥불 피우기', end: '준비 끝' };
 function guide(game, text, keys) {
   const step = game.tut ? game.tut.step : 'end', i = TUT_STEPS.indexOf(step);
   const same = game.tutPanel && game.tutPanel.step === step;
@@ -75,7 +76,7 @@ function drawTutPanel(game, g) {
 function tutMark(game, o, label) { if (game.tut) game.tut.mark = o ? { x: o.x + (o.w || 0) / 2, y: o.y + (o.h || o.d || 0), label } : null; }
 function labProp(game, act) { return game.map.props.find(p => p.act === act && !p.gone); }
 function introActive(game) { return !!game.intro && game.intro.phase !== 'done'; }
-function inLab(game) { const L = game.map.lab, p = game.player; return !!L && p.x >= L.x0 - 1 && p.x <= L.x1 + 1 && p.y >= L.y0 - 1 && p.y <= L.y1 + 1; }
+function inLab(game) { const L = game.map.lab, p = game.player; return !!L && (L.areas || [[L.x0, L.y0, L.x1, L.y1]]).some(([a, b, c, d]) => p.x >= a - 1 && p.x <= c + 1 && p.y >= b - 1 && p.y <= d + 1); }
 function introTimeFrozen(game) { return !!game.intro && (game.intro.phase === 'prologue' || game.intro.phase === 'pod' || game.intro.phase === 'lab' || game.intro.phase === 'drink' || game.intro.phase === 'close' || game.intro.phase === 'title'); }
 
 // 연구소·철문 소품의 상호작용 (E)
@@ -104,8 +105,8 @@ function introAct(game, o) {
       o.gone = true; game.bag.add('bottle', 1); game.bag.add('lighter', 1); game.bag.add('canned', 1); SND.play('pickup');
       game.say('빈 병… 옆에 라이터와 통조림 하나. 누가 두고 갔다.');
       game.toast('빈 병 · 라이터 · 통조림을 챙겼다.');
-      if (game.tut) { game.tut.step = 'exit'; tutMark(game, labProp(game, 'labexit'), '비상계단 문'); }
-      guide(game, '좋아요. 통조림은 Tab 가방에서 바로 먹을 수 있어요. 이제 화살표를 따라 비상계단 문으로 가요.', 'WASD 이동 · E 열기');
+      if (game.tut) { game.tut.step = 'out'; tutMark(game, labProp(game, 'labout'), '출입문'); }
+      guide(game, '좋아요. 통조림은 Tab 가방에서 바로 먹을 수 있어요. 복도 끝 출입문으로 나가요.', 'WASD 이동 · E 열기');
       return;
     }
     case 'aptelev': { SND.play('click'); const f = (game.inside && game.inside.floor) || 1;
@@ -113,7 +114,6 @@ function introAct(game, o) {
     case 'elevator': game.say(game.lantern.have ? '버튼을 눌러도 아무 반응이 없다. 전기가 끊겼다.' : '어두워서 잘 보이지 않는다.'); SND.play('click'); return;
     case 'labexit': {
       if (!game.lantern.have) { game.say('문인가. …너무 어둡다. 불빛부터 찾자.'); return; }
-      if (!game.bag.has('bottle') && labProp(game, 'labbottle')) { game.say('…저 병. 가져가는 게 좋겠다.'); return; }
       if (!game.shutterTool()) { // 계단으로 가는 문이 휘어서 안 열린다: 연구소 바닥에서 지렛대를 찾는다
         SND.play('rattle'); game.shake = Math.max(game.shake || 0, 0.12);
         const I = game.intro; I.jam = (I.jam || 0) + 1;
@@ -127,6 +127,14 @@ function introAct(game, o) {
       game.search = { target: { type: 'labpry', o, x: o.x + o.w / 2, y: o.iy }, t: 0, dur: 2.4, label: '문 비트는 중' };
       SND.play('rattle'); return;
     }
+    case 'labout': // 복도 끝 출입문 → 밖으로
+      if (!game.bag.has('bottle') && labProp(game, 'labbottle')) { game.say('…정수기 옆에 빈 병. 가져가는 게 좋겠다.'); return; }
+      game.intro.exitT = 0; SND.play('open'); return; // 페이드 후 밖으로 (introUpdate)
+    case 'labroom': SND.play('rattle'); game.say(o.n === 0 ? '연구실 2. 잠겼다. 문 유리 너머로 의자가 쓰러져 있다.' : '자료실. 잠겼다. 안쪽에서 무언가 막고 있다.'); return;
+    case 'labnotice': SND.play('click'); game.say('게시판. "동면 프로젝트 2차 피험자 대기 — 7월". 이름 대부분에 줄이 그어져 있다.'); return;
+    case 'labcal': { SND.play('click'); const I = game.intro || {}; I.cal = (I.cal || 0) + 1;
+      game.say(I.cal === 1 ? '벽 달력. 9월 장이 펼쳐져 있다. 날짜마다 X가 쳐져 있다.' : '9월 20일에서 X가 멈췄다. 7월 이후에도 누군가 여기 있었다.'); return; }
+    case 'labcooler': SND.play('click'); game.say(game.bag.has('bottle') || !labProp(game, 'labbottle') ? '물통이 바싹 말랐다. 한 방울도 없다.' : '정수기 물통이 비었다. …옆에 빈 병이 하나 있다.'); return;
     case 'spring': return springAct(game, o);
     case 'labdoor':
       SND.play('rattle');
@@ -143,6 +151,11 @@ const LAB_LINES = [
   { id: 'dark', x: 334, y: 30, r: 4, dark: true, line: '벽을 더듬는다. 차갑다.' },
   { id: 'ceiling', x: 328.4, y: 29.4, r: 3.2, lit: true, line: '천장 배관이 내려앉았다. 여기도 무너지는 중인가.' },
   { id: 'elev', x: 351.2, y: 16.4, r: 2.2, line: '엘리베이터. 표시등이 꺼져 있다.' },
+  { id: 'thirst', x: 331.2, y: 21.5, r: 99, lit: true, line: '목이 바짝 탄다. 물… 물부터.' },
+  { id: 'stairs', x: 329, y: 10.5, r: 2.4, line: '계단. 한 층, 두 층… 생각보다 깊이 묻혀 있었다.' },
+  { id: 'hall', x: 326.5, y: 4.8, r: 2.6, line: '복도. 형광등 하나가 겨우 버틴다.' },
+  { id: 'cart', x: 316.4, y: 5.4, r: 2.4, line: '카트가 넘어져 있다. 다들 서둘러 나갔다.' },
+  { id: 'papers', x: 311.6, y: 5.8, r: 2.0, line: '바닥에 서류. 밟힌 발자국이 말라붙었다.' },
 ];
 function labMonologue(game, I, p) {
   if (game.dlg && game.dlg.cur) return; // 말이 겹치지 않게
@@ -159,8 +172,10 @@ function labMonologue(game, I, p) {
 function labPryDone(game) {
   SND.play('slam'); game.shake = Math.max(game.shake || 0, 0.3);
   game.say('…끼익. 열렸다. 계단 위에서 찬 바람이 내려온다.');
-  tutMark(game, null); game.tutPanel = null; // 지렛대 단계 끝: 밖에서 다음 안내가 뜰 때까지 패널을 내린다
-  if (game.intro) game.intro.exitT = -0.9; // 잠깐 숨 돌리고 계단을 오른다
+  const o = labProp(game, 'labexit');
+  if (o) { o.kind = 'labdoor_open'; o.solid = false; delete o.act; setCollision(game.map, o.x, o.y, o.w, o.h, 0); }
+  const S = game.tut; if (S) { S.step = 'bottle'; tutMark(game, labProp(game, 'labbottle'), '빈 병'); }
+  guide(game, '문이 열렸어요. 계단을 올라가 복도를 따라가요. 가는 길에 빈 병이 있어요 — 물을 담을 수 있어요.', 'WASD 이동 · E 줍기');
 }
 // 매 프레임 (game.update 안에서 이동 처리 뒤에 부른다). true를 돌려주면 이동 입력을 막는다
 function introUpdate(game, dt) {
@@ -205,10 +220,10 @@ function introUpdate(game, dt) {
     const T = game.tut, p = game.player;
     if (!I.hinted && I.t > 2.8 && T && T.step === 'flash' && !game.lantern.have) { I.hinted = true; guide(game, 'WASD로 걸을 수 있어요. 불이 다 나갔어요. 손전등 같은 게 어딘가 있을 거예요 — 책상·서랍 앞에서 E로 뒤져 봐요.', 'WASD 이동 · E 뒤지기'); }
     if (I.hinted && !I.markDesk && I.t > 16 && !game.lantern.have) { I.markDesk = true; tutMark(game, labProp(game, 'labdesk'), '책상'); game.say('저 구석… 책상인가. 서랍이 있겠지.'); }
-    if (T && T.step === 'flash' && game.lantern.have && game.lantern.on) { // 손전등을 켰다 → 빈 병
-      T.step = 'bottle'; tutMark(game, labProp(game, 'labbottle'), '빈 병'); SND.play('click');
+    if (T && T.step === 'flash' && game.lantern.have && game.lantern.on) { // 손전등을 켰다 → 비상계단 문
+      T.step = 'exit'; tutMark(game, labProp(game, 'labexit'), '비상계단 문'); SND.play('click');
       game.say('…켜진다. 다행이다.');
-      guide(game, '손전등은 F로 켜고 끌 수 있어요. 화살표가 가리키는 빈 병도 챙겨 둘까요?', 'F 손전등 · E 줍기');
+      guide(game, '손전등은 F로 켜고 끌 수 있어요. 켜 두면 건전지가 닳아요. 위쪽 벽의 비상계단 문으로 가 봐요.', 'F 손전등 · E 열기');
     }
     if (T && T.step === 'pipe' && I.pipeT != null) { I.pipeT += dt; if (I.pipeT > 14 && !I.markPipe && labProp(game, 'labpipe')) { I.markPipe = true; tutMark(game, labProp(game, 'labpipe'), '쇠파이프'); } }
     labMonologue(game, I, p);
@@ -218,8 +233,7 @@ function introUpdate(game, dt) {
         const L = game.map.lab; game.player.x = L.exitTo.x; game.player.y = L.exitTo.y; game.player.dir = 'south';
         game.cam.x = game.player.x; game.cam.y = game.player.y - 0.9;
         game.gameMinutes = CONFIG.dayStartHour * 60 + 30; // 새벽 06:30
-        I.phase = 'outside'; I.t = 0; I.exitT = null; I.slamT = 0.9; game.hint = null; tutMark(game, null);
-        game.stats.thirst = Math.min(game.stats.thirst, 34); // 오래 갇혀 있었다: 목이 탄다
+        I.phase = 'outside'; I.t = 0; I.exitT = null; I.slamT = 0.9; game.hint = null; tutMark(game, null); game.tutPanel = null;
       }
       return true;
     }
@@ -290,12 +304,21 @@ function introLights(game, lights) {
   if (!inLab(game)) return;
   if (!game.lantern.have) lights.push({ x: 349, y: 26.4, r: 1.1 + Math.sin(game.realTime * 1.3) * 0.12 }); // 책상 모니터의 대기 불빛
   lights.push({ x: 340, y: 14.8, r: Math.sin(game.realTime * 2.2) > 0.2 ? 3.2 : 1.2 });
+  const t = game.realTime, flick = Math.sin(t * 13) + Math.sin(t * 7.3) > 1.3 ? 0.4 : 1; // 복도 형광등: 하나는 깜빡이고 하나는 겨우
+  lights.push({ x: 326.2, y: 4.4, r: 3.4 * flick }); lights.push({ x: 313, y: 4.4, r: Math.sin(t * 0.7) > 0.85 ? 2.2 : 0.6 });
+  lights.push({ x: 304.25, y: 3.4, r: 1.6 }); // 출입문 위 비상구 표시등
+  lights.push({ x: 329, y: 9.6, r: 1.2 });
   const pod = podProp(game); // 캡슐 계기판 불빛: 닫혀 있을 땐 푸르게 숨 쉬고, 열린 뒤엔 은은하게 남는다
   if (pod) lights.push({ x: pod.x + pod.w / 2, y: pod.y + pod.h * 0.6, r: POD.open ? 2.6 : 3.6 + Math.sin(game.realTime * 2) * 0.4 });
 }
 function introDrawWorld(game, g, view) {
   if (!inLab(game)) return;
-  const I = game.intro;
+  const I = game.intro, L = game.map.lab;
+  if (L.areas) { // 연구소 바깥은 새까맣게 (벽 높이만큼 위로 여유)
+    g.save(); // 바닥 사각형마다 '그 바깥'으로 잘라 겹치면 = 모든 바닥의 바깥
+    for (const [a, b, c, d] of L.areas) { const x0 = (a - 1 - view.left) * view.P, y0 = (b - 3.5 - view.top) * view.P, x1 = (c + 1 - view.left) * view.P, y1 = (d + 0.98 - view.top) * view.P; g.beginPath(); g.rect(0, 0, CONFIG.viewW, CONFIG.viewH); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip('evenodd'); }
+    g.fillStyle = '#050505'; g.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH); g.restore();
+  }
   if (I && I.steam && I.steam.length) { // 캡슐이 열릴 때 뿜어 나오는 찬 김
     const dt = 1 / 60;
     for (const s of I.steam) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 0.97; s.vy *= 0.97; }

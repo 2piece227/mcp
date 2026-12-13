@@ -30,9 +30,7 @@ const { chromium } = require('playwright');
   await tp(...(await pos('labdesk'))); await p.waitForTimeout(200); await E(); await log('desk', 1);
   if (await p.evaluate(() => game.lantern.on || !game.lantern.have)) errs.push('flashlight should be found switched off');
   await p.keyboard.press('KeyF'); await p.waitForTimeout(400); await log('flash', 1);
-  if ((await st()).step !== 'bottle') errs.push('turning the light on should move to the bottle step');
-  const bo = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'labbottle'); return [o.x + 0.3, o.iy + 0.3]; });
-  await tp(bo[0] - 3, bo[1]); await p.waitForTimeout(300); await log('bottle_arrow', 1); await tp(...bo); await p.waitForTimeout(200); await E(); await log('bottle', 1);
+  if ((await st()).step !== 'exit') errs.push('turning the light on should point at the stair door');
   const ex = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'labexit'); return [o.x + o.w / 2, o.iy]; });
   // 비상계단 문이 휘어 안 열린다 → 바닥의 쇠파이프 → 비틀어 연다
   await tp(...ex); await p.waitForTimeout(200); await E(); await log('jammed', 1);
@@ -40,8 +38,18 @@ const { chromium } = require('playwright');
   await tp(...(await pos('labpipe'))); await p.waitForTimeout(400); await log('pipe_seen', 1); await E(); await log('pipe', 1);
   if (!(await p.evaluate(() => game.bag.has('pipe')))) errs.push('pipe not picked up');
   await tp(...ex); await p.waitForTimeout(200); await E(); await p.waitForTimeout(1200); await log('prying', 1);
-  await p.waitForTimeout(3600); await log('outside', 1);
-  if ((await st()).phase !== 'outside') errs.push('did not get out after prying');
+  await p.waitForTimeout(2200); await log('pried', 1);
+  if ((await st()).step !== 'bottle') errs.push('door should open after prying');
+  // 열린 문으로 계단을 올라 복도를 진짜로 걷는다 (막혀 있으면 여기서 걸린다)
+  const walkTo = async (tx, ty, n) => { for (let i = 0; i < (n || 400); i++) { const s = await p.evaluate(() => ({ x: game.player.x, y: game.player.y })); const dx = tx - s.x, dy = ty - s.y; if (Math.hypot(dx, dy) < 0.5) return true; const keys = []; if (dx > 0.25) keys.push('KeyD'); if (dx < -0.25) keys.push('KeyA'); if (dy > 0.25) keys.push('KeyS'); if (dy < -0.25) keys.push('KeyW'); for (const k of keys) await p.keyboard.down(k); await p.waitForTimeout(60); for (const k of keys) await p.keyboard.up(k); } return false; };
+  if (!(await walkTo(329, 12.2))) errs.push('could not walk through the stair door'); await log('stairs', 1);
+  if (!(await walkTo(329, 5))) errs.push('could not climb the stairs'); await log('hall', 1);
+  const bo = await pos('labbottle');
+  if (!(await walkTo(bo[0], bo[1], 900))) errs.push('could not walk down the corridor'); await log('bottle_reach', 1);
+  await E(); await log('bottle', 1);
+  if (!(await p.evaluate(() => game.bag.has('bottle') && game.bag.has('lighter')))) errs.push('bottle not picked');
+  const out = await pos('labout'); await walkTo(out[0], out[1]); await E(); await p.waitForTimeout(1500); await log('outside', 1);
+  if ((await st()).phase !== 'outside') errs.push('did not get out');
   await p.waitForTimeout(5200); await log('thirst', 1);
   // 약수터까지는 진짜로 걸어 본다 (길이 막혀 있으면 여기서 걸린다)
   const sp = await p.evaluate(() => { const o = game.map.props.find(q => q.act === 'spring'); return [o.x + o.w / 2, o.iy + 0.2]; });

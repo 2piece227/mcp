@@ -9,8 +9,9 @@
 // 바닥 그림은 타일이 아니라 길 선(벡터)으로 그린다: 곡선·사선 길이 계단처럼 깨지지 않게 (30_render.js drawVecGround).
 const FIXED = { W: 360, H: 240, townW: 296, townH: 228 };
 // 연구소 내부(시작 방): 동쪽 숲 너머 따로 막힌 방. 비상구로 나가면 하늘산 연구소 철문 앞으로 옮겨진다
-const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
-const CODE_PROPS = new Set(['labpipe', 'steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice', 'liftdoor', 'pipepile']);
+// 연구소 (2026-12-13): 지하 동면실 → 위쪽 벽의 비상계단 문 → 계단 → 서쪽으로 긴 복도 → 출입문. areas: 바닥 사각형들 [x0, y0, x1, y1]
+const LAB = { areas: [[326, 14, 354, 34], [326.6, 6.5, 331.4, 13], [302, 3, 331.4, 6.5]], x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
+const CODE_PROPS = new Set(['labpipe', 'labdoor_open', 'watercooler', 'papers', 'steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice', 'liftdoor', 'pipepile']);
 
 // Catmull-Rom 곡선으로 촘촘한 점 목록
 function smoothPts(pts, n = 10) {
@@ -108,7 +109,7 @@ function buildFixedMap(seed) {
   rect(214, 74, 74, 27, G.PARK);
   rect(104, 128, 184, 47, G.PARK);
   rect(0, 0, 2, H, G.FOREST);
-  rect(LAB.x0, LAB.y0, LAB.x1 - LAB.x0, LAB.y1 - LAB.y0, G.SIDEWALK); // 연구소 바닥 (빠지면 연구소 안이 통째로 막힌다)
+  for (const [ax0, ay0, ax1, ay1] of LAB.areas) rect(ax0, ay0, Math.ceil(ax1 - ax0), Math.ceil(ay1 - ay0), G.SIDEWALK); // 연구소 바닥 (빠지면 연구소 안이 통째로 막힌다)
 
   // 2. 길 (바닥 종류만. 그림은 벡터로 따로 그린다)
   const paint = (r) => {
@@ -358,9 +359,15 @@ function buildFixedMap(seed) {
   const car = (x, y, dir, search = true) => add({ kind: 'car', x, y, w: dir === 'h' ? 4.2 : 1.9, h: dir === 'h' ? 1.9 : 4.2, hgt: 1.4, solid: true, dir, searchable: search });
   // 연구소 안: 벽, 캡슐, 비상등, 손전등, 비상구 / 바깥 철문(보이지 않는 문 자리: 그림이 문을 그린다)
   const wall = (x, y, w, h, hgt) => add({ kind: 'labwall', x, y, w, h, hgt: hgt || 3, solid: true });
-  wall(LAB.x0 - 1, LAB.y0 - 1, LAB.x1 - LAB.x0 + 2, 1.2, 3.2);
+  // 동면실: 위쪽 벽에 비상계단 문 자리(328.25~329.75)
+  wall(LAB.x0 - 1, LAB.y0 - 1, 3.25, 1.2, 3.2); wall(329.75, LAB.y0 - 1, LAB.x1 + 1 - 329.75, 1.2, 3.2);
   wall(LAB.x0 - 1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1); wall(LAB.x1, LAB.y0, 1, LAB.y1 - LAB.y0 + 1);
-  wall(LAB.x0 - 1, LAB.y1, 13.75, 1, 2); wall(LAB.x0 + 14.25, LAB.y1, LAB.x1 - LAB.x0 - 13.25, 1, 2);
+  wall(LAB.x0 - 1, LAB.y1, LAB.x1 - LAB.x0 + 2, 1, 2);
+  // 비상계단 (동면실 위) · 복도 (서쪽으로 길게)
+  wall(325.6, 6.5, 1, 6.5); wall(331.4, 1.8, 1, 11.2);
+  wall(301, 1.8, 2.5, 1.2, 3.2); wall(305, 1.8, 26.4, 1.2, 3.2); // 복도 위쪽 벽 (303.5~305: 출입문)
+  wall(301, 6.5, 25.6, 1, 2); wall(301, 3, 1, 3.5);
+  add({ kind: 'steps', x: 326.6, y: 7.2, w: 4.8, h: 5.0, hgt: 0.05, solid: false, lab: true });
   const box = (kind, x, y, w, h, label, opt = {}) => add({ kind, x, y, w, h, hgt: opt.hgt || 1.2, solid: opt.solid !== false, label, searchable: !!opt.search, color: opt.color });
   // 동면 캡슐: 주인공이 깨어나는 것(시작 연출에서 E 연타로 열린다) + 비어 있는 둘
   add({ kind: 'pod_me', x: 330, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
@@ -370,8 +377,17 @@ function buildFixedMap(seed) {
   add({ kind: 'elevator', x: 350.25, y: 14.2, w: 2, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
   // 천장에서 떨어진 배관 토막: 휜 비상계단 문을 비틀 지렛대 (손전등을 켜야 보인다). 예전 손전등 자리(소품 수가 같아야 옛 저장이 맞다)
   add({ kind: 'labpipe', x: 327.6, y: 29.2, w: 1.6, h: 0.4, hgt: 0.2, solid: false, label: '쇠파이프', color: '#8a8f94', act: 'labpipe', actLabel: '쇠파이프 줍기', iy: 29.6 });
-  add({ kind: 'bottle_lab', x: 344.2, y: 29.4, w: 0.6, h: 0.5, hgt: 0.3, solid: false, label: '빈 병', color: '#9ab8c0', act: 'labbottle', actLabel: '빈 병 줍기', iy: 29.8 });
-  add({ kind: 'labexit', x: LAB.x0 + 12.75, y: LAB.y1 - 0.2, w: 1.5, h: 1.2, hgt: 2.4, solid: true, label: '비상계단 문', color: '#3f6a4a', act: 'labexit', actLabel: '문을 연다', iy: LAB.y1 - 0.9 });
+  add({ kind: 'bottle_lab', x: 307.7, y: 3.6, w: 0.6, h: 0.5, hgt: 0.3, solid: false, label: '빈 병', color: '#9ab8c0', act: 'labbottle', actLabel: '빈 병 줍기', iy: 4.0 });
+  add({ kind: 'labexit', x: 328.25, y: 13, w: 1.5, h: 1.2, hgt: 2.4, solid: true, label: '비상계단 문', color: '#3f6a4a', act: 'labexit', actLabel: '문을 연다', iy: 14.8 });
+  // 복도: 잠긴 연구실 문, 게시판, 달력, 넘어진 카트, 흩어진 서류, 정수기 옆 빈 병, 끝에 출입문
+  add({ kind: 'unitdoor', x: 318.5, y: 3, w: 1.3, h: 0.4, hgt: 2, solid: true, act: 'labroom', actLabel: '문을 연다', label: '연구실 2', iy: 3.9, n: 0 });
+  add({ kind: 'unitdoor', x: 309.2, y: 3, w: 1.3, h: 0.4, hgt: 2, solid: true, act: 'labroom', actLabel: '문을 연다', label: '자료실', iy: 3.9, n: 1 });
+  add({ kind: 'notice', x: 313.2, y: 3, w: 2, h: 0.3, hgt: 1.7, solid: true, act: 'labnotice', actLabel: '읽기', iy: 3.8 });
+  add({ kind: 'notice', x: 323.4, y: 3, w: 0.9, h: 0.3, hgt: 1.7, solid: true, act: 'labcal', actLabel: '달력을 본다', iy: 3.8 });
+  add({ kind: 'cart', x: 315.6, y: 5.2, w: 1.4, h: 0.8, hgt: 1, solid: true, label: '넘어진 카트' });
+  for (const [px, py] of [[320.6, 5.6], [316.4, 4.4], [311.2, 5.8], [327.6, 5.2]]) add({ kind: 'papers', x: px, y: py, w: 1, h: 0.6, hgt: 0.02, solid: false });
+  add({ kind: 'watercooler', x: 306.6, y: 3, w: 0.8, h: 0.6, hgt: 1.4, solid: true, label: '정수기', act: 'labcooler', actLabel: '정수기를 본다', iy: 3.9 });
+  add({ kind: 'labexit', x: 303.5, y: 1.8, w: 1.5, h: 1.2, hgt: 2.4, solid: true, label: '출입문', color: '#3f6a4a', act: 'labout', actLabel: '밖으로 나가기', iy: 3.6 });
   add({ kind: 'labdoor', invisible: true, x: LAB.outDoor.x, y: LAB.outDoor.y, w: LAB.outDoor.w, h: LAB.outDoor.h, hgt: 3, solid: false, act: 'labdoor', actLabel: '문을 연다', iy: LAB.outDoor.y + 1.6 });
 
   // 하늘산: 약수터, 벤치, 쓰러진 나무, 등산 배낭, 이정표
