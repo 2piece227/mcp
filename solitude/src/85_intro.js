@@ -233,7 +233,7 @@ function introUpdate(game, dt) {
         const L = game.map.lab; game.player.x = L.exitTo.x; game.player.y = L.exitTo.y; game.player.dir = 'south';
         game.cam.x = game.player.x; game.cam.y = game.player.y - 0.9;
         game.gameMinutes = CONFIG.dayStartHour * 60 + 30; // 새벽 06:30
-        I.phase = 'outside'; I.t = 0; I.exitT = null; I.slamT = 0.9; game.hint = null; tutMark(game, null); game.tutPanel = null;
+        I.phase = 'outside'; I.t = 0; I.exitT = null; I.slamT = 0.9; game.hint = null; tutMark(game, null); game.tutPanel = null; dlgClear(game); // 연구소에서 밀린 말은 밖으로 끌고 나오지 않는다
       }
       return true;
     }

@@ -396,7 +396,7 @@ class SolitudeGame {
     this.zoomPick = zl[zi];
     // 계단에서는 카메라가 물러나 아래 동네가 내려다보인다 (천천히 바뀐다)
     const stairNow = !this.inside && onStairs(this.map, this.player.x, this.player.y);
-    if (stairNow && stairNow.main && !this.saidStairs) { this.saidStairs = true; this.say('동네가 한눈에 보인다. 불 켜진 창이… 하나도 없다.'); }
+    if (stairNow && stairNow.main && !this.saidStairs && !introActive(this)) { this.saidStairs = true; this.say('동네가 한눈에 보인다. 불 켜진 창이… 하나도 없다.'); }
     const wantZoom = this.onTower || this.roofView ? 0.3 : stairNow ? Math.min(this.zoomPick, 0.625) : this.zoomPick;
     this.cam.zoom = Math.abs(this.cam.zoom - wantZoom) < 0.004 ? wantZoom : lerp(this.cam.zoom, wantZoom, 1 - Math.exp(-dt * 2.4));
     this.stairLook = lerp(this.stairLook || 0, stairNow ? 5 : 0, 1 - Math.exp(-dt * 2));

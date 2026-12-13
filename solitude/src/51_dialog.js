@@ -9,6 +9,7 @@ function dlgPush(game, text, kind) {
   const d = game.dlg || (game.dlg = { cur: null, queue: [] });
   if ((d.cur && d.cur.text === text && game.realTime - d.cur.t0 < 1.2) || d.queue.some(q => q.text === text)) return;
   d.queue.push({ text, kind });
+  if (window.__dlgLog) window.__dlgLog.push(`${game.intro ? game.intro.phase : '-'} ${game.player.x.toFixed(0)},${game.player.y.toFixed(0)} [${kind}] ${text}`); // 시험용 기록
   while (d.queue.length > DLG.maxQueue) d.queue.shift();
 }
 function dlgClear(game) { game.dlg = { cur: null, queue: [] }; }

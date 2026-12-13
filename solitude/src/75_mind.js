@@ -47,6 +47,7 @@ class Mind {
   lowChance() { return { good: 0, normal: 0.15, low: 0.5, verylow: 0.8 }[this.stage()]; }
   onQ() {
     const st = this.stage();
+    if (typeof introActive === 'function' && introActive(this.g)) { this.g.say(inLab(this.g) ? '…여기서 나가는 게 먼저다.' : '…물. 물부터 찾자.'); return; }
     if (st === 'verylow' && Math.random() < 0.3) return; // 가끔 대답이 없다
     for (const [, cond, base, low] of SITUATION_LINES) if (cond(this.g)) { this.g.say(this.pick(Math.random() < this.lowChance() ? low : base)); return; }
     this.g.say(this.pick(Q_LINES[st]));
@@ -68,6 +69,7 @@ class Mind {
       this.lastStage = st;
     }
     if (g.realTime - this.lastAuto < CONFIG.autoSayGap) return;
+    if (typeof introActive === 'function' && introActive(g)) { this.lastAuto = g.realTime; return; } // 오프닝(연구소·첫 산길)엔 그 장면 전용 혼잣말만: 동네·가게 얘기가 끼지 않게
     for (const [key, cond, base, low] of SITUATION_LINES) {
       if (!cond(g)) continue;
       if (this.recent.has(key) && g.absHours() - this.recent.get(key) < 6) continue;
