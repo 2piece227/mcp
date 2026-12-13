@@ -193,7 +193,7 @@ class AnimalSystem {
               if (out && !g.saidBorder) { g.saidBorder = true; g.say('…멈췄다. 저기까지가 저놈들 영역인가 보다.'); }
             }
           }
-          if (!a.chase && fromHome > CONFIG.dogTerritory * 1.3 && a.state !== 'border') { a.state = 'border'; a.t = 1.5; a.ignoreT = Math.max(a.ignoreT || 0, 6); } // 영역을 벗어났으면 돌아간다
+          if (!a.chase && fromHome > CONFIG.dogTerritory * 1.3 && a.state !== 'border' && a.state !== 'return') { a.state = 'border'; a.t = 1.5; a.ignoreT = Math.max(a.ignoreT || 0, 6); } // 영역을 벗어났으면 돌아간다
           const lightOn = night && g.lantern && g.lantern.on && !g.inside;
           if (a.state === 'border') { // 영역 끝: 멈춰 서서 짖다가 무리 쪽으로 돌아간다
             a.t -= dt; a.dir = dir8From(dx, dy); if (Math.random() < dt * 1.5) SND.play('bark', { d, pitch: a.voice });
