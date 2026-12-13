@@ -338,11 +338,11 @@ class SolitudeGame {
       if (c.button !== 0) continue;
       for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { SND.play('click'); c.ui = true; r.fn(); break; } }
     }
-    if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); SND.music('city', 0.32, false); this.title.update(inp); inp.endFrame(); return; }
+    if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); SND.music('end', 0.38, true); this.title.update(inp); inp.endFrame(); return; }
     if (inp.hit('F3')) this.debug = !this.debug;
     if (this.debug && inp.hit('F1')) this.timeScale = this.timeScale === 1 ? 10 : 1;
     if (this.debug && inp.hit('KeyN')) { this.newRun(randomSeed()); inp.endFrame(); return; }
-    if (this.over) { SND.stopAll(); if (inp.hit('Enter')) this.newRun(randomSeed()); inp.endFrame(); return; }
+    if (this.over) { SND.stopAll(); SND.music('end', 0.4, true); if (inp.hit('Enter')) this.newRun(randomSeed()); inp.endFrame(); return; }
     if (this.cards) { // 자정: 시간이 멈춘다
       for (let i = 0; i < 3; i++) if (inp.hit('Digit' + (i + 1))) { if (this.cards.sel === i) this.chooseCard(i); else this.cards.sel = i; }
       if (this.cards && inp.hit('Enter') && this.cards.sel != null) this.chooseCard(this.cards.sel);
@@ -375,6 +375,7 @@ class SolitudeGame {
 
     if (this.stargazing) {
       const sg = this.stargazing; sg.t += dt;
+      SND.music('stars', 0.4, true);
       const gh2 = dt * 4 / CONFIG.secPerGameHour;
       this.gameMinutes += gh2 * 60; this.decay(gh2, false); this.mind.add(CONFIG.mindStars * gh2 * (sg.mind || 1));
       this.animals.update(dt * 4);
@@ -755,17 +756,20 @@ const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PL
 const FACILITY_NAME = { hospital: '병원', bank: '은행', police: '파출소', post: '우체국', bakery: '빵집·빨래방', center: '주민센터', gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '캠프' };
 const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교', tent: '텐트', church: '교회', greenhouse: '비닐하우스', office: '관리사무소' };
 
-// 배경음악 (2026-12-13): 연구소에서는 연구소 곡을 계속 (조금 크게). 바깥에서는 도시 곡이 가끔 한 번씩 흐른다 —
+// 배경음악 (2026-12-13): 연구소에서는 연구소 곡을 계속 (조금 크게). 바깥에서는 낮엔 도시 곡, 밤엔 밤 곡이 가끔 한 번씩 흐른다 —
+// 메인화면·게임 오버는 'end'(The Last Safe House), 별 보기는 'stars'.
 // 끝나면 한동안(1분 반~4분) 조용하다가 다시. 늘 깔려 있지 않아서, 흐를 때 더 들린다.
 function musicTick(game, dt) {
   const I = game.intro, ph = I && I.phase;
   if (ph === 'prologue' || ph === 'pod' || ph === 'lab') return SND.music('lab', 0.42, true); // 다른 곡보다 조금 크게
   if (ph === 'outside' || ph === 'drink' || ph === 'close') { SND.music(null, 0); game.musGap = 0; return; } // 바깥 첫 공기: 음악 없이 바람 소리
   if (ph === 'title') return SND.music('city', 0.34, false); // 타이틀이 뜨는 순간 도시 곡이 시작된다
-  const lvl = game.sleeping ? 0 : game.inside ? 0.2 : 0.3;
-  if (SND.musicPlaying('city')) { game.musWas = true; return SND.music('city', lvl, false); }
+  if (game.stargazing) return SND.music('stars', 0.4, true); // 별 보기: 자장가
+  const lvl = game.sleeping ? 0 : game.inside ? 0.2 : 0.3, hr = game.hour(), night = hr >= 19 || hr < 5;
+  const cur = SND.musicPlaying('city') ? 'city' : SND.musicPlaying('night') ? 'night' : null;
+  if (cur) { game.musWas = true; return SND.music(cur, lvl, false); } // 흐르던 곡은 끝까지 (낮밤이 바뀌어도 끊지 않는다)
   if (game.musWas) { game.musWas = false; game.musGap = 90 + Math.random() * 150; } // 막 끝났다: 쉬었다가
   game.musGap = (game.musGap || 0) - dt;
-  if (game.musGap <= 0 && !game.sleeping) SND.music('city', lvl, false); else SND.music(null, 0);
+  if (game.musGap <= 0 && !game.sleeping) SND.music(night ? 'night' : 'city', lvl, false); else SND.music(null, 0);
 }
 
