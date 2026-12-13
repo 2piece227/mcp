@@ -314,7 +314,7 @@ class SolitudeGame {
     SND.loop('crickets', heat && night ? 0.04 * ink : 0);
     const rd = Math.abs(p.y - m.riverY(p.x));
     SND.loop('river', calm || inn ? 0 : clamp(1 - (rd - 15) / 45, 0, 1) * 0.22);
-    SND.music(night ? 'night' : 'day', this.sleeping ? 0 : this.inside ? 0.22 : 0.3); // 배경음악 (assets/bgm에 파일이 있을 때만)
+    musicTick(this, dt); // 배경음악 (assets/bgm)
     const mv = this.mind.v;
     SND.setMuffle(mv >= 55 ? 0 : mv >= 30 ? 0.12 : mv >= 15 ? 0.4 : 0.7);
     if (mv < 30 && Math.random() < dt * (mv < 15 ? 0.025 : 0.008)) SND.play(Math.random() < 0.6 ? 'phantomSteps' : 'phantomRadio');
@@ -338,7 +338,7 @@ class SolitudeGame {
       if (c.button !== 0) continue;
       for (let i = this.ui.regions.length - 1; i >= 0; i--) { const r = this.ui.regions[i]; if (c.x >= r.x && c.x < r.x + r.w && c.y >= r.y && c.y < r.y + r.h) { SND.play('click'); c.ui = true; r.fn(); break; } }
     }
-    if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); SND.music('title', 0.35); this.title.update(inp); inp.endFrame(); return; }
+    if (this.mode === 'title') { SND.stopAll(); SND.setMuffle(0); SND.music('city', 0.32, false); this.title.update(inp); inp.endFrame(); return; }
     if (inp.hit('F3')) this.debug = !this.debug;
     if (this.debug && inp.hit('F1')) this.timeScale = this.timeScale === 1 ? 10 : 1;
     if (this.debug && inp.hit('KeyN')) { this.newRun(randomSeed()); inp.endFrame(); return; }
@@ -524,7 +524,8 @@ class SolitudeGame {
         if (this.search.t >= this.search.dur) {
           const t = this.search.target; this.search = null;
           if (t.type === 'bldg' && t.o.state === 'shuttered') { t.o.state = 'opened'; this.noise(p.x, p.y, 35); SND.play('slam'); this.say('…쾅. 너무 컸다. 누가 들었을까.'); }
-          if (t.type === 'pry') pryDone(this, t);
+          if (t.type === 'labpry') labPryDone(this);
+          else if (t.type === 'pry') pryDone(this, t);
           else if (t.type === 'bldg' && this.map.rooms) enterBuilding(this, t.o, t.door);
           else if (t.type === 'prop' || t.type === 'bldg') { t.o.searched = true; spillLoot(this, t); }
           else this.openContainer(t);
@@ -753,3 +754,18 @@ const HINTS = {
 const OPEN_SKY = new Set([G.PARK, G.GRASS, G.WATER, G.FIELD, G.BANK, G.LOT, G.PLAZA, G.ASPHALT]);
 const FACILITY_NAME = { hospital: '병원', bank: '은행', police: '파출소', post: '우체국', bakery: '빵집·빨래방', center: '주민센터', gas: '주유소', pharmacy: '약국', hardware: '철물점', mart: '대형마트', school: '학교', firestation: '소방서', industrial: '산업시설', home: '집', church: '교회', greenhouse: '비닐하우스', office: '관리사무소', base: '캠프' };
 const BUILDING_NAME = { house: '단독주택', shack: '작은 집', apt: '아파트', tower: '빌딩', shop: '작은 가게', villa: '빌라', factory: '공장', plant: '산업시설', mart: '대형마트', school: '학교', tent: '텐트', church: '교회', greenhouse: '비닐하우스', office: '관리사무소' };
+
+// 배경음악 (2026-12-13): 연구소에서는 연구소 곡을 계속 (조금 크게). 바깥에서는 도시 곡이 가끔 한 번씩 흐른다 —
+// 끝나면 한동안(1분 반~4분) 조용하다가 다시. 늘 깔려 있지 않아서, 흐를 때 더 들린다.
+function musicTick(game, dt) {
+  const I = game.intro, ph = I && I.phase;
+  if (ph === 'prologue' || ph === 'pod' || ph === 'lab') return SND.music('lab', 0.42, true); // 다른 곡보다 조금 크게
+  if (ph === 'outside' || ph === 'drink' || ph === 'close') { SND.music(null, 0); game.musGap = 0; return; } // 바깥 첫 공기: 음악 없이 바람 소리
+  if (ph === 'title') return SND.music('city', 0.34, false); // 타이틀이 뜨는 순간 도시 곡이 시작된다
+  const lvl = game.sleeping ? 0 : game.inside ? 0.2 : 0.3;
+  if (SND.musicPlaying('city')) { game.musWas = true; return SND.music('city', lvl, false); }
+  if (game.musWas) { game.musWas = false; game.musGap = 90 + Math.random() * 150; } // 막 끝났다: 쉬었다가
+  game.musGap = (game.musGap || 0) - dt;
+  if (game.musGap <= 0 && !game.sleeping) SND.music('city', lvl, false); else SND.music(null, 0);
+}
+

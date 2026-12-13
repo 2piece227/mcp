@@ -30,25 +30,30 @@ class SoundEngine {
 
   // 배경음악 (assets/bgm). 파일이 없으면 조용히 아무것도 안 한다. name이 바뀌면 천천히 엇갈려 바뀐다
   musicTracks() { return typeof AUDIO_DATA === 'undefined' ? [] : Object.keys(AUDIO_DATA); }
-  music(name, level) {
+  musicPlaying(name) { return !!(this.mus && this.mus[name]) || !!(this.musLoading && this.musLoading[name]); }
+  // loop=false: 한 번 끝까지 틀고 끝난다 (마인크래프트처럼 가끔 흐르는 곡). 끝나면 musicEnded[name]에 시각을 남긴다
+  music(name, level, loop = true) {
     if (!this.ctx) return;
     const c = this.ctx, have = this.musicTracks();
-    if (name && !have.includes(name)) name = have.includes('main') ? 'main' : have[0] || null;
+    if (name && !have.includes(name)) name = null;
     if (!this.musicOn) name = null;
     this.mus = this.mus || {};
     if (!this.musBus) { this.musBus = c.createGain(); this.musBus.gain.value = 1; this.musBus.connect(this.lp); }
     for (const [k, M] of Object.entries(this.mus)) { // 다른 곡은 줄여서 끄기
       const want = k === name ? level : 0;
       if (Math.abs(M.level - want) > 0.005) { M.level = want; M.g.gain.setTargetAtTime(want, c.currentTime, want > 0 ? 1.2 : 0.8); }
+      if (want === 0) { M.off = (M.off || 0) + 1; if (M.off > 240) { try { M.src.stop(); } catch (e) {} delete this.mus[k]; } } else M.off = 0; // 꺼진 채 몇 초 지나면 완전히 멈춘다 (다음엔 처음부터)
     }
     if (!name || level <= 0 || this.mus[name] || (this.musLoading && this.musLoading[name])) return;
     (this.musLoading = this.musLoading || {})[name] = true;
     let bytes; try { const b64 = AUDIO_DATA[name].split(',')[1], bin = atob(b64); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch (e) { return; }
     c.decodeAudioData(bytes.buffer).then(buf => {
-      const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+      delete this.musLoading[name];
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = loop;
       const g = c.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.musBus); src.start();
-      this.mus[name] = { src, g, level: 0 };
-    }).catch(() => { /* 읽지 못하는 파일이면 음악 없이 */ });
+      const M = this.mus[name] = { src, g, level: 0 };
+      src.onended = () => { if (this.mus[name] === M) { delete this.mus[name]; (this.musicEnded = this.musicEnded || {})[name] = c.currentTime; } };
+    }).catch(() => { this.musLoading[name] = 'bad'; /* 읽지 못하는 파일이면 음악 없이 (다시 시도하지 않는다) */ });
   }
 
   // 짧은 노이즈 한 번 (필터 + 감쇠)

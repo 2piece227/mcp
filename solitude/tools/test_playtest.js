@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   ok(n <= 12, `pod opens with slow presses: ${n}`);
   await p.waitForTimeout(3000);
   // 손전등 · 빈 병 (라이터와 통조림도)
-  for (const act of ['flashlight', 'labbottle']) { await p.evaluate(a => { const o = game.map.props.find(q => q.act === a); game.player.x = o.x + o.w / 2; game.player.y = o.iy + 0.3; }, act); await p.waitForTimeout(200); await E(); }
+  for (const act of ['labdesk', 'labbottle']) { await p.evaluate(a => { const o = game.map.props.find(q => q.act === a); game.player.x = o.x + o.w / 2; game.player.y = o.iy + 0.3; }, act); await p.waitForTimeout(200); await E(); }
   ok(await p.evaluate(() => game.bag.has('lighter') && game.bag.has('canned')), 'lighter + canned from lab');
   // 튜토리얼을 집 단계로 건너뛴다
   await p.evaluate(() => { game.intro.phase = 'done'; tutAfterTitle(game); const f = game.map.firstHouse; game.player.x = f.x + f.w / 2; game.player.y = f.y + f.d + 0.6; });

@@ -41,7 +41,7 @@ function findInteractable(game) {
 }
 
 function interactLabel(game, t) {
-  if (t.type === 'pry') return '문 비트는 중';
+  if (t.type === 'pry' || t.type === 'labpry') return '문 비트는 중';
   if (t.type === 'drop') return dropLabel(t.o);
   if (t.type === 'cat') return catLabel(game);
   if (t.type === 'obj') return objectLabel(game, t.o);

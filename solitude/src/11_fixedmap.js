@@ -10,7 +10,7 @@
 const FIXED = { W: 360, H: 240, townW: 296, townH: 228 };
 // 연구소 내부(시작 방): 동쪽 숲 너머 따로 막힌 방. 비상구로 나가면 하늘산 연구소 철문 앞으로 옮겨진다
 const LAB = { x0: 326, y0: 14, x1: 354, y1: 34, start: { x: 331.2, y: 21.5 }, exitTo: { x: 30, y: 21.8 }, outDoor: { x: 28.4, y: 19.2, w: 3.2, h: 1.2 } };
-const CODE_PROPS = new Set(['steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice', 'liftdoor', 'pipepile']);
+const CODE_PROPS = new Set(['labpipe', 'steps', 'retain', 'rail', 'fence', 'crosswalk', 'barrier', 'stall', 'jars', 'pyeongsang', 'briquette', 'mirror', 'lpg', 'awning', 'unitdoor', 'cross', 'chimney', 'parking', 'gapwall', 'notice', 'liftdoor', 'pipepile']);
 
 // Catmull-Rom 곡선으로 촘촘한 점 목록
 function smoothPts(pts, n = 10) {
@@ -366,11 +366,12 @@ function buildFixedMap(seed) {
   add({ kind: 'pod_me', x: 330, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
   add({ kind: 'capsule', spr: 'cp_pod_empty', x: 336, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
   add({ kind: 'capsule', spr: 'cp_pod_empty', x: 342, y: 17, w: 2.4, h: 3.4, hgt: 1.2, solid: true });
-  box('desk', 348, 26, 2, 1.4, '책상', { color: '#5a5048', hgt: 1 }); props[props.length - 1].spr = 'prop_labdesk';
+  box('desk', 348, 26, 2, 1.4, '책상', { color: '#5a5048', hgt: 1 }); Object.assign(props[props.length - 1], { spr: 'prop_labdesk', act: 'labdesk', actLabel: '서랍을 뒤진다', iy: 27.8 });
   add({ kind: 'elevator', x: 350.25, y: 14.2, w: 2, h: 1.2, hgt: 3, solid: true, label: '멈춘 엘리베이터', color: '#6a6a66', act: 'elevator', actLabel: '전력이 없다' });
-  add({ kind: 'flashlight', x: 337.6, y: 25.6, w: 0.8, h: 0.5, hgt: 0.3, solid: false, label: '손전등', color: '#d8c070', act: 'flashlight', actLabel: '손전등 줍기', iy: 25.9 });
+  // 천장에서 떨어진 배관 토막: 휜 비상계단 문을 비틀 지렛대 (손전등을 켜야 보인다). 예전 손전등 자리(소품 수가 같아야 옛 저장이 맞다)
+  add({ kind: 'labpipe', x: 327.6, y: 29.2, w: 1.6, h: 0.4, hgt: 0.2, solid: false, label: '쇠파이프', color: '#8a8f94', act: 'labpipe', actLabel: '쇠파이프 줍기', iy: 29.6 });
   add({ kind: 'bottle_lab', x: 344.2, y: 29.4, w: 0.6, h: 0.5, hgt: 0.3, solid: false, label: '빈 병', color: '#9ab8c0', act: 'labbottle', actLabel: '빈 병 줍기', iy: 29.8 });
-  add({ kind: 'labexit', x: LAB.x0 + 12.75, y: LAB.y1 - 0.2, w: 1.5, h: 1.2, hgt: 2.4, solid: true, label: '비상구', color: '#3f6a4a', act: 'labexit', actLabel: '밖으로 나가기', iy: LAB.y1 - 0.9 });
+  add({ kind: 'labexit', x: LAB.x0 + 12.75, y: LAB.y1 - 0.2, w: 1.5, h: 1.2, hgt: 2.4, solid: true, label: '비상계단 문', color: '#3f6a4a', act: 'labexit', actLabel: '문을 연다', iy: LAB.y1 - 0.9 });
   add({ kind: 'labdoor', invisible: true, x: LAB.outDoor.x, y: LAB.outDoor.y, w: LAB.outDoor.w, h: LAB.outDoor.h, hgt: 3, solid: false, act: 'labdoor', actLabel: '문을 연다', iy: LAB.outDoor.y + 1.6 });
 
   // 하늘산: 약수터, 벤치, 쓰러진 나무, 등산 배낭, 이정표

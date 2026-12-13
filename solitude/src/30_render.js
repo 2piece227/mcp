@@ -581,6 +581,16 @@ function drawCodeProp(ctx, p, sx, sy, P) {
       for (let yy = p.y + 0.3; yy < p.y + p.h - 0.3; yy += 1) ctx.fillRect(x0, sy(yy), w, Math.round(P * 0.5));
       break;
     }
+    case 'labpipe': { // 천장에서 떨어진 배관 토막 + 부스러진 천장 조각
+      if (p.gone) break;
+      const ph = Math.max(3, Math.round(P * 0.2)), yy = y1 - ph - 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x0 + 2, y1 - 2, w, 4);
+      ctx.fillStyle = '#7d8388'; ctx.fillRect(x0, yy, w, ph); ctx.fillStyle = '#a9b0b5'; ctx.fillRect(x0, yy, w, Math.max(1, Math.round(ph * 0.35)));
+      ctx.fillStyle = '#5a5f63'; ctx.fillRect(x0, yy - 1, Math.max(2, u * 2), ph + 2); ctx.fillRect(x1 - Math.max(2, u * 2), yy - 1, Math.max(2, u * 2), ph + 2); // 이음새
+      ctx.fillStyle = '#8c4a2a'; ctx.fillRect(x0 + Math.round(w * 0.55), yy, Math.max(2, u * 3), ph); // 녹
+      ctx.fillStyle = '#b8b4aa'; for (const [dx, dy, s] of [[-0.5, 0.1, 3], [1.9, -0.2, 2], [0.6, 0.35, 2], [2.2, 0.3, 3]]) ctx.fillRect(Math.round(x0 + dx * P), Math.round(y1 + dy * P - s * u), s * u, s * u);
+      break;
+    }
     case 'pipepile': { // 공사 자재 더미: 받침목 위에 피라미드로 쌓인 쇠파이프 + 세워 둔 합판 + 주황 끈 (파이프를 가져가면 줄어든다)
       const full = !(p.searched && !(p.loot && p.loot.some(q => q.id === 'pipe'))), ph = Math.max(4, Math.round(P * 0.26));
       ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x0 + 2, y1 - 4, w, 6);
