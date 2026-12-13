@@ -21,6 +21,11 @@ for f in sorted(glob.glob(os.path.join(ROOT, 'assets', 'bgm', '*'))):
     mime = {'.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav'}.get(ext)
     if mime: audio[os.path.basename(f)[:-len(ext)]] = 'data:' + mime + ';base64,' + base64.b64encode(open(f, 'rb').read()).decode()
 asset_js += "const AUDIO_DATA = " + _json.dumps(audio) + ";\n"
+# 녹음 효과음: assets/sfx/<이름>.mp3 → SFX_DATA (없으면 합성음으로)
+sfx = {}
+for f in sorted(glob.glob(os.path.join(ROOT, 'assets', 'sfx', '*.mp3'))):
+    sfx[os.path.basename(f)[:-4]] = 'data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+asset_js += "const SFX_DATA = " + _json.dumps(sfx) + ";\n"
 body = asset_js + "\n".join(f"// ---- {os.path.basename(p)} ----\n" + open(p, encoding='utf-8').read() for p in srcs)
 os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
 open(os.path.join(ROOT, 'dist', 'solitude.js'), 'w', encoding='utf-8').write(

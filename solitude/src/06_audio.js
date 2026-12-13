@@ -20,7 +20,23 @@ class SoundEngine {
     const mk = (fn) => { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); fn(d); return b; };
     this.white = mk(d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
     this.brown = mk(d => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } });
+    this.samples = {}; // 녹음한 효과음 (개 짖는 소리). 읽히기 전·못 읽으면 합성음
+    if (typeof SFX_DATA !== 'undefined') for (const [k, url] of Object.entries(SFX_DATA)) {
+      try { const bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        c.decodeAudioData(u8.buffer).then(b => { this.samples[k] = b; }).catch(() => {}); } catch (e) {}
+    }
   }
+  // 녹음 한 토막: 거리(far 0~1)만큼 작고 먹먹하게, rate로 목소리 높낮이
+  sample(name, { gain = 0.3, rate = 1, delay = 0, far = 0, pan = 0 } = {}) {
+    const b = this.samples && this.samples[name]; if (!b || !this.ok()) return false;
+    const c = this.ctx, t = c.currentTime + delay, src = c.createBufferSource(); src.buffer = b; src.playbackRate.value = rate;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 9000 * Math.pow(0.08, far);
+    const g = c.createGain(); g.gain.value = gain; src.connect(f); f.connect(g);
+    let node = g; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); node = p; }
+    node.connect(this.sfxBus); src.start(t); return true;
+  }
+  // 개마다 목소리: 낮은 목소리는 큰 개, 높으면 작은 개 (같은 개는 늘 같은 녹음 무리에서)
+  barkClip(pitch) { const big = ['bark_big1', 'bark_big2', 'bark_big3'], g = pitch < 0.98 ? big : pitch < 1.1 ? ['bark_mid', 'bark_big3'] : ['bark_small', 'bark_mid']; return g[Math.floor(Math.random() * g.length)]; }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setMuffle(m) { // 0 = 맑음, 1 = 매우 먹먹함
     if (!this.ctx || Math.abs(m - this.muffle) < 0.01) return;
@@ -137,9 +153,12 @@ class SoundEngine {
       case 'boop': this.tone({ freq: 330, to: 160, dur: 0.12, gain: 0.12, type: 'square' }); break; // 레트로한 '부' 소리 (피 없음)
       case 'bark': { // 한 마리가 '컹, 컹' (거리에 따라 작고 먹먹해진다). opt.pitch: 개마다 목소리
         const d = opt.d || 0, far = clamp((d - 4) / 40, 0, 1), g = clamp(0.16 - d * 0.0035, 0.025, 0.16), n = opt.n || (Math.random() < 0.5 ? 2 : Math.random() < 0.6 ? 1 : 3);
+        const pt = opt.pitch || 1, rate = 0.94 + (pt - 1) * 0.35; // 녹음은 목소리 차이만 살짝 (너무 바꾸면 만화 같다)
+        if (this.samples && this.samples.bark_mid) { let tt = 0; for (let i = 0; i < Math.min(n, 2); i++) { const k = this.barkClip(pt); this.sample(k, { gain: g * 2.1 * (1 - i * 0.1), rate: rate * (1 + (Math.random() - 0.5) * 0.04), delay: tt, far }); tt += (this.samples[k] ? this.samples[k].duration / rate : 0.4) * 0.85 + 0.08; } break; }
         for (let i = 0; i < n; i++) this.woof({ pitch: (opt.pitch || 1) * (1 - i * 0.03), gain: g * (1 - i * 0.12), delay: i * (0.24 + Math.random() * 0.08), far });
         break; }
       case 'barkFar': { // 밤에 먼 데서 들려오는 개들 (여러 마리가 엇갈려)
+        if (this.samples && this.samples.bark_big_run) { this.sample('bark_big_run', { gain: 0.07, rate: 0.9 + Math.random() * 0.1, far: 1, pan: (Math.random() - 0.5) * 1.2 }); this.sample(Math.random() < 0.5 ? 'bark_mid' : 'bark_big2', { gain: 0.05, rate: 1.05, delay: 0.7 + Math.random(), far: 1, pan: (Math.random() - 0.5) * 1.4 }); break; }
         for (let k = 0; k < 3; k++) { const pt = 0.8 + Math.random() * 0.5, st = k * 0.5 + Math.random() * 0.4; for (let i = 0; i < 2; i++) this.woof({ pitch: pt, gain: 0.03, delay: st + i * 0.28, far: 1, pan: (Math.random() - 0.5) * 1.4 }); }
         break; }
       case 'growl': { const g = clamp(0.1 - (opt.d || 0) * 0.004, 0.015, 0.1); this.growl({ gain: g, dur: 0.8 + Math.random() * 0.5, pitch: opt.pitch || 1 }); break; }
